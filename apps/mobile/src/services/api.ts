@@ -1105,3 +1105,41 @@ export async function markAllNotificationsRead(): Promise<void> {
     .is('read_at', null);
   if (error) throw error;
 }
+
+// ---------- Équipe Zola (migration 092) ----------
+
+export interface TeamInbox {
+  last_body: string;
+  last_at: string;
+  unread: number;
+}
+
+export interface TeamMessage {
+  id: number;
+  body: string;
+  created_at: string;
+}
+
+// Résumé de la conversation « Équipe Zola » pour la liste Discussions, ou
+// null s'il n'y a encore aucun message.
+export async function getTeamInbox(): Promise<TeamInbox | null> {
+  const { data, error } = await supabase.rpc('get_team_inbox');
+  if (error) throw error;
+  return (data as TeamInbox | null) ?? null;
+}
+
+// Messages de l'équipe, à moi ou à tout le monde, du plus ancien au plus récent.
+export async function getTeamMessages(): Promise<TeamMessage[]> {
+  const { data, error } = await supabase
+    .from('team_messages')
+    .select('id, body, created_at')
+    .order('created_at', { ascending: true })
+    .limit(200);
+  if (error) throw error;
+  return (data ?? []) as TeamMessage[];
+}
+
+export async function markTeamMessagesRead(): Promise<void> {
+  await supabase.rpc('mark_team_messages_read');
+  notifyBadgesStale();
+}

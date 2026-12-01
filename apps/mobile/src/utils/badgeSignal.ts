@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getMyBadges } from '@/services/api';
+import { getMyBadges, getTeamInbox } from '@/services/api';
 import { onBadgesStale } from '@/utils/badgeEvents';
 import type { Badges } from '@/types';
 
@@ -30,8 +30,10 @@ export function refreshBadges(): void {
     again = true;
     return;
   }
-  inFlight = getMyBadges()
-    .then(publish)
+  // Les messages non lus de l'équipe Zola comptent dans la pastille de
+  // Discussions, comme ceux d'une conversation (migration 092).
+  inFlight = Promise.all([getMyBadges(), getTeamInbox().catch(() => null)])
+    .then(([b, team]) => publish({ ...b, messages: b.messages + (team?.unread ?? 0) }))
     .catch(() => {})
     .finally(() => {
       inFlight = null;

@@ -1,32 +1,112 @@
 import { Ionicons } from '@expo/vector-icons';
 
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { setStatusBarStyle } from 'expo-status-bar';
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import { useLatestTap } from '@/hooks/useLatestTap';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, FlatList, Pressable, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { archiveMatch, getMessages, getMyMatches, getProfileView } from '@/services/api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  archiveMatch,
+  getMessages,
+  getMyMatches,
+  getProfileView,
+  getTeamInbox,
+  type TeamInbox,
+} from '@/services/api';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { cacheGet, cacheSet } from '@/utils/cache';
 import { prefetchPhotos } from '@/utils/preload';
+import { haptic } from '@/utils/haptics';
+import { refreshBadges } from '@/utils/badgeSignal';
+import { showToast } from '@/components/TopToast';
 import { Button, Centered, VerifiedBadge } from '@/components/ui';
 import { ZolaMark } from '@/components/ZolaLogo';
 import { realtimeChannel, supabase } from '@/services/supabase';
-import { colors } from '@/theme';
+import { colors, flame, isDark } from '@/theme';
 import { timeAgo, type MatchSummary, type ViewableProfile } from '@/types';
 import { afterInteractions } from '@/utils/afterInteractions';
 import { styles } from './Matches.styles';
+import { TEAM_AVATAR, TEAM_NAME } from '@/config/team';
 import { Photo } from '@/components/Photo';
+
+type Row =
+  { kind: 'match'; m: MatchSummary; at: string } | { kind: 'team'; team: TeamInbox; at: string };
+// Premier élément de la liste : le haut de la feuille (poignée et total).
+// Il fait partie de la même feuille que les conversations et reste collé
+// sous le titre une fois arrivé en haut (stickyHeaderIndices).
+type ListItem = Row | { kind: 'head' };
+const HEAD_ITEM: ListItem = { kind: 'head' };
+
+// Le fond coloré dépasse sous la feuille des conversations, pour que ses
+// coins arrondis se posent sur la couleur.
+const HERO_OVERLAP = 32;
+
+// Conversation « Équipe Zola » : logo Zola, badge certifié, dernier
+// message de l'équipe. Elle s'ouvre sur l'écran Équipe Zola (lecture seule).
+function TeamRow({ team, onPress }: { team: TeamInbox; onPress: () => void }) {
+  return (
+    <Pressable style={styles.row} onPress={onPress} accessibilityRole="button">
+      <View style={styles.avatarWrap}>
+        <Image source={TEAM_AVATAR} style={styles.avatar} contentFit="cover" />
+        <View style={styles.verifiedWrap}>
+          <VerifiedBadge size={16} />
+        </View>
+      </View>
+      <View style={styles.rowBody}>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {TEAM_NAME}
+        </Text>
+        <Text
+          style={[styles.rowPreview, team.unread > 0 && styles.rowPreviewUnread]}
+          numberOfLines={1}
+        >
+          {team.last_body}
+        </Text>
+      </View>
+      <View style={styles.rowMeta}>
+        <Text style={styles.rowTime}>{timeAgo(team.last_at)}</Text>
+        {team.unread > 0 && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{team.unread}</Text>
+          </View>
+        )}
+      </View>
+    </Pressable>
+  );
+}
 
 export default function Matches() {
   const router = useRouter();
   const beginTap = useLatestTap();
   // Défilement de la liste et hauteur de la bande « Matchs récents » : la
   // liste glisse par-dessus la bande (voir freshBand).
-  const scrollY = useRef(new Animated.Value(0)).current;
+  const [scrollY] = useState(() => new Animated.Value(0));
   const [bandHeight, setBandHeight] = useState(0);
+  // La liste se comporte comme une feuille posée sur la bande : bord arrondi
+  // et poignée en haut. Toucher la poignée la fait descendre (la bande
+  // réapparaît) ou remonter (la bande est recouverte).
+  const listRef = useRef<FlatList<ListItem>>(null);
+  const offsetRef = useRef(0);
+  useEffect(() => {
+    const id = scrollY.addListener(({ value }) => {
+      offsetRef.current = value;
+    });
+    return () => scrollY.removeListener(id);
+  }, [scrollY]);
+  const toggleSheet = () => {
+    const covered = offsetRef.current > 4;
+    listRef.current?.scrollToOffset({ offset: covered ? 0 : bandHeight, animated: true });
+  };
+  const insets = useSafeAreaInsets();
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [matches, setMatches] = useState<MatchSummary[]>([]);
+  // Conversation « Équipe Zola » (migration 092) : null tant qu'aucun
+  // message n'existe. Rangée parmi les autres selon sa date, jamais épinglée.
+  const [team, setTeam] = useState<TeamInbox | null>(null);
   const [loading, setLoading] = useState(true);
   // Fiche ouverte depuis une photo, avec le match qui va avec : le bandeau
   // « Tu discutes déjà avec … » s'affiche sans attendre le serveur.
@@ -55,7 +135,15 @@ export default function Matches() {
     });
   }, []);
 
-  const load = useCallback(async () => {
+  // Relit les conversations et celle de l'équipe. Renvoie false si la liste
+  // n'a pas pu être relue (réseau), pour que le bouton Actualiser le dise.
+  const load = useCallback(async (): Promise<boolean> => {
+    const teamRead = getTeamInbox()
+      .then((t) => {
+        setTeam(t);
+        cacheSet('team-inbox', t);
+      })
+      .catch(() => {});
     try {
       const data = await getMyMatches();
       // Les invitations DM en attente vivent dans Activité (Reçus / Envoyés) ;
@@ -68,15 +156,34 @@ export default function Matches() {
       // conversation ou revenir ici n'affiche plus de ronds vides.
       prefetchPhotos(visible.map((m) => m.photo_path));
       prefetchConversations(visible);
+      await teamRead;
+      return true;
     } catch {
-      // silencieux, pull-to-refresh disponible
+      // Le bouton Actualiser prévient ; le retour sur l'onglet relance.
+      return false;
     } finally {
       setLoading(false);
     }
   }, [prefetchConversations]);
 
+  // Bouton Actualiser : un appui visible (petite roue pendant la lecture),
+  // les pastilles relues en même temps, un message si le réseau a échoué.
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    if (refreshing) return;
+    haptic.tap();
+    setRefreshing(true);
+    const ok = await load();
+    refreshBadges();
+    setRefreshing(false);
+    if (!ok) showToast({ tone: 'error', text: 'Actualisation impossible. Vérifie ta connexion.' });
+  };
+
   // Affichage immédiat depuis le cache local, le réseau corrige ensuite.
   useEffect(() => {
+    cacheGet<TeamInbox>('team-inbox').then((cached) => {
+      if (cached) setTeam((prev) => prev ?? cached);
+    });
     cacheGet<MatchSummary[]>('matches').then((cached) => {
       if (cached && cached.length) {
         setMatches((prev) => (prev.length ? prev : cached));
@@ -89,6 +196,15 @@ export default function Matches() {
     useCallback(() => {
       load();
     }, [load]),
+  );
+
+  // En-tête aux couleurs de la marque : barre d'état en clair tant que
+  // l'écran est affiché, rendue au thème en le quittant.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle(isDark ? 'light' : 'dark');
+    }, []),
   );
 
   // Le rechargement passe par une ref : l'abonnement temps réel ne doit
@@ -129,6 +245,17 @@ export default function Matches() {
   const isFresh = (m: MatchSummary) => !m.last_message && m.status === 'active';
   const freshMatches = visible.filter(isFresh);
   const conversations = visible.filter((m) => !isFresh(m));
+  // Les conversations et celle de l'équipe, du plus récent au plus ancien.
+  const rows: Row[] = [
+    ...conversations.map((m): Row => ({ kind: 'match', m, at: m.last_message_at ?? m.matched_at })),
+    ...(team ? [{ kind: 'team', team, at: team.last_at } as Row] : []),
+  ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+
+  const openTeam = () => {
+    setTeam((t) => (t ? { ...t, unread: 0 } : t));
+    router.push('/team');
+  };
+
   const openChat = (item: MatchSummary) =>
     router.push({
       pathname: '/chat/[matchId]',
@@ -251,10 +378,38 @@ export default function Matches() {
 
   const totalRow = (
     <View style={styles.totalRow}>
-      <Text style={styles.totalText}>Total: {conversations.length}</Text>
-      <Pressable onPress={load} hitSlop={8}>
-        <Text style={styles.refreshText}>Actualiser</Text>
+      <Text style={styles.totalText}>Total: {rows.length}</Text>
+      <Pressable
+        onPress={refresh}
+        disabled={refreshing}
+        hitSlop={12}
+        style={({ pressed }) => [styles.refreshBtn, pressed && { opacity: 0.5 }]}
+        accessibilityRole="button"
+        accessibilityLabel="Actualiser les discussions"
+      >
+        {refreshing ? (
+          <ActivityIndicator size="small" color={colors.accent} />
+        ) : (
+          <Text style={styles.refreshText}>Actualiser</Text>
+        )}
       </Pressable>
+    </View>
+  );
+
+  // Haut de la feuille : bord arrondi, ombre vers le haut et poignée au
+  // centre, pour voir où commence la liste et la faire glisser.
+  const sheetHead = (
+    <View style={styles.sheetHead}>
+      <Pressable
+        onPress={toggleSheet}
+        hitSlop={{ top: 10, bottom: 10, left: 40, right: 40 }}
+        style={styles.grabberZone}
+        accessibilityRole="button"
+        accessibilityLabel="Afficher ou masquer les matchs récents"
+      >
+        <View style={styles.grabber} />
+      </Pressable>
+      {totalRow}
     </View>
   );
 
@@ -268,29 +423,46 @@ export default function Matches() {
       : 0;
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      {/* En-tête éditorial Velours : grand titre café aligné à gauche sur
-          l'ivoire, filigrane d'empreinte qui déborde du coin haut droit. */}
-      <View style={styles.header}>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      {/* Fond aux couleurs de la marque derrière le titre et la bande des
+          matchs récents ; la feuille blanche des conversations vient s'y
+          poser, bord arrondi. */}
+      <LinearGradient
+        colors={flame}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        pointerEvents="none"
+        style={[styles.hero, { height: insets.top + headerHeight + bandHeight + HERO_OVERLAP }]}
+      />
+      <View style={styles.header} onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
         <View style={styles.watermark} pointerEvents="none">
-          <ZolaMark size={84} color={colors.primaryDeep} />
+          <ZolaMark size={84} color="#ffffff" />
         </View>
         <View style={styles.headerRow}>
+          <View style={styles.headerSide} />
           <Text style={styles.headerTitle}>Discussions</Text>
-          <Pressable onPress={() => router.push('/archives')} hitSlop={8} style={styles.archiveBtn}>
-            <Ionicons name="archive-outline" size={20} color={colors.primaryDeep} />
-            {archivedCount > 0 && (
-              <View style={styles.archiveDot}>
-                <Text style={styles.archiveDotText}>{archivedCount}</Text>
-              </View>
-            )}
-          </Pressable>
+          <View style={[styles.headerSide, styles.headerSideRight]}>
+            <Pressable
+              onPress={() => router.push('/archives')}
+              hitSlop={8}
+              style={styles.archiveBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Archives"
+            >
+              <Ionicons name="archive-outline" size={20} color="#ffffff" />
+              {archivedCount > 0 && (
+                <View style={styles.archiveDot}>
+                  <Text style={styles.archiveDotText}>{archivedCount}</Text>
+                </View>
+              )}
+            </Pressable>
+          </View>
         </View>
       </View>
 
-      {conversations.length === 0 ? (
+      {rows.length === 0 ? (
         <>
-          {freshBand}
+          <View onLayout={(e) => setBandHeight(e.nativeEvent.layout.height)}>{freshBand}</View>
           {totalRow}
           <Centered>
             <View style={styles.emptyIcon}>
@@ -319,93 +491,112 @@ export default function Matches() {
           </Centered>
         </>
       ) : (
-        <Animated.FlatList
-          data={conversations}
-          ListHeaderComponent={
-            <View>
+        <View style={{ flex: 1 }}>
+          <Animated.FlatList
+            data={[HEAD_ITEM, ...rows]}
+            // « Matchs récents » est une section fixe : elle est l'en-tête de
+            // la liste (pour rester touchable) mais décalée d'autant que la
+            // liste défile, donc immobile à l'écran. La feuille des
+            // conversations, poignée et total compris, monte d'un seul bloc
+            // par-dessus, puis le haut de la feuille se colle sous le titre.
+            ListHeaderComponent={
               <Animated.View
                 onLayout={(e) => setBandHeight(e.nativeEvent.layout.height)}
                 style={{ transform: [{ translateY: bandShift }] }}
               >
                 {freshBand}
               </Animated.View>
-              {totalRow}
-            </View>
-          }
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-            useNativeDriver: true,
-          })}
-          scrollEventThrottle={16}
-          // La bande déborde de l'en-tête quand elle est recouverte : on ne
-          // laisse pas Android la détacher en route.
-          removeClippedSubviews={false}
-          keyExtractor={(m) => m.match_id}
-          refreshing={loading}
-          onRefresh={load}
-          ItemSeparatorComponent={() => (
-            <View style={styles.separatorWrap}>
-              <View style={styles.separator} />
-            </View>
-          )}
-          ListFooterComponent={<Text style={styles.endText}>{"Tu as tout vu pour l'instant"}</Text>}
-          renderItem={({ item }) => (
-            <Pressable
-              style={styles.row}
-              onPress={() => openChat(item)}
-              onLongPress={() => confirmArchive(item)}
-              delayLongPress={350}
-            >
-              <Pressable
-                style={styles.avatarWrap}
-                onPress={() => openPreview(item)}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel={`Voir le profil de ${item.display_name}`}
-              >
-                {item.photo_path ? (
-                  <Photo
-                    path={item.photo_path}
-                    style={styles.avatar}
-                    contentFit="cover"
-                    cachePolicy="memory-disk"
-                  />
-                ) : (
-                  <View style={[styles.avatar, styles.avatarFallback]}>
-                    <Text style={styles.avatarLetter}>
-                      {item.display_name?.[0]?.toUpperCase() ?? '?'}
+            }
+            stickyHeaderIndices={[1]}
+            // Pas de rebond ni d'étirement en tirant vers le bas : la bande ne
+            // doit jamais descendre.
+            bounces={false}
+            overScrollMode="never"
+            ref={listRef}
+            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+              useNativeDriver: true,
+            })}
+            scrollEventThrottle={16}
+            // La bande déborde de l'en-tête quand elle est recouverte : on ne
+            // laisse pas Android la détacher en route.
+            removeClippedSubviews={false}
+            keyExtractor={(r) => (r.kind === 'match' ? r.m.match_id : r.kind)}
+            ItemSeparatorComponent={({ leadingItem }: { leadingItem?: ListItem }) =>
+              leadingItem?.kind === 'head' ? null : (
+                <View style={styles.separatorWrap}>
+                  <View style={styles.separator} />
+                </View>
+              )
+            }
+            ListFooterComponent={
+              <Text style={styles.endText}>{"Tu as tout vu pour l'instant"}</Text>
+            }
+            renderItem={({ item: row }) => {
+              if (row.kind === 'head') return sheetHead;
+              if (row.kind === 'team') {
+                return <TeamRow team={row.team} onPress={openTeam} />;
+              }
+              const item = row.m;
+              return (
+                <Pressable
+                  style={styles.row}
+                  onPress={() => openChat(item)}
+                  onLongPress={() => confirmArchive(item)}
+                  delayLongPress={350}
+                >
+                  <Pressable
+                    style={styles.avatarWrap}
+                    onPress={() => openPreview(item)}
+                    hitSlop={4}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Voir le profil de ${item.display_name}`}
+                  >
+                    {item.photo_path ? (
+                      <Photo
+                        path={item.photo_path}
+                        style={styles.avatar}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                      />
+                    ) : (
+                      <View style={[styles.avatar, styles.avatarFallback]}>
+                        <Text style={styles.avatarLetter}>
+                          {item.display_name?.[0]?.toUpperCase() ?? '?'}
+                        </Text>
+                      </View>
+                    )}
+                    {item.is_verified && (
+                      <View style={styles.verifiedWrap}>
+                        <VerifiedBadge size={16} />
+                      </View>
+                    )}
+                  </Pressable>
+                  <View style={styles.rowBody}>
+                    <Text style={styles.rowName} numberOfLines={1}>
+                      {item.display_name}
+                    </Text>
+                    <Text
+                      style={[styles.rowPreview, item.unread_count > 0 && styles.rowPreviewUnread]}
+                      numberOfLines={1}
+                    >
+                      {item.last_message ?? `Fais le premier pas avec ${item.display_name} !`}
                     </Text>
                   </View>
-                )}
-                {item.is_verified && (
-                  <View style={styles.verifiedWrap}>
-                    <VerifiedBadge size={16} />
+                  <View style={styles.rowMeta}>
+                    <Text style={styles.rowTime}>
+                      {timeAgo(item.last_message_at ?? item.matched_at)}
+                    </Text>
+                    {item.unread_count > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{item.unread_count}</Text>
+                      </View>
+                    )}
                   </View>
-                )}
-              </Pressable>
-              <View style={styles.rowBody}>
-                <Text style={styles.rowName} numberOfLines={1}>
-                  {item.display_name}
-                </Text>
-                <Text
-                  style={[styles.rowPreview, item.unread_count > 0 && styles.rowPreviewUnread]}
-                  numberOfLines={1}
-                >
-                  {item.last_message ?? `Fais le premier pas avec ${item.display_name} !`}
-                </Text>
-              </View>
-              <View style={styles.rowMeta}>
-                <Text style={styles.rowTime}>
-                  {timeAgo(item.last_message_at ?? item.matched_at)}
-                </Text>
-                {item.unread_count > 0 && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{item.unread_count}</Text>
-                  </View>
-                )}
-              </View>
-            </Pressable>
-          )}
-        />
+                </Pressable>
+              );
+            }}
+          />
+        </View>
       )}
 
       <ProfileDetailModal
@@ -415,6 +606,6 @@ export default function Matches() {
         onClose={() => setPreview(null)}
         onBlocked={(id) => setMatches((prev) => prev.filter((m) => m.other_user_id !== id))}
       />
-    </SafeAreaView>
+    </View>
   );
 }

@@ -117,6 +117,8 @@ const AUDIT_LABELS = {
   admin_enabled: 'Administrateur réactivé',
   admin_disabled: 'Administrateur désactivé',
   waitlist_removed: "Adresse retirée de la liste d'attente",
+  team_message_sent: 'Message de l’équipe envoyé',
+  team_message_deleted: 'Message de l’équipe supprimé',
 };
 
 const ERRORS = {
@@ -145,6 +147,8 @@ const ERRORS = {
   invalid_role: 'Rôle inconnu.',
   invalid_status: 'Statut inconnu.',
   waitlist_not_found: 'Cette adresse a déjà été retirée.',
+  body_too_long: 'Le message dépasse 2000 caractères.',
+  message_not_found: 'Ce message a déjà été supprimé.',
 };
 
 function errText(error) {
@@ -540,6 +544,29 @@ async function actNote(userId, after) {
   } catch (e) { toast(errText(e), true); }
 }
 
+// Message de l'équipe Zola à une seule personne (migration 092). Il arrive
+// dans sa conversation « Équipe Zola », avec un push si elle le permet.
+async function actTeamMessage(userId, after) {
+  const v = await ask({
+    title: 'Écrire au nom de l’équipe Zola',
+    text: 'Le message arrive dans la conversation « Équipe Zola » de cette personne. Elle ne peut pas y répondre.',
+    confirmLabel: 'Envoyer',
+    fields: [
+      { name: 'body', label: 'Message', type: 'textarea', required: true },
+      { name: 'push', label: 'Notification sur le téléphone', type: 'select', options: [
+        { value: 'yes', label: 'Oui, envoyer une notification' },
+        { value: 'no', label: 'Non, juste dans l’app' },
+      ] },
+    ],
+  });
+  if (!v) return;
+  try {
+    await rpc('admin_send_team_message', { p_user_id: userId, p_body: v.body, p_push: v.push !== 'no' });
+    toast('Message envoyé.');
+    if (after) after();
+  } catch (e) { toast(errText(e), true); }
+}
+
 async function actCoins(userId, after) {
   const v = await ask({
     title: 'Ajuster le solde de pièces',
@@ -703,7 +730,8 @@ async function openUser(userId, fromReportId) {
           } catch (e) { toast(errText(e), true); }
         },
       }, p.is_verified ? 'Retirer la certification' : 'Certifier'),
-      h('button', { class: 'btn ghost sm', onclick: () => actNote(userId, reload) }, 'Ajouter une note')),
+      h('button', { class: 'btn ghost sm', onclick: () => actNote(userId, reload) }, 'Ajouter une note'),
+      isAdminPlus() ? h('button', { class: 'btn ghost sm', onclick: () => actTeamMessage(userId, reload) }, 'Écrire au nom de l’équipe') : ''),
     isAdminPlus() ? actionGroup('Avantages',
       h('button', { class: 'btn ghost sm', onclick: () => actCoins(userId, reload) }, 'Ajuster les pièces'),
       incognitoActive(p.incognito_until)
@@ -2434,6 +2462,77 @@ function downloadText(filename, text, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// ---------------------------------------------------------------------------
+// Messages de l'équipe Zola (migration 092)
+// ---------------------------------------------------------------------------
+// Une conversation « Équipe Zola » dans l'app, en lecture seule. On y écrit
+// d'ici à tout le monde ; pour une seule personne, depuis sa fiche
+// (Utilisateurs, bouton « Écrire au nom de l'équipe »).
+async function pageTeamMessages(root) {
+  const items = await rpc('admin_list_team_messages', { p_limit: 200 });
+
+  const body = h('textarea', { placeholder: 'Ton message à toute la communauté Zola', rows: 5, maxlength: 2000 });
+  const push = h('select', {},
+    h('option', { value: 'yes' }, 'Avec une notification sur les téléphones'),
+    h('option', { value: 'no' }, 'Sans notification, juste dans l’app'));
+  const count = h('span', { class: 'hint', text: '0 / 2000' });
+  body.addEventListener('input', () => { count.textContent = `${body.value.length} / 2000`; });
+
+  const send = async () => {
+    const text = body.value.trim();
+    if (!text) { toast('Écris un message avant d’envoyer.', true); return; }
+    const v = await ask({
+      title: 'Envoyer à tout le monde',
+      text: push.value === 'yes'
+        ? 'Le message arrive chez toutes les personnes inscrites, avec une notification. Impossible de l’annuler une fois les notifications parties.'
+        : 'Le message arrive chez toutes les personnes inscrites, sans notification.',
+      confirmLabel: 'Envoyer à tout le monde',
+    });
+    if (!v) return;
+    try {
+      const r = await rpc('admin_send_team_message', { p_user_id: null, p_body: text, p_push: push.value === 'yes' });
+      toast(push.value === 'yes' ? `Message envoyé, ${num(r.pushed)} notification(s).` : 'Message envoyé.');
+      go('messages');
+    } catch (e) { toast(errText(e), true); }
+  };
+
+  const remove = async (m) => {
+    const v = await ask({
+      title: 'Supprimer ce message',
+      text: 'Il disparaît de la conversation « Équipe Zola » de ses destinataires. Les notifications déjà reçues restent sur les téléphones.',
+      confirmLabel: 'Supprimer', danger: true,
+    });
+    if (!v) return;
+    try { await rpc('admin_delete_team_message', { p_id: m.id }); toast('Message supprimé.'); go('messages'); }
+    catch (e) { toast(errText(e), true); }
+  };
+
+  const rows = (items || []).map((m) => h('tr', {},
+    h('td', { 'data-l': 'Envoyé le', class: 'hint', text: fmtFull(m.created_at) }),
+    h('td', { 'data-l': 'À' }, m.user_id ? h('b', { text: m.recipient_name || 'Compte supprimé' }) : pill('Tout le monde', 'green')),
+    h('td', { 'data-l': 'Message', style: { whiteSpace: 'pre-wrap' }, text: m.body }),
+    h('td', { 'data-l': 'Par', class: 'hint', text: m.author_email || 'Zola' }),
+    h('td', {}, isAdminPlus() ? h('button', { class: 'btn danger sm', onclick: () => remove(m) }, 'Supprimer') : '')));
+
+  root.append(
+    h('p', { class: 'page-intro' },
+      "La conversation « Équipe Zola » de l'app. Les personnes la lisent sans pouvoir y répondre ; pour nous écrire, elles passent par « Signaler un problème ». Elle se range dans Discussions selon la date du dernier message, elle n'est pas épinglée. Ici, on écrit à tout le monde. Pour une seule personne, ouvre sa fiche dans Utilisateurs."),
+    isAdminPlus()
+      ? h('div', { class: 'card' },
+          h('label', { class: 'field', text: 'Nouveau message à tout le monde' }), body,
+          h('div', { class: 'btn-row', style: { marginTop: '12px', alignItems: 'center' } },
+            push, count,
+            h('button', { class: 'btn sm', onclick: send }, 'Envoyer')))
+      : h('p', { class: 'hint', text: 'Seuls les administrateurs peuvent envoyer un message.' }),
+    h('div', { class: 'card' },
+      rows.length
+        ? h('div', { class: 'table-wrap' }, h('table', {},
+            h('thead', {}, h('tr', {},
+              h('th', {}, 'Envoyé le'), h('th', {}, 'À'), h('th', {}, 'Message'), h('th', {}, 'Par'), h('th', {}))),
+            h('tbody', {}, ...rows)))
+        : empty('Aucun message pour le moment.')));
+}
+
 async function pageWaitlist(root) {
   const data = await rpc('admin_list_waitlist', { p_limit: 5000, p_offset: 0 });
   const items = data.items || [];
@@ -3003,6 +3102,7 @@ const PAGES = {
   team: ['Administrateurs', pageTeam],
   waitlist: ["Liste d'attente", pageWaitlist],
   testers: ['Testeurs', pageTesters],
+  messages: ['Messages Zola', pageTeamMessages],
   mail: ['Courrier', pageMail],
   guide: ['Guide de modération', pageGuide],
 };
@@ -3012,7 +3112,7 @@ const PAGES = {
 const GROUPS = {
   dashboard: 'Pilotage',
   safety: 'Modération', reports: 'Modération', verifications: 'Modération', photos: 'Modération',
-  users: 'Communauté', conversation: 'Communauté', testers: 'Communauté',
+  users: 'Communauté', conversation: 'Communauté', testers: 'Communauté', messages: 'Communauté',
   events: 'Contenu', blog: 'Contenu',
   mail: 'Contacts', waitlist: 'Contacts',
   team: 'Équipe et réglages', audit: 'Équipe et réglages', guide: 'Équipe et réglages', economy: 'Équipe et réglages',
@@ -3044,6 +3144,7 @@ const SEARCH = {
   blog: { placeholder: 'Chercher un article' },
   mail: { placeholder: 'Chercher un message (expéditeur, objet, texte)', items: '.mx-item' },
   waitlist: { placeholder: 'Chercher une adresse e-mail' },
+  messages: { placeholder: 'Chercher un message' },
   team: { placeholder: 'Chercher un administrateur' },
   audit: { placeholder: "Chercher une action (auteur, compte, motif)" },
   guide: { placeholder: 'Chercher dans le guide', items: '.doc > p, .doc li, .doc tbody tr' },

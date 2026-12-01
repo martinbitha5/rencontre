@@ -269,6 +269,8 @@ export default function RootLayout() {
                   <Stack.Screen name="incognito" />
                   <Stack.Screen name="privacy" />
                   <Stack.Screen name="feedback" />
+                  <Stack.Screen name="team" />
+                  <Stack.Screen name="city-search" />
                   <Stack.Screen name="notifications" />
                   <Stack.Screen name="payment" />
                   <Stack.Screen name="mobile-money" />

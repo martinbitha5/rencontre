@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from '@/hooks/useRouter';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { updateMyProfile, updateSearchFilters } from '@/services/api';
@@ -18,10 +19,9 @@ import { PAYMENTS_ENABLED } from '@/config/features';
 import { useAuth } from '@/providers/auth';
 import { useWallet } from '@/providers/wallet';
 import { AGE_MAX, AGE_MIN, GOAL_OPTIONS, goalIcon, RELIGION_OPTIONS } from '@/profileOptions';
-import { COUNTRIES, countryName, useCitiesOf, useMyCities } from '@/utils/countries';
-import { BottomSheet } from '@/screens/Settings/BottomSheet';
+import { countryName, useCitiesOf, useMyCities } from '@/utils/countries';
+import { takeCityChoice } from '@/utils/citySearchBridge';
 import { colors, spacing } from '@/theme';
-import type { CountryCode } from '@/types';
 import { styles } from './SearchPreferences.styles';
 import { safeBack } from '@/utils/safeBack';
 
@@ -163,10 +163,9 @@ export default function SearchPreferences() {
   const [wholeCountry, setWholeCountry] = useState(
     profile?.search_scope ? profile.search_scope !== 'city' : (profile?.search_whole_country ?? false),
   );
-  // L'autre Congo : activé ou non, et la ville choisie là-bas (null = toutes).
-  const [otherCongo, setOtherCongo] = useState(profile?.other_congo_enabled ?? false);
-  const [otherCityId, setOtherCityId] = useState<number | null>(profile?.other_congo_city_id ?? null);
-  const [otherCityOpen, setOtherCityOpen] = useState(false);
+  // Ville où chercher, dans l'un ou l'autre Congo (migrations 093, 095).
+  // null = ma ville.
+  const [searchCityId, setSearchCityId] = useState<number | null>(profile?.search_city_id ?? null);
   const [dmStrict, setDmStrict] = useState(profile?.filter_dm_strict ?? false);
   const [verifiedOnly, setVerifiedOnly] = useState(profile?.filter_verified_only ?? false);
   const [goals, setGoals] = useState<string[] | null>(profile?.filter_goals ?? null);
@@ -176,16 +175,32 @@ export default function SearchPreferences() {
   const [onlineOnly, setOnlineOnly] = useState(profile?.filter_online_only ?? false);
   const [saving, setSaving] = useState(false);
 
-  // La ville ne se change pas ici : elle est choisie à l'inscription et
-  // validée par la position. Les filtres ne font qu'élargir à tout le pays.
-  // Seules les villes de mon pays sont chargées.
-  const { country, cities } = useMyCities();
-  const cityName = cities.find((c) => c.id === profile?.city_id)?.name ?? '…';
-  const otherCountry: CountryCode = country === 'CG' ? 'CD' : 'CG';
-  const otherCities = useCitiesOf(otherCongo ? otherCountry : null);
-  const otherCityName = otherCityId
-    ? otherCities.find((c) => c.id === otherCityId)?.name ?? '…'
-    : 'Toutes les villes';
+  // La ville du profil reste celle de l'inscription, validée par la
+  // position. Ici on choisit seulement OÙ chercher : n'importe quelle ville
+  // des deux Congos (ma ville par défaut), ou tout le pays de cette ville.
+  const { country } = useMyCities();
+  const citiesCD = useCitiesOf('CD');
+  const citiesCG = useCitiesOf('CG');
+  const ownCityId = profile?.city_id ?? null;
+  const shownCityId = searchCityId ?? ownCityId;
+  const shownCity = [...citiesCD, ...citiesCG].find((c) => c.id === shownCityId) ?? null;
+  const cityName = shownCity?.name ?? '…';
+  const isOwnCity = shownCityId === ownCityId;
+
+  // Recherche de ville : un écran à part (Chercher une ville). Le choix
+  // revient ici à son retour, sans être encore enregistré.
+  const openCitySearch = () => {
+    router.push({ pathname: '/city-search', params: { ownCityId: ownCityId ? String(ownCityId) : '' } });
+  };
+  useFocusEffect(
+    useCallback(() => {
+      const choice = takeCityChoice();
+      if (!choice) return;
+      setSearchCityId(choice.cityId);
+      // Choisir une ville précise, c'est chercher dans cette ville.
+      setWholeCountry(false);
+    }, []),
+  );
 
   const sameArray = (a: string[] | null, b: string[] | null) =>
     JSON.stringify(a === null ? null : [...a].sort()) ===
@@ -206,8 +221,7 @@ export default function SearchPreferences() {
     ageMin !== (profile?.age_min ?? 18) ||
     ageMax !== (profile?.age_max ?? AGE_MAX) ||
     wholeCountry !== (profile?.search_scope ? profile.search_scope !== 'city' : (profile?.search_whole_country ?? false)) ||
-    otherCongo !== (profile?.other_congo_enabled ?? false) ||
-    otherCityId !== (profile?.other_congo_city_id ?? null) ||
+    searchCityId !== (profile?.search_city_id ?? null) ||
     dmStrict !== (profile?.filter_dm_strict ?? false) ||
     verifiedOnly !== (profile?.filter_verified_only ?? false) ||
     !sameArray(goals, profile?.filter_goals ?? null) ||
@@ -230,8 +244,11 @@ export default function SearchPreferences() {
         age_max: max,
         search_whole_country: wholeCountry,
         search_scope: wholeCountry ? 'country' : 'city',
-        other_congo_enabled: otherCongo,
-        other_congo_city_id: otherCongo ? otherCityId : null,
+        search_city_id: searchCityId,
+        // L'ancien réglage « Voir aussi l'autre Congo » n'existe plus : une
+        // ville de l'autre Congo se choisit directement ci-dessus.
+        other_congo_enabled: false,
+        other_congo_city_id: null,
         filter_verified_only: verifiedOnly,
         filter_religions: religions,
         filter_has_children: hasChildren,
@@ -272,67 +289,55 @@ export default function SearchPreferences() {
       {/* Retour explicite : l'écran s'ouvre depuis Rencontres comme depuis
           Paramètres, on doit pouvoir en sortir sans passer par les onglets. */}
       <ScreenHeader title="Filtres" left={<HeaderBackButton />} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.intro}>
           Affine ta recherche pour voir les profils qui te correspondent le mieux.
         </Text>
 
-        {/* Ville + périmètre de recherche. Le toggle dit « uniquement dans la
-            ville » : il est l'inverse de search_whole_country en base. */}
+        {/* Ville où chercher + périmètre. Toucher la ville ouvre l'écran de
+            recherche (villes des deux Congos). L'interrupteur, décoché,
+            cherche dans cette ville ; coché, dans tout son pays. */}
         <View style={styles.card}>
-          {/* Ville fixée à l'inscription, validée par la position : on
-              l'affiche, on ne la change pas ici. */}
-          <View style={styles.cityRow}>
+          {/* La ville s'affiche comme avant ; la toucher ouvre la recherche. */}
+          <Pressable
+            style={({ pressed }) => [styles.cityRow, pressed && { opacity: 0.7 }]}
+            onPress={openCitySearch}
+            accessibilityRole="button"
+            accessibilityLabel={`Ville de recherche, ${cityName}. Changer`}
+          >
             <Text style={styles.rowLabel}>Ville</Text>
             <Text style={styles.cityValue} numberOfLines={1}>
-              {cityName}, {countryName(country)}
+              {cityName}, {countryName(shownCity?.country ?? country)}
             </Text>
-          </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+          {!isOwnCity && (
+            <Text style={[styles.hint, { marginTop: spacing.xs }]}>
+              Ta ville reste la même sur ton profil.
+            </Text>
+          )}
           <View style={[styles.rowBetween, { marginTop: spacing.md }]}>
-            <Text style={styles.rowLabel}>Chercher uniquement dans la ville</Text>
+            <Text style={[styles.rowLabel, { flex: 1, paddingRight: spacing.md }]}>
+              {wholeCountry
+                ? (shownCity?.country ?? country) === 'CG'
+                  ? 'Chercher dans tout le Congo-Brazzaville'
+                  : 'Chercher dans toute la RDC'
+                : isOwnCity
+                  ? 'Chercher uniquement dans ma ville'
+                  : `Chercher uniquement à ${cityName}`}
+            </Text>
             <Switch
-              value={!wholeCountry}
-              onValueChange={(v) => setWholeCountry(!v)}
+              value={wholeCountry}
+              onValueChange={setWholeCountry}
               trackColor={{ true: TOGGLE_PINK, false: colors.border }}
               thumbColor="#ffffff"
             />
           </View>
 
-          {/* L'autre Congo : en plus de ma zone, des profils de l'autre pays,
-              dans la ville choisie (ou toutes ses villes). */}
-          <View style={styles.divider} />
-          <View style={styles.rowBetween}>
-            <View style={{ flex: 1, paddingRight: spacing.md }}>
-              <Text style={styles.rowLabel}>Voir aussi {COUNTRIES[otherCountry].short}</Text>
-              <Text style={styles.hint}>
-                {otherCountry === 'CG'
-                  ? 'Des profils de Brazzaville, Pointe-Noire ou d’une autre ville du Congo-Brazzaville.'
-                  : 'Des profils de Kinshasa, Lubumbashi ou d’une autre ville de la RDC.'}
-              </Text>
-            </View>
-            <Switch
-              value={otherCongo}
-              onValueChange={setOtherCongo}
-              trackColor={{ true: TOGGLE_PINK, false: colors.border }}
-              thumbColor="#ffffff"
-            />
-          </View>
-          {otherCongo && (
-            <Pressable
-              style={({ pressed }) => [styles.cityPick, pressed && { opacity: 0.7 }]}
-              onPress={() => setOtherCityOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={`Ville au ${COUNTRIES[otherCountry].short}, ${otherCityName}. Changer`}
-            >
-              {/* Libellé sur sa ligne, la ville en dessous : rien n'est coupé,
-                  même avec un nom long ou un petit écran. */}
-              <Text style={styles.rowLabel}>Ville au {COUNTRIES[otherCountry].short}</Text>
-              <View style={styles.cityPickValue}>
-                <Text style={styles.cityPickText}>{otherCityName}</Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-              </View>
-            </Pressable>
-          )}
         </View>
 
         {/* Filtre de réception des DM (premium) */}
@@ -509,40 +514,7 @@ export default function SearchPreferences() {
         cost={insufficientCost}
         onClose={() => setInsufficientCost(null)}
       />
-      {/* Choix de la ville dans l'autre Congo. */}
-      <BottomSheet
-        visible={otherCityOpen}
-        onClose={() => setOtherCityOpen(false)}
-        title={`Ville au ${COUNTRIES[otherCountry].short}`}
-      >
-        <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
-          {[{ id: null as number | null, name: 'Toutes les villes', province: COUNTRIES[otherCountry].name }, ...otherCities].map((c) => {
-            const on = otherCityId === c.id;
-            return (
-              <Pressable
-                key={c.id ?? 'all'}
-                style={({ pressed }) => [styles.sheetRow, pressed && { opacity: 0.7 }]}
-                onPress={() => {
-                  setOtherCityId(c.id);
-                  setOtherCityOpen(false);
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.sheetRowLabel, on && { color: colors.primary }]}>{c.name}</Text>
-                  {!!c.province && <Text style={styles.hint}>{c.province}</Text>}
-                </View>
-                <Ionicons
-                  name={on ? 'radio-button-on' : 'radio-button-off'}
-                  size={22}
-                  color={on ? colors.primary : colors.border}
-                />
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </BottomSheet>
+
     </SafeAreaView>
   );
 }

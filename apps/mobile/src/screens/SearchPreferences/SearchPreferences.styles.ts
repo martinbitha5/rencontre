@@ -93,6 +93,7 @@ export const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.md },
   // Ligne « Ville » de l'autre Congo : touchable, avec un chevron.
   cityPick: { marginTop: spacing.md, gap: 4 },
+  allCities: { alignItems: 'center', paddingVertical: spacing.md, marginTop: spacing.sm },
   cityPickValue: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cityPickText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.accent },
   sheetRow: {

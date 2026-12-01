@@ -37,7 +37,7 @@ import {
 import { OnboardingWelcome } from './OnboardingWelcome';
 import { useAuth } from '@/providers/auth';
 import { detectCity, type DetectedPlace } from '@/utils/cityGeo';
-import { COUNTRIES, COUNTRY_CODES, countryName } from '@/utils/countries';
+import { COUNTRIES, COUNTRY_CODES } from '@/utils/countries';
 import { haptic } from '@/utils/haptics';
 import { pickPhotoMessage, pickProfilePhoto, type PhotoSource } from '@/services/photoPicker';
 import { PhotoSourceSheet } from '@/components/PhotoSourceSheet';
@@ -62,6 +62,7 @@ import { styles } from './Onboarding.styles';
 import { onIntroDone } from '@/utils/introState';
 import type { InputHandle } from '@/utils/useFocusWhenShown';
 import { Photo } from '@/components/Photo';
+import { CityAutocomplete } from '@/components/CityAutocomplete';
 
 // Ce qu'on dit quand la position ne permet pas (encore) de choisir sa ville.
 function placeMessage(place: DetectedPlace, chosen: CountryCode | null): string | null {
@@ -69,17 +70,17 @@ function placeMessage(place: DetectedPlace, chosen: CountryCode | null): string 
     case 'ok':
       return null;
     case 'denied':
-      return 'Zola a besoin de ta position pour confirmer ta ville. Sans elle, on ne peut pas continuer.';
+      return 'Pour te présenter des personnes près de chez toi, Zola doit savoir dans quelle ville tu es. Autorise la localisation pour continuer.';
     case 'blocked':
-      return 'La position est désactivée pour Zola. Autorise-la dans les réglages du téléphone pour confirmer ta ville.';
+      return 'La localisation est coupée pour Zola. Active-la dans les réglages de ton téléphone, puis reviens ici.';
     case 'unavailable':
-      return 'On n’arrive pas à lire ta position. Vérifie que la localisation du téléphone est activée, idéalement près d’une fenêtre, puis réessaie.';
+      return 'On n’arrive pas à te localiser pour le moment. Vérifie que la localisation est activée, puis réessaie.';
     case 'wrong_country':
-      return `Ta position indique que tu es en ${
+      return `Tu sembles être en ${
         place.country ? COUNTRIES[place.country].short : 'un autre pays'
-      }, pas en ${chosen ? COUNTRIES[chosen].short : 'ce pays'}. Choisis le pays où tu vis.`;
+      } et non en ${chosen ? COUNTRIES[chosen].short : 'ce pays'}. Choisis le pays où tu vis.`;
     case 'outside':
-      return 'Zola est ouvert en RDC et au Congo-Brazzaville. Ta position est en dehors de ces deux pays.';
+      return 'Zola est disponible en RDC et au Congo-Brazzaville. Tu sembles être en dehors de ces deux pays pour le moment.';
   }
 }
 
@@ -278,7 +279,7 @@ function profileSaveError(e: unknown): string {
   }
   if (/birth_date/.test(msg)) return 'Zola est réservé aux 18 ans et plus.';
   if (/display_name/.test(msg)) return 'Ce prénom ne convient pas (1 à 50 caractères).';
-  if (/city_id|cities/.test(msg)) return 'Cette ville est introuvable. Choisis-la dans la liste.';
+  if (/city_id|cities/.test(msg)) return 'Cette ville est introuvable. Tape son nom et choisis-la dans les suggestions.';
   if (/bio/.test(msg)) return 'Ta bio dépasse 500 caractères.';
   if (/interests/.test(msg)) {
     return `Garde ${MAX_INTERESTS} centres d'intérêt au maximum. Reviens à l'étape des centres d'intérêt pour en retirer.`;
@@ -324,8 +325,6 @@ export default function Onboarding() {
   // null tant qu'elle n'a pas répondu.
   const [place, setPlace] = useState<DetectedPlace | null>(null);
   const [locating, setLocating] = useState(false);
-  // Ce que la personne tape pour chercher sa ville.
-  const [cityQuery, setCityQuery] = useState('');
   const [photos, setPhotos] = useState<MyPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
   const [bio, setBio] = useState('');
@@ -370,7 +369,6 @@ export default function Onboarding() {
     if (code === country) return;
     setCities([]);
     setCityId(null);
-    setCityQuery('');
     setPlace(null);
     detectionStarted.current = false;
     setCountry(code);
@@ -442,22 +440,6 @@ export default function Onboarding() {
   const devBypass = __DEV__ && !!place && place.status !== 'ok';
   const cityAllowed = !!chosenCity && (devBypass || chosenCity.id === positionCity?.id);
 
-  // Suggestions sous le champ : rien tant qu'on n'a pas tapé, puis les villes
-  // du pays dont le nom commence ou contient ce qui est tapé, accents ignorés.
-  const citySuggestions = useMemo(() => {
-    if (chosenCity) return [];
-    const flat = (s: string) =>
-      s
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '');
-    const q = flat(cityQuery.trim());
-    if (!q) return [];
-    return cities
-      .filter((c) => flat(c.name).includes(q))
-      .sort((a, b) => Number(!flat(a.name).startsWith(q)) - Number(!flat(b.name).startsWith(q)))
-      .slice(0, 6);
-  }, [cityQuery, cities, chosenCity]);
 
   const age = useMemo(() => {
     if (!birthDate) return null;
@@ -488,13 +470,13 @@ export default function Onboarding() {
       case 'city':
         // Sans position vérifiée, pas de ville : on ne passe pas l'étape. Et
         // seule la ville où l'on se trouve vraiment est acceptée.
-        if (locating || !place) return 'On vérifie ta position, un instant.';
-        if (!chosenCity) return 'Cherche ta ville et choisis-la dans la liste.';
+        if (locating || !place) return 'On cherche ta ville, un instant.';
+        if (!chosenCity) return 'Tape le nom de ta ville et choisis-la.';
         if (cityAllowed) return null;
         if (positionCity) {
-          return `Ta position indique que tu es à ${positionCity.name}, pas à ${chosenCity.name}. Choisis la ville où tu te trouves.`;
+          return `Tu sembles être à ${positionCity.name} en ce moment. Choisis cette ville pour continuer.`;
         }
-        return placeMessage(place, country) ?? 'Choisis ta ville dans la liste.';
+        return placeMessage(place, country) ?? 'Tape le nom de ta ville et choisis-la.';
       case 'photos':
         return photos.length >= 1 ? null : 'Ajoute au moins une photo.';
       case 'height': {
@@ -827,93 +809,31 @@ export default function Onboarding() {
                   {/* On tape sa ville, les suggestions s'affichent dessous, on
                       touche la bonne. La position vérifie le choix : seule la
                       ville où l'on se trouve vraiment est acceptée. */}
-                  {chosenCity ? (
-                    <OptionCard
-                      icon={cityAllowed ? 'checkmark-circle' : 'alert-circle'}
-                      label={`${chosenCity.name}, ${countryName(chosenCity.country)}`}
-                      hint={
-                        cityAllowed
-                          ? place?.status === 'ok'
-                            ? 'Confirmée par ta position'
-                            : chosenCity.province
-                          : positionCity
-                            ? `Ta position indique ${positionCity.name}`
-                            : chosenCity.province
-                      }
-                      selected={cityAllowed}
-                      onPress={() => {
-                        setCityId(null);
-                        setCityQuery('');
-                      }}
-                    />
-                  ) : (
-                    <View style={styles.searchField}>
-                      <Ionicons name="search" size={18} color={colors.textMuted} />
-                      <TextInput
-                        keyboardAppearance={keyboardAppearance}
-                        style={styles.searchInput}
-                        placeholder="Ta ville"
-                        placeholderTextColor={colors.textMuted}
-                        value={cityQuery}
-                        onChangeText={setCityQuery}
-                        autoCorrect={false}
-                        autoCapitalize="words"
-                        returnKeyType="search"
-                      />
-                      {cityQuery.length > 0 && (
-                        <Pressable
-                          hitSlop={10}
-                          onPress={() => setCityQuery('')}
-                          accessibilityLabel="Effacer"
-                        >
-                          <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-                        </Pressable>
-                      )}
-                    </View>
-                  )}
-
-                  {citySuggestions.length > 0 && (
-                    <View style={styles.cardStack}>
-                      {citySuggestions.map((c) => (
-                        <OptionCard
-                          key={c.id}
-                          icon="location-outline"
-                          label={c.name}
-                          hint={`${c.province}, ${countryName(c.country)}`}
-                          onPress={() => {
-                            setCityId(c.id);
-                            setCityQuery(c.name);
-                            Keyboard.dismiss();
-                          }}
-                        />
-                      ))}
-                    </View>
-                  )}
-
-                  {!chosenCity && cityQuery.trim().length >= 2 && citySuggestions.length === 0 && (
-                    <Text style={styles.note}>
-                      Aucune ville trouvée en {country ? COUNTRIES[country].short : 'ce pays'}.
-                    </Text>
-                  )}
-
-                  {!!chosenCity && (
-                    <Pressable
-                      onPress={() => {
-                        setCityId(null);
-                        setCityQuery('');
-                      }}
-                      hitSlop={8}
-                      style={styles.changeCity}
-                    >
-                      <Text style={styles.changeCityText}>Changer de ville</Text>
-                    </Pressable>
-                  )}
+                  <CityAutocomplete
+                    cities={cities}
+                    value={chosenCity}
+                    onChange={(c) => setCityId(c ? c.id : null)}
+                    placeholder="Tape le nom de ta ville"
+                    valueTone={!place || locating || cityAllowed ? 'ok' : 'warn'}
+                    valueHint={
+                      cityAllowed
+                        ? place?.status === 'ok'
+                          ? 'Ville confirmée'
+                          : undefined
+                        : positionCity
+                          ? `Tu sembles être à ${positionCity.name} en ce moment.`
+                          : undefined
+                    }
+                    notFoundText={`Aucune ville de ce nom en ${
+                      country ? COUNTRIES[country].short : 'ce pays'
+                    }.`}
+                  />
 
                   {/* État de la vérification de position. */}
                   {(locating || !place) && (
                     <View style={styles.privacyRow}>
                       <ActivityIndicator size="small" color={colors.primary} />
-                      <Text style={styles.privacyText}>On vérifie ta position…</Text>
+                      <Text style={styles.privacyText}>On cherche ta ville…</Text>
                     </View>
                   )}
 
@@ -931,13 +851,13 @@ export default function Onboarding() {
                         <OptionCard
                           icon="settings"
                           label="Ouvrir les réglages"
-                          hint="Autorise la position pour Zola, puis reviens ici."
+                          hint="Active la localisation pour Zola, puis reviens ici."
                           onPress={() => Linking.openSettings().catch(() => {})}
                         />
                       ) : place.status !== 'outside' ? (
                         <OptionCard
                           icon="navigate"
-                          label={place.status === 'denied' ? 'Autoriser la position' : 'Réessayer'}
+                          label={place.status === 'denied' ? 'Autoriser la localisation' : 'Réessayer'}
                           onPress={() => void locate()}
                         />
                       ) : null}
@@ -953,8 +873,8 @@ export default function Onboarding() {
                     <View style={styles.privacyRow}>
                       <Ionicons name="lock-closed" size={14} color={colors.textMuted} />
                       <Text style={styles.privacyText}>
-                        Ta ville est vérifiée par ta position et ne pourra plus changer. Ta position
-                        exacte n’est jamais enregistrée.
+                        Ta ville est confirmée et ne pourra plus changer. Ton adresse exacte n’est
+                        jamais enregistrée.
                       </Text>
                     </View>
                   )}

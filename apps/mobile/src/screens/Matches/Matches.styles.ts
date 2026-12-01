@@ -2,8 +2,10 @@ import { StyleSheet } from 'react-native';
 import { colors, shadows, spacing } from '@/theme';
 
 export const styles = StyleSheet.create({
-  // Tout l'écran vit sur l'ivoire : plus de dégradé, plus de feuille.
   screen: { flex: 1, backgroundColor: colors.background },
+  // Fond aux couleurs de la marque derrière le titre et les matchs récents.
+  // Sa hauteur est calculée dans l'écran (en-tête + bande + débord).
+  hero: { position: 'absolute', top: 0, left: 0, right: 0 },
   header: { position: 'relative' },
   // Filigrane d'empreinte : le logo en café presque transparent, qui déborde
   // légèrement du coin haut droit de l'écran.
@@ -11,26 +13,32 @@ export const styles = StyleSheet.create({
     position: 'absolute',
     top: -10,
     right: -14,
-    opacity: 0.07,
+    opacity: 0.12,
   },
+  // Titre centré en blanc, Archives à droite ; une colonne vide à gauche de
+  // même largeur garde le titre au centre.
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: spacing.md,
   },
+  headerSide: { width: 44 },
+  headerSideRight: { alignItems: 'flex-end' },
   headerTitle: {
-    fontSize: 30,
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 24,
     fontWeight: '800',
-    letterSpacing: -0.5,
-    color: colors.primaryDeep,
+    letterSpacing: -0.3,
+    color: '#ffffff',
   },
-  // Bouton rond des actions d'en-tête : voile café, icône encre café.
+  // Bouton rond des actions d'en-tête : voile blanc sur la couleur.
   archiveBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: colors.surface,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -41,16 +49,16 @@ export const styles = StyleSheet.create({
     minWidth: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: colors.accent,
+    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  archiveDotText: { fontSize: 10, fontWeight: '800', color: colors.textOnAccent },
+  archiveDotText: { fontSize: 10, fontWeight: '800', color: colors.accent },
   freshTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: colors.text,
+    color: '#ffffff',
     paddingHorizontal: spacing.md,
     marginBottom: spacing.md,
   },
@@ -73,7 +81,7 @@ export const styles = StyleSheet.create({
     ...shadows.card,
   },
   freshCounterText: { fontSize: 18, fontWeight: '800', color: colors.text },
-  freshEmptyText: { flex: 1, fontSize: 16, color: colors.textMuted },
+  freshEmptyText: { flex: 1, fontSize: 16, color: 'rgba(255, 255, 255, 0.9)' },
   // Bande défilante de bord à bord : la marge vit dans le contenu, pour que
   // le compteur et les avatars glissent jusqu'au bord de l'écran.
   freshStrip: { flexGrow: 0 },
@@ -97,14 +105,30 @@ export const styles = StyleSheet.create({
   // « Matchs récents » en remontant, elles doivent la masquer.
   totalRow: {
     backgroundColor: colors.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
   },
+  // Même fond que les conversations, sans ombre ni contour : la poignée, le
+  // total et la liste forment UNE seule feuille. Seuls les coins arrondis la
+  // détachent du fond coloré. (Une ombre Android se dessinait sur la première
+  // conversation et donnait deux blocs de teintes différentes.)
+  sheetHead: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  grabberZone: { alignSelf: 'center', paddingTop: spacing.sm, paddingBottom: 2 },
+  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.textMuted, opacity: 0.4 },
   totalText: { fontSize: 15, fontWeight: '600', color: colors.textMuted },
+  // Largeur fixe : la roue d'attente prend la place du mot sans décaler la ligne.
+  refreshBtn: { minWidth: 84, minHeight: 24, alignItems: 'flex-end', justifyContent: 'center' },
   refreshText: { fontSize: 15, fontWeight: '600', color: colors.accent },
   emptyIcon: {
     width: 64,

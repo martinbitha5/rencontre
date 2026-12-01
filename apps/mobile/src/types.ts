@@ -53,6 +53,8 @@ export interface Profile extends ProfileDetails {
   // là-bas (null = toutes ses villes).
   other_congo_enabled?: boolean;
   other_congo_city_id?: number | null;
+  // Ville où chercher dans Rencontres (migration 093). null = ma ville.
+  search_city_id?: number | null;
   filter_goals: string[] | null;
   filter_religions: string[] | null;
   filter_has_children: 'oui' | 'non' | null;
