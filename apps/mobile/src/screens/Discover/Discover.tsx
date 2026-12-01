@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -32,6 +32,7 @@ import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { showToast } from '@/components/TopToast';
 import { SwipeDeck, type SwipeDeckHandle } from './SwipeDeck';
 import { Button, Centered } from '@/components/ui';
+import { Mascot } from '@/components/mascot';
 import { useWallet } from '@/providers/wallet';
 import { colors, onLight, spacing } from '@/theme';
 import type { DirectMessageResult, EventSummary, FeedProfile } from '@/types';
@@ -58,6 +59,10 @@ export default function Discover() {
   const [missedLiker, setMissedLiker] = useState<string | null>(null);
   const [detailProfile, setDetailProfile] = useState<FeedProfile | null>(null);
   const [dmTarget, setDmTarget] = useState<FeedProfile | null>(null);
+  // Fiche d'où vient la feuille de message. Fermer la feuille sans envoyer
+  // (Retour Android, croix) rouvre cette fiche, avec ses boutons Discuter et
+  // Liker, au lieu de renvoyer à la liste.
+  const dmFromProfile = useRef<FeedProfile | null>(null);
   const [insufficientCost, setInsufficientCost] = useState<number | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [likeExplainer, setLikeExplainer] = useState<string | null>(null);
@@ -76,6 +81,12 @@ export default function Discover() {
   // pouvoir le dire APRÈS coup — jamais avant, sinon le deck trahirait la
   // liste des likes reçus et biaiserait le choix.
   const likerIds = useRef<Set<string>>(new Set());
+  // Profils déjà likés ou passés pendant cette session, swipe envoyé ou en
+  // cours d'envoi. Un paquet demandé avant que le serveur ait enregistré le
+  // swipe peut encore les contenir : ils sont filtrés à chaque chargement,
+  // sinon la même carte revient et on la like une deuxième fois.
+  const decided = useRef<Set<string>>(new Set());
+  const notDecided = (feed: FeedProfile[]) => feed.filter((p) => !decided.current.has(p.user_id));
   // Poignée du paquet de cartes : les boutons Like / Passer déclenchent
   // l'animation d'envol au lieu de retirer la carte sèchement.
   const deck = useRef<SwipeDeckHandle>(null);
@@ -124,6 +135,10 @@ export default function Discover() {
   // Dépend de l'identifiant, pas de l'objet : deux lectures successives de la
   // même soirée ne doivent pas compter comme un changement.
   const eventId = activeEvent?.event_id ?? null;
+  // Une soirée a ses propres swipes : quand on change de mode, on repart à zéro.
+  useEffect(() => {
+    decided.current = new Set();
+  }, [eventId]);
   const fetchFeed = useCallback(
     (limit: number) =>
       eventId ? getEventFeed(eventId, limit) : getDiscoveryFeed(limit),
@@ -183,7 +198,7 @@ export default function Discover() {
       const early = firstFeed.current;
       firstFeed.current = null;
       const feed = early && !eventId ? await early : await fetchFeed(20);
-      setProfiles(feed);
+      setProfiles(notDecided(feed));
       lastLoadedAt.current = Date.now();
     } catch (error) {
       // La soirée s'est fermée depuis la dernière lecture : on la relit, ce
@@ -247,6 +262,12 @@ export default function Discover() {
   // sous le doigt doit être immédiat, pas au terme de l'animation.
   const handleSwipe = useCallback(
     async (profile: FeedProfile, liked: boolean) => {
+      // Double appui, ou carte revenue par un paquet en retard : un seul swipe.
+      if (decided.current.has(profile.user_id)) {
+        setProfiles((prev) => prev.filter((p) => p.user_id !== profile.user_id));
+        return;
+      }
+      decided.current.add(profile.user_id);
       setDetailProfile(null);
       setProfiles((prev) => prev.filter((p) => p.user_id !== profile.user_id));
       // Première fois qu'on like : petite explication du fonctionnement du match.
@@ -267,9 +288,12 @@ export default function Discover() {
         if (result.status === 'limit_reached') {
           setLimitReached(result.limit);
           // le swipe n'a pas été compté : on remet le profil dans le paquet
+          decided.current.delete(profile.user_id);
           setProfiles((prev) => [profile, ...prev]);
           return;
         }
+        // Déjà liké (autre appareil, paquet en retard) : rien n'est décompté.
+        if (result.status === 'already_liked') return;
         if (liked) consumeLike();
         if (result.status === 'match') {
           haptic.success();
@@ -288,7 +312,19 @@ export default function Discover() {
           syncEvent();
           return;
         }
-        // en cas d'échec réseau on remet la carte
+        // Échec réseau. Un like a pu être enregistré quand même (réponse
+        // perdue) : le profil ne revient pas, il ne faut jamais pouvoir le
+        // liker deux fois. S'il n'est pas parti, le serveur le reproposera à
+        // la prochaine session. Un simple passage, lui, revient dans le paquet.
+        if (liked) {
+          showToast({
+            text: `Connexion instable. Si ton like pour ${profile.display_name} n'est pas parti, son profil reviendra plus tard.`,
+            tone: 'info',
+            duration: 3000,
+          });
+          return;
+        }
+        decided.current.delete(profile.user_id);
         setProfiles((prev) => [profile, ...prev]);
       }
     },
@@ -303,7 +339,7 @@ export default function Discover() {
         .then((feed) => {
           setProfiles((prev) => {
             const known = new Set(prev.map((p) => p.user_id));
-            return [...prev, ...feed.filter((p) => !known.has(p.user_id))];
+            return [...prev, ...notDecided(feed).filter((p) => !known.has(p.user_id))];
           });
         })
         .catch(() => {})
@@ -325,8 +361,9 @@ export default function Discover() {
         }
       : ('/history' as const);
 
-  const onDmResult =(result: DirectMessageResult, target: { user_id: string; display_name: string }) => {
+  const onDmResult = (result: DirectMessageResult, target: { user_id: string; display_name: string }) => {
     setDmTarget(null);
+    dmFromProfile.current = null;
     if (result.status === 'insufficient_coins') {
       apply({ balance: result.balance });
       setInsufficientCost(result.cost);
@@ -483,31 +520,38 @@ export default function Discover() {
           <FingerprintDraw size={110} color={colors.accent} strokeWidth={2} pulse />
         </Centered>
       ) : profiles.length === 0 ? (
+        // Plus personne à montrer : la mascotte à la loupe, puis les deux
+        // vraies issues, élargir ses filtres ou revoir les profils passés.
+        // Plus de bouton « Actualiser » : le paquet se recharge seul au retour
+        // sur l'onglet et quand les filtres changent.
         <Centered>
-          <Text style={styles.emptyTitle}>
-            {eventId ? 'Personne d’autre pour l’instant' : "Personne pour l'instant"}
+          <Mascot variant="views" size={170} />
+          <Text style={[styles.emptyTitle, { marginTop: spacing.md }]}>
+            {eventId ? 'Tu as vu tout le monde' : 'Plus de profils ?'}
           </Text>
           <Text style={styles.emptyText}>
             {eventId
-              ? 'Tu as vu tout le monde à cette soirée. Reviens quand elle se remplit !'
+              ? 'Personne d’autre à cette soirée pour l’instant. Reviens quand elle se remplit !'
               : profile?.filter_online_only
-                ? 'Ton filtre « profils en ligne » ne montre que les personnes connectées dans les 15 dernières minutes. Il n’y en a aucune pour le moment.'
-                : "Reviens plus tard ou élargis tes préférences d'âge dans ton profil."}
+                ? 'Ton filtre « en ligne » ne montre que les personnes connectées ces 15 dernières minutes. Il n’y en a aucune pour le moment.'
+                : 'Élargis tes filtres ou reviens plus tard, de nouveaux profils arrivent.'}
           </Text>
-          <View style={{ height: spacing.md }} />
-          {!eventId && profile?.filter_online_only && (
-            <Button title="Voir tout le monde" onPress={disableOnlineFilter} />
-          )}
-          <Button
-            title="Actualiser"
-            variant={!eventId && profile?.filter_online_only ? 'ghost' : 'primary'}
-            onPress={() => {
-              // Rafraîchissement manuel : seul autre cas où l'on re-vérifie la
-              // soirée en cours en plus du paquet de profils.
-              syncEvent();
-              loadFeed();
-            }}
-          />
+          <View style={styles.emptyActions}>
+            {!eventId &&
+              (profile?.filter_online_only ? (
+                <Button title="Voir tout le monde" onPress={disableOnlineFilter} />
+              ) : (
+                <Button title="Modifie les filtres" onPress={() => router.push('/preferences')} />
+              ))}
+            <Pressable
+              onPress={() => router.push(historyRoute)}
+              hitSlop={8}
+              style={styles.emptyLink}
+              accessibilityRole="button"
+            >
+              <Text style={styles.emptyLinkText}>Voir les profils passés</Text>
+            </Pressable>
+          </View>
         </Centered>
       ) : (
         <View style={styles.stage}>
@@ -607,6 +651,7 @@ export default function Discover() {
           detailProfile
             ? () => {
                 // un seul Modal RN visible à la fois : on ferme la vue détail
+                dmFromProfile.current = detailProfile;
                 setDetailProfile(null);
                 setDmTarget(detailProfile);
               }
@@ -617,7 +662,12 @@ export default function Discover() {
       {/* Premier message sans match */}
       <DirectMessageModal
         target={dmTarget}
-        onClose={() => setDmTarget(null)}
+        onClose={() => {
+          const back = dmFromProfile.current;
+          dmFromProfile.current = null;
+          setDmTarget(null);
+          if (back) setDetailProfile(back);
+        }}
         onResult={onDmResult}
       />
 
@@ -627,7 +677,12 @@ export default function Discover() {
       />
 
       {/* Modal : explication au premier like */}
-      <Modal visible={likeExplainer !== null} transparent animationType="fade">
+      <Modal
+        visible={likeExplainer !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLikeExplainer(null)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalIcon}>
@@ -643,7 +698,12 @@ export default function Discover() {
       </Modal>
 
       {/* Modal : c'est un match */}
-      <Modal visible={matchedName !== null} transparent animationType="fade">
+      <Modal
+        visible={matchedName !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMatchedName(null)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalIcon}>
@@ -668,7 +728,12 @@ export default function Discover() {
       {/* Modal : tu viens de passer quelqu'un qui t'avait liké. Informative,
           sans bouton de rattrapage : le profil reste dans l'historique, joignable
           par la flèche de retour en haut de l'écran. */}
-      <Modal visible={missedLiker !== null} transparent animationType="fade">
+      <Modal
+        visible={missedLiker !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMissedLiker(null)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             {/* Pastille rose pâle, pas magenta : rien n'est à faire ici. */}
@@ -688,7 +753,12 @@ export default function Discover() {
       </Modal>
 
       {/* Modal : limite quotidienne */}
-      <Modal visible={limitReached !== null} transparent animationType="fade">
+      <Modal
+        visible={limitReached !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLimitReached(null)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalIcon}>

@@ -1,4 +1,5 @@
 import { Appearance, Platform } from 'react-native';
+import { readThemePrefSync, type ThemePref } from '@/utils/themeStore';
 
 // Couleurs de Zola : exactement celles du site public (apps/web/public/theme.css),
 // pour que l'app et le site se reconnaissent au premier coup d'oeil
@@ -18,7 +19,7 @@ import { Appearance, Platform } from 'react-native';
 // Le rose ne sert qu'à ce qui appelle un geste ou signale un état actif. Tout
 // le reste respire en blanc, comme sur le site.
 //
-// Deux déclinaisons, claire et sombre. Le choix se fait UNE FOIS au chargement
+// Deux déclinaisons, claire (par défaut) et sombre. Le choix se fait UNE FOIS au chargement
 // du module : les StyleSheet des écrans figent les valeurs à la création, un
 // changement de thème passe donc par un rechargement du bundle (voir
 // utils/themePreference.ts), jamais par une mutation à chaud.
@@ -104,7 +105,20 @@ const dark: typeof light = {
   inputBg: 'rgba(255, 255, 255, 0.06)',
 };
 
-export const isDark = Appearance.getColorScheme() === 'dark';
+// Thème choisi : clair par défaut (première installation), sinon le choix fait
+// dans les Paramètres, lu de façon synchrone (voir utils/themeStore). Seul
+// « Système » suit le réglage du téléphone.
+export const themePref: ThemePref = readThemePrefSync();
+export const isDark =
+  themePref === 'system' ? Appearance.getColorScheme() === 'dark' : themePref === 'dark';
+// Le natif (alertes, sélecteurs, clavier Android, barre système) suit la même
+// décision que la palette : sans ce forçage, un téléphone en mode sombre
+// affichait des boîtes de dialogue sombres sur une app claire.
+if (themePref !== 'system' && Platform.OS !== 'web') {
+  try {
+    Appearance.setColorScheme(themePref);
+  } catch {}
+}
 export const colors = isDark ? dark : light;
 
 // Clavier iOS accordé au thème : sans ça, un clavier blanc s'ouvrait sur les

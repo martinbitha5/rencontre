@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, Share, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from '@/components/keyboard';

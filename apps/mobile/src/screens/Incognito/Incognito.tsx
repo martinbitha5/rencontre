@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UnicornMascot } from '@/components/mascot';
+import { Mascot } from '@/components/mascot';
 import { GlassSurface, PressableScale, Reveal } from '@/components/motion';
 import { Button } from '@/components/ui';
 import { INCOGNITO_PLANS, planSavingPercent } from '@/config/economy';
@@ -36,7 +36,7 @@ export default function Incognito() {
           {/* La mascotte de l'app plutôt qu'un pictogramme : l'écran vend un
               abonnement, il mérite un accueil qui a de la personnalité. */}
           <View style={styles.heroIcon}>
-            <UnicornMascot variant="views" size={96} />
+            <Mascot variant="views" size={96} />
           </View>
           <Pressable
             onPress={() => router.back()}

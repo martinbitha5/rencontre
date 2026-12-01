@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { KeyboardAvoidingView } from '@/components/keyboard';

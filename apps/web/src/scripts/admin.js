@@ -2543,6 +2543,7 @@ const MAIL_FOLDERS = [
   { key: 'support', label: 'Support', test: (m) => m.category === 'support' },
   { key: 'waitlist_reply', label: "Liste d'attente", test: (m) => m.category === 'waitlist_reply' },
   { key: 'site', label: 'Formulaire du site', test: (m) => m.source === 'site' },
+  { key: 'app', label: "Depuis l'application", test: (m) => m.source === 'app' },
   { sep: 'Archives' },
   { key: 'done', label: 'Traités', icon: '<path d="M5 12l4 4 10-10"/>', test: (m) => m.status !== 'new' },
   // La corbeille (migration 086) : on y restaure ou on supprime pour de bon.
@@ -2662,6 +2663,7 @@ async function pageMail(root) {
           h('div', { class: 'mx-item-tags' },
             h('span', { class: `mx-tag ${cat[1]}`, text: cat[0] }),
             m.source === 'site' ? h('span', { class: 'mx-tag grey', text: 'Site' }) : null,
+            m.source === 'app' ? h('span', { class: 'mx-tag grey', text: 'App' }) : null,
             m.replies ? h('span', { class: 'mx-tag ok', text: `Répondu${m.replies > 1 ? ` ×${m.replies}` : ''}` }) : null,
             m.status !== 'new' && !m.replies ? h('span', { class: 'mx-tag ok', text: 'Traité' }) : null)));
     }));
@@ -2750,7 +2752,7 @@ async function pageMail(root) {
       h('div', { class: 'mx-meta-text' },
         h('div', { class: 'mx-meta-from' }, h('b', { text: mailSender(m) }),
           m.from_name ? h('span', { class: 'hint', text: ` <${m.from_address}>` }) : null),
-        h('div', { class: 'hint', text: `À ${(m.to_addresses || []).join(', ') || m.mailbox || 'support@zola-rdc.com'}${m.source === 'site' ? ', via le formulaire du site' : ''}` }),
+        h('div', { class: 'hint', text: `À ${(m.to_addresses || []).join(', ') || m.mailbox || 'support@zola-rdc.com'}${m.source === 'site' ? ', via le formulaire du site' : m.source === 'app' ? ", depuis l'application" : ''}` }),
         h('div', { class: 'hint', text: fmtFull(m.received_at) })));
 
     const form = m.form

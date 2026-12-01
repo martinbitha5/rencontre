@@ -589,6 +589,21 @@ export async function getMatchState(
   return (data as { status: 'pending' | 'active'; initiated_by: string | null } | null) ?? null;
 }
 
+// L'autre personne d'une conversation, retrouvée à partir du seul identifiant
+// du match. Sert quand l'écran de chat est ouvert sans les paramètres de
+// route (notification, lien, état restauré) : sans elle, l'en-tête affichait
+// « Discussion » et un « ? » à la place du nom et de la photo.
+export async function getMatchPeerId(matchId: string, myId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('matches')
+    .select('user_a, user_b')
+    .eq('id', matchId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const m = data as { user_a: string; user_b: string };
+  return m.user_a === myId ? m.user_b : m.user_a;
+}
+
 // Conversation déjà ouverte avec cette personne, s'il y en a une. Seul un
 // match actif compte : un DM resté sans réponse (status 'pending') n'est pas
 // une conversation, et un match défait (is_active = false) non plus. La paire
@@ -783,9 +798,43 @@ export async function sendMediaMessage(
   return data as Message;
 }
 
-export async function deleteMessage(messageId: number): Promise<void> {
-  const { error } = await supabase.from('messages').delete().eq('id', messageId);
+// Modifier un message texte déjà envoyé. Seul son auteur le peut, le serveur
+// vérifie (edit_message, migration 091) et renvoie la ligne à jour.
+export async function editMessage(messageId: number, content: string): Promise<Message> {
+  const { data, error } = await supabase.rpc('edit_message', {
+    p_message_id: messageId,
+    p_content: content,
+  });
   if (error) throw error;
+  return data as Message;
+}
+
+// Supprimer un de mes messages. La ligne reste en base, vidée, avec
+// deleted_at : les deux personnes voient « Message supprimé » à sa place.
+// Le fichier d'un média est ensuite retiré du stockage (au mieux : un échec
+// ici n'empêche pas la suppression du message).
+export async function deleteMessage(messageId: number): Promise<void> {
+  const { data, error } = await supabase.rpc('delete_message', { p_message_id: messageId });
+  if (error) {
+    // Base pas encore migrée (fonction absente) : ancien comportement,
+    // la ligne est effacée sans trace.
+    if (error.code === 'PGRST202') {
+      const { error: delError } = await supabase.from('messages').delete().eq('id', messageId);
+      if (delError) throw delError;
+      return;
+    }
+    throw error;
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { kind?: string; media_path?: string | null }
+    | undefined;
+  if (row?.media_path) {
+    const bucket = row.kind === 'audio' ? 'voice' : 'chat-media';
+    supabase.storage
+      .from(bucket)
+      .remove([row.media_path])
+      .catch(() => {});
+  }
 }
 
 // ---------- Réactions ----------
@@ -833,20 +882,41 @@ export async function getPresence(userId: string): Promise<string | null> {
   return (data.last_active_at as string | null) ?? null;
 }
 
+// Fiche d'un profil. Les deux lectures (profil, photos) partent en parallèle,
+// et la fiche reste en mémoire une minute : rouvrir le même profil (retour
+// arrière, aller-retour entre conversation et fiche) s'affiche sans attendre.
+// Deux appuis rapides sur le même profil partagent la même requête.
+const PROFILE_VIEW_TTL_MS = 60_000;
+const profileViewCache = new Map<string, { at: number; value: ViewableProfile }>();
+const profileViewInflight = new Map<string, Promise<ViewableProfile | null>>();
+
+export function peekProfileView(userId: string): ViewableProfile | null {
+  const hit = profileViewCache.get(userId);
+  return hit && Date.now() - hit.at < PROFILE_VIEW_TTL_MS ? hit.value : null;
+}
+
 export async function getProfileView(userId: string): Promise<ViewableProfile | null> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('*, cities!profiles_city_id_fkey(name)')
-    .eq('user_id', userId)
-    .maybeSingle();
+  const cached = peekProfileView(userId);
+  if (cached) return cached;
+  const pending = profileViewInflight.get(userId);
+  if (pending) return pending;
+  const run = fetchProfileView(userId).finally(() => profileViewInflight.delete(userId));
+  profileViewInflight.set(userId, run);
+  return run;
+}
+
+async function fetchProfileView(userId: string): Promise<ViewableProfile | null> {
+  const [{ data, error }, { data: photos }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('*, cities!profiles_city_id_fkey(name)')
+      .eq('user_id', userId)
+      .maybeSingle(),
+    supabase.from('photos').select('id, storage_path').eq('user_id', userId).order('position'),
+  ]);
   if (error || !data) return null;
-  const { data: photos } = await supabase
-    .from('photos')
-    .select('id, storage_path')
-    .eq('user_id', userId)
-    .order('position');
   const d = data as Profile & { cities: { name: string } | null };
-  return {
+  const value = {
     ...d,
     // Statut caché (mode Invisible ou statut en ligne coupé) : on ne montre
     // pas l'heure de dernière activité, comme le font les fonctions du fil.
@@ -854,6 +924,8 @@ export async function getProfileView(userId: string): Promise<ViewableProfile | 
     city_name: d.cities?.name ?? null,
     photos: (photos ?? []).map((p) => ({ id: p.id, path: p.storage_path })),
   } as unknown as ViewableProfile;
+  profileViewCache.set(userId, { at: Date.now(), value });
+  return value;
 }
 
 export async function markMessagesRead(matchId: string): Promise<void> {
@@ -914,6 +986,28 @@ export async function reportUser(
     match_id: matchId ?? null,
   });
   if (error) throw error;
+}
+
+// Écrire à l'équipe sans quitter l'app (migration 088). Le message arrive dans
+// l'onglet Courrier du backoffice ; l'expéditeur est lu côté serveur.
+export type FeedbackTopic = 'securite' | 'signalement' | 'compte' | 'bug' | 'idee' | 'autre';
+export type FeedbackResult =
+  | 'ok'
+  | 'invalid_topic'
+  | 'invalid_message'
+  | 'too_many'
+  | 'not_authenticated';
+
+export async function submitAppFeedback(
+  topic: FeedbackTopic,
+  message: string,
+): Promise<FeedbackResult> {
+  const { data, error } = await supabase.rpc('submit_app_feedback', {
+    p_topic: topic,
+    p_message: message.trim().slice(0, 4000),
+  });
+  if (error) throw error;
+  return data as FeedbackResult;
 }
 
 // ---------- Vérification de profil ----------

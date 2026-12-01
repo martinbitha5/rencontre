@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,7 +21,7 @@ import { AGE_MAX, AGE_MIN, GOAL_OPTIONS, goalIcon, RELIGION_OPTIONS } from '@/pr
 import { COUNTRIES, countryName, useCitiesOf, useMyCities } from '@/utils/countries';
 import { BottomSheet } from '@/screens/Settings/BottomSheet';
 import { colors, spacing } from '@/theme';
-import type { CountryCode, Gender } from '@/types';
+import type { CountryCode } from '@/types';
 import { styles } from './SearchPreferences.styles';
 import { safeBack } from '@/utils/safeBack';
 
@@ -83,6 +83,17 @@ function TriStateRow({
   );
 }
 
+// Sélection multiple où null veut dire « pas de préférence » = tout le monde.
+// Sans préférence, toutes les options s'affichent cochées (01/12/2026) :
+// toucher une option la décoche, et on garde les autres. Tout recocher, ou
+// tout décocher, revient à « pas de préférence ».
+function toggleInSelection(values: string[] | null, v: string, all: string[]): string[] | null {
+  const current = values ?? all;
+  const next = current.includes(v) ? current.filter((x) => x !== v) : [...current, v];
+  if (next.length === 0 || all.every((x) => next.includes(x))) return null;
+  return next;
+}
+
 // Chips multi-sélection avec coche + pilule « Pas de préférence » (= null).
 function MultiChips({
   title,
@@ -97,21 +108,15 @@ function MultiChips({
   onChange: (v: string[] | null) => void;
   badge?: number;
 }) {
-  const toggle = (v: string) => {
-    if (values === null) {
-      onChange([v]);
-      return;
-    }
-    const next = values.includes(v) ? values.filter((x) => x !== v) : [...values, v];
-    onChange(next.length ? next : null);
-  };
+  const all = options.map((o) => o.value);
+  const toggle = (v: string) => onChange(toggleInSelection(values, v, all));
   return (
     <View style={styles.card}>
       {typeof badge === 'number' && <CostBadge cost={badge} />}
       <Text style={styles.cardTitle}>{title}</Text>
       <View style={styles.chipWrap}>
         {options.map((o) => {
-          const active = values !== null && values.includes(o.value);
+          const active = values === null || values.includes(o.value);
           return (
             <Pressable
               key={o.value}
@@ -145,13 +150,14 @@ function MultiChips({
 }
 
 // Filtres de recherche, structure : ville + tout le pays, filtre DM,
-// âge, intentions, sexe, enfants, en ligne, religions, fumeurs.
+// âge, intentions, enfants, en ligne, religions, fumeurs.
 export default function SearchPreferences() {
   const router = useRouter();
   const { profile, refreshProfile } = useAuth();
   const { costs, apply } = useWallet();
   const [insufficientCost, setInsufficientCost] = useState<number | null>(null);
-  const [lookingFor, setLookingFor] = useState<Gender | null>(profile?.looking_for ?? null);
+  // Le sexe recherché se choisit une fois, à l'inscription. Il ne se règle
+  // plus dans les filtres (01/12/2026) et n'est pas réécrit ici.
   const [ageMin, setAgeMin] = useState(profile?.age_min ?? 18);
   const [ageMax, setAgeMax] = useState(Math.min(profile?.age_max ?? AGE_MAX, AGE_MAX));
   const [wholeCountry, setWholeCountry] = useState(
@@ -197,7 +203,6 @@ export default function SearchPreferences() {
       (dmStrict && !profile?.filter_dm_strict ? costs.filter_dm_cost : 0);
 
   const dirty =
-    lookingFor !== (profile?.looking_for ?? null) ||
     ageMin !== (profile?.age_min ?? 18) ||
     ageMax !== (profile?.age_max ?? AGE_MAX) ||
     wholeCountry !== (profile?.search_scope ? profile.search_scope !== 'city' : (profile?.search_whole_country ?? false)) ||
@@ -217,14 +222,10 @@ export default function SearchPreferences() {
     if (min > max) {
       return Alert.alert('Filtres invalides', "L'âge minimum dépasse l'âge maximum.");
     }
-    if (!lookingFor) {
-      return Alert.alert('Filtres invalides', 'Choisis qui tu veux rencontrer.');
-    }
     setSaving(true);
     try {
       // Filtres gratuits d'abord (update direct sous RLS).
       await updateMyProfile({
-        looking_for: lookingFor,
         age_min: min,
         age_max: max,
         search_whole_country: wholeCountry,
@@ -397,18 +398,16 @@ export default function SearchPreferences() {
           </Text>
           <View style={styles.chipWrap}>
             {GOAL_OPTIONS.map((o) => {
-              const active = goals !== null && goals.includes(o.value);
+              const active = goals === null || goals.includes(o.value);
               const icon = GOAL_ICONS[o.value];
-              const toggleGoal = () => {
-                if (goals === null) {
-                  setGoals([o.value]);
-                  return;
-                }
-                const next = goals.includes(o.value)
-                  ? goals.filter((x) => x !== o.value)
-                  : [...goals, o.value];
-                setGoals(next.length ? next : null);
-              };
+              const toggleGoal = () =>
+                setGoals(
+                  toggleInSelection(
+                    goals,
+                    o.value,
+                    GOAL_OPTIONS.map((g) => g.value),
+                  ),
+                );
               return (
                 <Pressable
                   key={o.value}
@@ -435,39 +434,6 @@ export default function SearchPreferences() {
                 Pas de préférence
               </Text>
             </Pressable>
-          </View>
-        </View>
-
-        {/* Sexe */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Sexe</Text>
-          <View style={styles.genderRow}>
-            {(
-              [
-                { key: 'homme', label: 'Homme' },
-                { key: 'femme', label: 'Femme' },
-              ] as { key: Gender; label: string }[]
-            ).map((g) => {
-              const active = lookingFor === g.key;
-              return (
-                <Pressable
-                  key={g.key}
-                  style={styles.genderItem}
-                  onPress={() => setLookingFor(g.key)}
-                >
-                  <View style={[styles.checkbox, active && styles.checkboxActive]}>
-                    <Ionicons
-                      name="checkmark"
-                      size={16}
-                      color={active ? colors.textOnPrimary : colors.border}
-                    />
-                  </View>
-                  <Text style={[styles.genderLabel, active && { color: colors.text }]}>
-                    {g.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
           </View>
         </View>
 

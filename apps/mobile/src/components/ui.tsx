@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,

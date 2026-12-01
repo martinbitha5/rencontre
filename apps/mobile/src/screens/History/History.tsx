@@ -1,6 +1,7 @@
 
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -41,6 +42,10 @@ export default function History() {
   const [detail, setDetail] = useState<PassedProfile | null>(null);
   const [busy, setBusy] = useState(false);
   const [dmTarget, setDmTarget] = useState<PassedProfile | null>(null);
+  // Fiche d'où vient la feuille de message. Fermer la feuille sans envoyer
+  // (Retour Android, croix) rouvre cette fiche, avec ses boutons Discuter et
+  // Liker, au lieu de renvoyer à la liste.
+  const dmFromProfile = useRef<PassedProfile | null>(null);
   const [insufficientCost, setInsufficientCost] = useState<number | null>(null);
 
   // Soirée terminée pendant qu'on regardait la liste : elle n'existe plus, on
@@ -127,6 +132,7 @@ export default function History() {
   // conversation existe et le profil quitte l'historique.
   const onDmResult = (result: DirectMessageResult, target: { user_id: string; display_name: string }) => {
     setDmTarget(null);
+    dmFromProfile.current = null;
     if (result.status === 'insufficient_coins') {
       apply({ balance: result.balance });
       setInsufficientCost(result.cost);
@@ -243,6 +249,7 @@ export default function History() {
           detail
             ? () => {
                 // Une seule Modal visible à la fois : la fiche se ferme avant.
+                dmFromProfile.current = detail;
                 setDetail(null);
                 setDmTarget(detail);
               }
@@ -252,7 +259,12 @@ export default function History() {
 
       <DirectMessageModal
         target={dmTarget}
-        onClose={() => setDmTarget(null)}
+        onClose={() => {
+          const back = dmFromProfile.current;
+          dmFromProfile.current = null;
+          setDmTarget(null);
+          if (back) setDetail(back);
+        }}
         onResult={onDmResult}
       />
 

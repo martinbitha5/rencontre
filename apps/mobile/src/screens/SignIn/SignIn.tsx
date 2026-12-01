@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useRef, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from '@/components/keyboard';
@@ -99,7 +99,12 @@ export default function SignIn() {
       </KeyboardAvoidingView>
 
       {/* L'e-mail n'existe pas : proposer la création de compte */}
-      <Modal visible={proposeSignup} transparent animationType="fade">
+      <Modal
+        visible={proposeSignup}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setProposeSignup(false)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalIcon}>

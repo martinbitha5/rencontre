@@ -107,6 +107,14 @@ export const styles = StyleSheet.create({
     marginTop: spacing.sm,
     maxWidth: 280,
   },
+  emptyActions: {
+    alignSelf: 'stretch',
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    gap: spacing.sm,
+  },
+  emptyLink: { alignSelf: 'center', paddingVertical: spacing.sm },
+  emptyLinkText: { fontSize: 15, fontWeight: '600', color: colors.accent },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(16, 17, 19,.6)',

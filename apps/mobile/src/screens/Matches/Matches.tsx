@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
+import { useLatestTap } from '@/hooks/useLatestTap';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { archiveMatch, getMessages, getMyMatches, getProfileView } from '@/services/api';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
@@ -19,6 +21,11 @@ import { Photo } from '@/components/Photo';
 
 export default function Matches() {
   const router = useRouter();
+  const beginTap = useLatestTap();
+  // Défilement de la liste et hauteur de la bande « Matchs récents » : la
+  // liste glisse par-dessus la bande (voir freshBand).
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [bandHeight, setBandHeight] = useState(0);
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [loading, setLoading] = useState(true);
   // Fiche ouverte depuis une photo, avec le match qui va avec : le bandeau
@@ -136,14 +143,19 @@ export default function Matches() {
   // Appui sur une photo : l'aperçu du profil, avec en bas le rappel qu'une
   // conversation existe déjà et le bouton pour l'ouvrir.
   const openPreview = async (item: MatchSummary) => {
+    const isCurrent = beginTap();
     try {
       const profile = await getProfileView(item.other_user_id);
+      if (!isCurrent()) return;
       if (profile) {
-        setPreview({ profile, matchId: item.match_id, hasMessages: !!item.last_message });
-      }
-      else openChat(item);
+        setPreview({
+          profile,
+          matchId: item.match_id,
+          hasMessages: !!item.last_message,
+        });
+      } else openChat(item);
     } catch {
-      openChat(item);
+      if (isCurrent()) openChat(item);
     }
   };
 
@@ -158,17 +170,13 @@ export default function Matches() {
           text: 'Archiver',
           onPress: async () => {
             setMatches((prev) =>
-              prev.map((m) =>
-                m.match_id === item.match_id ? { ...m, is_archived: true } : m,
-              ),
+              prev.map((m) => (m.match_id === item.match_id ? { ...m, is_archived: true } : m)),
             );
             try {
               await archiveMatch(item.match_id);
             } catch {
               setMatches((prev) =>
-                prev.map((m) =>
-                  m.match_id === item.match_id ? { ...m, is_archived: false } : m,
-                ),
+                prev.map((m) => (m.match_id === item.match_id ? { ...m, is_archived: false } : m)),
               );
             }
           },
@@ -177,44 +185,28 @@ export default function Matches() {
     );
   };
 
-  return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      {/* En-tête éditorial Velours : grand titre café aligné à gauche sur
-          l'ivoire, filigrane d'empreinte qui déborde du coin haut droit. */}
-      <View style={styles.header}>
-        <View style={styles.watermark} pointerEvents="none">
-          <ZolaMark size={84} color={colors.primaryDeep} />
-        </View>
-        <View style={styles.headerRow}>
-          <Text style={styles.headerTitle}>Discussions</Text>
-          <Pressable
-            onPress={() => router.push('/archives')}
-            hitSlop={8}
-            style={styles.archiveBtn}
-          >
-            <Ionicons name="archive-outline" size={20} color={colors.primaryDeep} />
-            {archivedCount > 0 && (
-              <View style={styles.archiveDot}>
-                <Text style={styles.archiveDotText}>{archivedCount}</Text>
-              </View>
-            )}
-          </Pressable>
-        </View>
-      </View>
-
+  // Bande « Matchs récents ». Le titre « Discussions » et le bouton Archives
+  // restent fixes ; la bande, elle, ne bouge pas non plus : c'est la liste,
+  // à partir de la ligne du total, qui remonte en glissant PAR-DESSUS et la
+  // recouvre peu à peu, jusqu'à s'arrêter sous le titre.
+  //
+  // Mécanique : la bande est l'en-tête de la liste, mais décalée vers le bas
+  // d'autant que la liste a défilé (translateY = défilement, borné à sa
+  // hauteur). Elle reste donc immobile à l'écran pendant que les rangées,
+  // dessinées après elle et sur fond plein, passent devant.
+  const freshBand = (
+    <>
       <Text style={styles.freshTitle}>Matchs récents</Text>
       {/* Tuile compteur (coeur corail et nombre de nouveaux matchs) puis les
-          avatars, dans la MÊME bande : elle défile entière sous le doigt,
-          compteur compris, de bord à bord de l'écran. */}
+              avatars, dans la MÊME bande : elle défile entière sous le doigt,
+              compteur compris, de bord à bord de l'écran. */}
       {freshMatches.length === 0 ? (
         <View style={styles.freshRow}>
           <View style={styles.freshTile}>
             <Ionicons name="heart" size={28} color={colors.accent} />
             <Text style={styles.freshCounterText}>0</Text>
           </View>
-          <Text style={styles.freshEmptyText}>
-            {"Tu n'as pas de nouveaux matchs."}
-          </Text>
+          <Text style={styles.freshEmptyText}>{"Tu n'as pas de nouveaux matchs."}</Text>
         </View>
       ) : (
         <FlatList
@@ -254,50 +246,108 @@ export default function Matches() {
           )}
         />
       )}
+    </>
+  );
 
-      <View style={styles.totalRow}>
-        <Text style={styles.totalText}>Total: {conversations.length}</Text>
-        <Pressable onPress={load} hitSlop={8}>
-          <Text style={styles.refreshText}>Actualiser</Text>
-        </Pressable>
+  const totalRow = (
+    <View style={styles.totalRow}>
+      <Text style={styles.totalText}>Total: {conversations.length}</Text>
+      <Pressable onPress={load} hitSlop={8}>
+        <Text style={styles.refreshText}>Actualiser</Text>
+      </Pressable>
+    </View>
+  );
+
+  const bandShift =
+    bandHeight > 0
+      ? scrollY.interpolate({
+          inputRange: [0, bandHeight],
+          outputRange: [0, bandHeight],
+          extrapolate: 'clamp',
+        })
+      : 0;
+
+  return (
+    <SafeAreaView edges={['top']} style={styles.screen}>
+      {/* En-tête éditorial Velours : grand titre café aligné à gauche sur
+          l'ivoire, filigrane d'empreinte qui déborde du coin haut droit. */}
+      <View style={styles.header}>
+        <View style={styles.watermark} pointerEvents="none">
+          <ZolaMark size={84} color={colors.primaryDeep} />
+        </View>
+        <View style={styles.headerRow}>
+          <Text style={styles.headerTitle}>Discussions</Text>
+          <Pressable onPress={() => router.push('/archives')} hitSlop={8} style={styles.archiveBtn}>
+            <Ionicons name="archive-outline" size={20} color={colors.primaryDeep} />
+            {archivedCount > 0 && (
+              <View style={styles.archiveDot}>
+                <Text style={styles.archiveDotText}>{archivedCount}</Text>
+              </View>
+            )}
+          </Pressable>
+        </View>
       </View>
 
       {conversations.length === 0 ? (
-        <Centered>
-          <View style={styles.emptyIcon}>
-            <Ionicons name="chatbubbles" size={28} color={colors.textOnAccent} />
-          </View>
-          {freshMatches.length > 0 ? (
-            <>
-              {/* Des matchs attendent en haut : inutile de renvoyer vers Rencontres. */}
-              <Text style={styles.emptyTitle}>Fais le premier pas.</Text>
-              <Text style={styles.emptyText}>
-                Tes nouveaux matchs sont en haut. Écris-leur : la conversation viendra se ranger
-                ici dès le premier message.
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.emptyTitle}>Pas encore de discussion.</Text>
-              <Text style={styles.emptyText}>
-                {"Fais un tour dans Rencontres, ton match t'attend quelque part !"}
-              </Text>
-              <View style={styles.emptyActions}>
-                <Button title="Trouve des matchs" onPress={() => router.push('/(tabs)')} />
-              </View>
-            </>
-          )}
-        </Centered>
+        <>
+          {freshBand}
+          {totalRow}
+          <Centered>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="chatbubbles" size={28} color={colors.textOnAccent} />
+            </View>
+            {freshMatches.length > 0 ? (
+              <>
+                {/* Des matchs attendent en haut : inutile de renvoyer vers Rencontres. */}
+                <Text style={styles.emptyTitle}>Fais le premier pas.</Text>
+                <Text style={styles.emptyText}>
+                  Tes nouveaux matchs sont en haut. Écris-leur : la conversation viendra se ranger
+                  ici dès le premier message.
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.emptyTitle}>Pas encore de discussion.</Text>
+                <Text style={styles.emptyText}>
+                  {"Fais un tour dans Rencontres, ton match t'attend quelque part !"}
+                </Text>
+                <View style={styles.emptyActions}>
+                  <Button title="Trouve des matchs" onPress={() => router.push('/(tabs)')} />
+                </View>
+              </>
+            )}
+          </Centered>
+        </>
       ) : (
-        <FlatList
+        <Animated.FlatList
           data={conversations}
+          ListHeaderComponent={
+            <View>
+              <Animated.View
+                onLayout={(e) => setBandHeight(e.nativeEvent.layout.height)}
+                style={{ transform: [{ translateY: bandShift }] }}
+              >
+                {freshBand}
+              </Animated.View>
+              {totalRow}
+            </View>
+          }
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+            useNativeDriver: true,
+          })}
+          scrollEventThrottle={16}
+          // La bande déborde de l'en-tête quand elle est recouverte : on ne
+          // laisse pas Android la détacher en route.
+          removeClippedSubviews={false}
           keyExtractor={(m) => m.match_id}
           refreshing={loading}
           onRefresh={load}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListFooterComponent={
-            <Text style={styles.endText}>{"Tu as tout vu pour l'instant"}</Text>
-          }
+          ItemSeparatorComponent={() => (
+            <View style={styles.separatorWrap}>
+              <View style={styles.separator} />
+            </View>
+          )}
+          ListFooterComponent={<Text style={styles.endText}>{"Tu as tout vu pour l'instant"}</Text>}
           renderItem={({ item }) => (
             <Pressable
               style={styles.row}

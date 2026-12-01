@@ -113,6 +113,26 @@ export const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: spacing.xs,
   },
+  // Liste d'actions de l'appui long : Copier, Modifier, Supprimer.
+  menuActions: {
+    position: 'absolute',
+    minWidth: 190,
+    borderRadius: radius.md,
+    backgroundColor: colors.cardSolid,
+    overflow: 'hidden',
+    ...shadows.floating,
+  },
+  menuActionRow: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  menuActionDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
   actionRowText: { fontSize: 16, color: colors.text },
   actionRowTextDanger: { fontSize: 16, color: colors.danger, fontWeight: '600' },
   // Bandeau qui remplace le composeur quand le DM initial attend sa réponse.
@@ -287,6 +307,17 @@ export const styles = StyleSheet.create({
   },
   reactionsMine: { alignSelf: 'flex-end', marginRight: 8 },
   reactionsTheirs: { alignSelf: 'flex-start', marginLeft: 8 },
+  // Trace d'un message supprimé : bulle vide bordée, texte en italique.
+  bubbleDeleted: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  deletedRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  deletedText: { fontSize: 14, fontStyle: 'italic', color: colors.textMuted },
+  // « Modifié » sous une bulle dont le texte a été changé.
+  editedText: { fontSize: 11, color: colors.textMuted, marginTop: 3, marginHorizontal: 6 },
+  editedTextMine: { alignSelf: 'flex-end' },
   tapTime: { fontSize: 11, color: colors.textMuted, marginTop: 3, marginHorizontal: 6 },
   seenRow: { alignSelf: 'flex-end', marginTop: 4, marginRight: 2 },
   statusText: {

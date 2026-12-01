@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
+import { useLatestTap } from '@/hooks/useLatestTap';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -29,7 +31,7 @@ import {
 import { InsufficientCoinsModal } from '@/components/coins';
 import { DirectMessageModal } from '@/components/DirectMessageModal';
 import { ZolaMark } from '@/components/ZolaLogo';
-import { UnicornMascot, type MascotVariant } from '@/components/mascot';
+import { Mascot, type MascotVariant } from '@/components/mascot';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { ReplyModal } from './ReplyModal';
 import { Centered, VerifiedBadge } from '@/components/ui';
@@ -80,7 +82,7 @@ function EmptyState({
   return (
     <Centered>
       <View style={styles.emptyMascot}>
-        <UnicornMascot variant={variant} size={190} />
+        <Mascot variant={variant} size={190} />
       </View>
       <Text style={styles.emptyText}>{text}</Text>
     </Centered>
@@ -128,6 +130,7 @@ function RowSeparator() {
 
 export default function Activity() {
   const router = useRouter();
+  const beginTap = useLatestTap();
   const { session } = useAuth();
   const myId = session?.user.id;
   const { wallet, costs, apply, consumeLike, refresh: refreshWallet } = useWallet();
@@ -171,6 +174,10 @@ export default function Activity() {
   const [likerDetail, setLikerDetail] = useState<Liker | null>(null);
   const [favoriteDetail, setFavoriteDetail] = useState<FavoriteProfile | null>(null);
   const [dmTarget, setDmTarget] = useState<FavoriteProfile | null>(null);
+  // Fiche d'où vient la feuille de message. Fermer la feuille sans envoyer
+  // (Retour Android, croix) rouvre cette fiche, avec ses boutons Discuter et
+  // Liker, au lieu de renvoyer à la liste.
+  const dmFromProfile = useRef<FavoriteProfile | null>(null);
   const [insufficientCost, setInsufficientCost] = useState<number | null>(null);
   // Fiche de l'autre personne d'un DM. MatchSummary ne porte que le nom, la
   // photo et le badge : la fiche complète se demande au serveur.
@@ -285,9 +292,10 @@ export default function Activity() {
   // message. Regarder quelqu'un et lui écrire sont deux choses distinctes,
   // et seule la seconde passe par la règle du DM.
   const openMatchProfile = async (item: MatchSummary) => {
+    const isCurrent = beginTap();
     try {
       const profile = await getProfileView(item.other_user_id);
-      if (profile) setSentDetail(profile);
+      if (profile && isCurrent()) setSentDetail(profile);
     } catch {
       // profil indisponible : on ne bloque pas l'écran pour autant
     }
@@ -412,6 +420,7 @@ export default function Activity() {
 
   const onDmResult = (result: DirectMessageResult, target: { user_id: string; display_name: string }) => {
     setDmTarget(null);
+    dmFromProfile.current = null;
     if (result.status === 'insufficient_coins') {
       apply({ balance: result.balance });
       setInsufficientCost(result.cost);
@@ -909,6 +918,7 @@ export default function Activity() {
         onMessage={
           favoriteDetail
             ? () => {
+                dmFromProfile.current = favoriteDetail;
                 setFavoriteDetail(null);
                 setDmTarget(favoriteDetail);
               }
@@ -934,7 +944,12 @@ export default function Activity() {
 
       <DirectMessageModal
         target={dmTarget}
-        onClose={() => setDmTarget(null)}
+        onClose={() => {
+          const back = dmFromProfile.current;
+          dmFromProfile.current = null;
+          setDmTarget(null);
+          if (back) setFavoriteDetail(back);
+        }}
         onResult={onDmResult}
       />
 

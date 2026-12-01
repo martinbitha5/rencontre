@@ -2,6 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
 import { AppState, Appearance, DevSettings } from 'react-native';
 import { isDark } from '@/theme';
+import {
+  readStoredThemePrefSync,
+  readThemePrefSync,
+  writeThemePrefSync,
+  type ThemePref,
+} from '@/utils/themeStore';
 
 // Choix de thème : « system » suit le téléphone, « light » et « dark » forcent.
 //
@@ -10,37 +16,31 @@ import { isDark } from '@/theme';
 // natif (Appearance.setColorScheme) puis à recharger le bundle : au
 // rechargement, theme.ts relit le schéma et exporte la bonne palette.
 //
-// Au démarrage à froid, le forçage natif n'existe plus : bootThemePreference()
-// relit la préférence enregistrée et refait ce même cycle une seule fois,
-// derrière l'écran de chargement, avec un garde-fou anti-boucle.
+// Au démarrage à froid, theme.ts relit la préférence de façon synchrone
+// (utils/themeStore) et pose lui-même le forçage natif : aucun rechargement.
+// Le défaut d'une première installation est le thème clair.
 
-export type ThemePref = 'system' | 'light' | 'dark';
+export type { ThemePref } from '@/utils/themeStore';
 
-const PREF_KEY = 'zola-theme-pref';
+// Ancienne clé AsyncStorage (versions avant le 01/12/2026), relue une seule
+// fois pour reprendre le choix déjà fait.
+const LEGACY_PREF_KEY = 'zola-theme-pref';
 const BOOT_GUARD_KEY = 'zola-theme-boot-guard';
 const BOOT_GUARD_MS = 30_000;
 
 // Le schéma que l'interface AFFICHE réellement : celui que theme.ts a figé au
 // chargement du bundle. C'est la seule référence fiable pour décider d'un
-// rechargement — relire Appearance.getColorScheme() juste après un
+// rechargement : relire Appearance.getColorScheme() juste après un
 // setColorScheme renvoie une valeur périmée sur Android (la recréation
-// d'activité est asynchrone), et cette comparaison mensongère est exactement
-// ce qui rendait le changement de thème inopérant.
+// d'activité est asynchrone).
 const FROZEN_SCHEME: 'light' | 'dark' = isDark ? 'dark' : 'light';
 
-// Court répit laissé au natif entre la pose du schéma et le rechargement :
-// recharger trop tôt ferait relire l'ancienne configuration par le nouveau
-// bundle, surtout sur Android.
+// Court répit laissé au natif entre la pose du schéma et le rechargement.
 const APPLY_DELAY_MS = 250;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function getThemePref(): Promise<ThemePref> {
-  try {
-    const v = await AsyncStorage.getItem(PREF_KEY);
-    return v === 'light' || v === 'dark' ? v : 'system';
-  } catch {
-    return 'system';
-  }
+  return readThemePrefSync();
 }
 
 async function reloadBundle(): Promise<void> {
@@ -60,9 +60,7 @@ async function reloadBundle(): Promise<void> {
 
 // Appelée depuis les paramètres quand l'utilisateur choisit un thème.
 export async function setThemePref(pref: ThemePref): Promise<void> {
-  try {
-    await AsyncStorage.setItem(PREF_KEY, pref);
-  } catch {}
+  writeThemePrefSync(pref);
   // « unspecified » rend la main au réglage du téléphone (null n'est plus
   // accepté depuis React Native 0.88).
   Appearance.setColorScheme(pref === 'system' ? 'unspecified' : pref);
@@ -136,26 +134,27 @@ export function watchSystemTheme(): () => void {
 }
 
 // Appelée une fois au démarrage, derrière l'écran de chargement.
+//
+// La palette est déjà juste (lecture synchrone dans theme.ts) : il ne reste
+// qu'à reprendre, une seule fois, le choix enregistré par une ancienne version
+// dans AsyncStorage. Un ancien « Sombre » est conservé ; un ancien « Système »
+// (le défaut d'avant) devient le nouveau défaut, « Clair ».
 export async function bootThemePreference(): Promise<void> {
-  const pref = await getThemePref();
-  if (pref === 'system') return;
-  // La comparaison se fait avec ce que le bundle a figé, pas avec une lecture
-  // native : même raison que dans setThemePref.
-  if (pref === FROZEN_SCHEME) {
-    // L'écran est déjà dans le bon thème ; on repose quand même l'override
-    // pour que « système » ne reprenne pas la main en cours de session.
-    Appearance.setColorScheme(pref);
-    return;
-  }
+  if (readStoredThemePrefSync() !== null) return;
+  let legacy: string | null = null;
+  try {
+    legacy = await AsyncStorage.getItem(LEGACY_PREF_KEY);
+  } catch {}
+  const pref: ThemePref = legacy === 'dark' ? 'dark' : 'light';
+  writeThemePrefSync(pref);
+  if (pref === FROZEN_SCHEME) return;
 
-  // Garde-fou : si un rechargement récent n'a pas suffi (plateforme qui ne
-  // conserve pas le forçage), on n'insiste pas plutôt que de boucler.
+  // Garde-fou : un rechargement récent n'a pas suffi, on n'insiste pas.
   try {
     const last = Number((await AsyncStorage.getItem(BOOT_GUARD_KEY)) ?? 0);
     if (Date.now() - last < BOOT_GUARD_MS) return;
     await AsyncStorage.setItem(BOOT_GUARD_KEY, String(Date.now()));
   } catch {}
-
   Appearance.setColorScheme(pref);
   await wait(APPLY_DELAY_MS);
   await reloadBundle();

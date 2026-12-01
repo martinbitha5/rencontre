@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Mascot } from '@/components/mascot';
 import { requireOptionalNativeModule } from 'expo';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
@@ -111,8 +111,8 @@ export function UpdatePrompt() {
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.halo} />
-          <View style={styles.icon}>
-            <Ionicons name="arrow-down-circle" size={34} color="#ffffff" />
+          <View style={styles.mascot}>
+            <Mascot variant="update" size={130} />
           </View>
           <Text style={styles.title}>Nouvelle version de Zola</Text>
           <Text style={styles.text}>
@@ -167,6 +167,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     opacity: 0.35,
   },
+  // Mascotte 3D en tête de l'alerte, à la place de l'ancienne pastille.
+  mascot: { alignSelf: 'center', marginTop: -8 },
   icon: {
     alignSelf: 'center',
     width: 64,

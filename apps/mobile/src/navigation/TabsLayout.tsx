@@ -6,6 +6,7 @@ import { AppState, StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TesterCheckinPrompt } from '@/components/TesterProgram';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
+import { ProfileNudge } from '@/components/ProfileNudge';
 import { badgeLabel, refreshBadges, useBadges } from '@/utils/badgeSignal';
 import { ensureMyThumbs, getMyPhotos, touchLastActive } from '@/services/api';
 import { cacheSet } from '@/utils/cache';
@@ -254,6 +255,8 @@ function SignedInTabs() {
     <TesterCheckinPrompt />
     {/* Nouvelle version sur le store : propose ou impose la mise à jour. */}
     <UpdatePrompt />
+    {/* Rappels : ajouter des photos (moins de 3), faire vérifier son profil. */}
+    <ProfileNudge />
     </>
   );
 }

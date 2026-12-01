@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -270,7 +270,12 @@ export default function Scan() {
 
       {/* Résultat plein écran : vert = entrée validée, rouge = refusée, et
           entre les deux l'écran de paiement de l'entrée. */}
-      <Modal visible={outcome !== null} animationType="fade" transparent={false}>
+      <Modal
+        visible={outcome !== null}
+        animationType="fade"
+        transparent={false}
+        onRequestClose={closeOutcome}
+      >
         {waiting ? (
           <View style={[styles.result, styles.resultPayment]}>
             <ActivityIndicator size="large" color={colors.primary} />

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
@@ -20,6 +20,7 @@ import {
   type ThemePref,
 } from '@/utils/themePreference';
 import { colors } from '@/theme';
+import { readThemePrefSync } from '@/utils/themeStore';
 import { styles } from './Settings.styles';
 import { setDataSaverMode, useDataSaver, type DataSaverMode } from '@/utils/dataSaver';
 
@@ -120,7 +121,7 @@ export default function Settings() {
   // Thème : la valeur vit dans AsyncStorage, l'application passe par un
   // rechargement du bundle (voir lib/theme-preference.ts). Le choix se fait
   // dans une feuille qui glisse depuis le bas.
-  const [themePref, setThemePrefState] = useState<ThemePref>('system');
+  const [themePref, setThemePrefState] = useState<ThemePref>(() => readThemePrefSync());
   const [themeSheetOpen, setThemeSheetOpen] = useState(false);
   const [dataSheetOpen, setDataSheetOpen] = useState(false);
   const { mode: dataMode } = useDataSaver();
@@ -134,7 +135,7 @@ export default function Settings() {
     setThemePref(pref);
   };
   const themeLabel =
-    THEME_OPTIONS.find((o) => o.key === themePref)?.label ?? 'Système';
+    THEME_OPTIONS.find((o) => o.key === themePref)?.label ?? 'Clair';
 
   // Même règle qu'ailleurs : activer demande un abonnement, couper est libre.
   // En mode gratuit l'abonnement n'existe plus, il n'y a donc pas d'offre où
@@ -258,6 +259,8 @@ export default function Settings() {
 
         <Gap />
         <Row label="Questions fréquentes" onPress={() => openPage('faq.html')} />
+        {/* Dans l'app, sans navigateur : exigé par Google Play (migration 088). */}
+        <Row label="Signaler un problème" onPress={() => router.push('/feedback')} />
         <Row label="Nous contacter" onPress={() => openPage('contact.html')} />
         <Row label="Conseils et sécurité" onPress={() => openPage('conseils.html')} />
 

@@ -1,4 +1,14 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments, type Href } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider,
+  useNavigationContainerRef,
+  useRouter,
+  useSegments,
+  type Href,
+} from 'expo-router';
+import { lockNavigation } from '@/hooks/useRouter';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
@@ -164,6 +174,27 @@ export default function RootLayout() {
   // bon écran. Une fois retirée, elle ne revient pas de la session.
   const [introDone, setIntroDone] = useState(false);
 
+  // Tout retour arrière (bouton système Android, geste iOS, bouton de l'app)
+  // ferme brièvement la fenêtre de navigation : une ouverture d'écran restée
+  // en file pendant que le JS était occupé n'arrive plus APRÈS le retour
+  // (voir hooks/useRouter).
+  const navRef = useNavigationContainerRef();
+  useEffect(() => {
+    // Événement du conteneur React Navigation, absent du type exposé par
+    // expo-router : d'où le transtypage.
+    const ref = navRef as unknown as {
+      addListener: (
+        event: '__unsafe_action__',
+        cb: (e: { data?: { action?: { type?: string } } }) => void,
+      ) => () => void;
+    };
+    const unsubscribe = ref.addListener('__unsafe_action__', (e) => {
+      const type = e.data?.action?.type;
+      if (type === 'GO_BACK' || type === 'POP' || type === 'POP_TO_TOP') lockNavigation();
+    });
+    return unsubscribe;
+  }, [navRef]);
+
   // Un thème forcé (clair ou sombre) se réapplique au démarrage à froid,
   // derrière l'écran de chargement. Sans préférence, rien ne se passe.
   // Ensuite, en mode « système », l'app suit le téléphone s'il change de
@@ -237,6 +268,7 @@ export default function RootLayout() {
                   <Stack.Screen name="recharge" />
                   <Stack.Screen name="incognito" />
                   <Stack.Screen name="privacy" />
+                  <Stack.Screen name="feedback" />
                   <Stack.Screen name="notifications" />
                   <Stack.Screen name="payment" />
                   <Stack.Screen name="mobile-money" />

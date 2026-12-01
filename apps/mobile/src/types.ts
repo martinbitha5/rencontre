@@ -136,7 +136,9 @@ export type FavoriteResult = { status: 'ok' } | { status: 'limit_reached' };
 export type SwipeResult =
   | { status: 'ok' }
   | { status: 'limit_reached'; limit: number }
-  | { status: 'match'; match_id: string };
+  | { status: 'match'; match_id: string }
+  // Profil déjà liké : rien n'est refait côté serveur, aucun like décompté.
+  | { status: 'already_liked'; match_id: string | null };
 
 // ---------- Économie de coins ----------
 
@@ -280,6 +282,10 @@ export interface Message {
   read_at: string | null;
   // Message cité par cette réponse (migration 087), null sinon.
   reply_to_id?: number | null;
+  // Texte modifié par son auteur, et quand (migration 091).
+  edited_at?: string | null;
+  // Supprimé par son auteur : la ligne reste comme trace, contenu vidé.
+  deleted_at?: string | null;
   // Vrai uniquement côté client, le temps que le serveur confirme l'envoi :
   // la bulle apparaît sous le doigt avec une petite horloge, puis la ligne
   // serveur la remplace. Jamais présent sur une ligne venue de la base.

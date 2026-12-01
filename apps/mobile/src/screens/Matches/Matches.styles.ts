@@ -93,7 +93,10 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   freshAvatarLetter: { color: colors.primaryDeep, fontSize: 30, fontWeight: '800' },
+  // Fond plein : la ligne du total et les rangées passent DEVANT la bande
+  // « Matchs récents » en remontant, elles doivent la masquer.
   totalRow: {
+    backgroundColor: colors.background,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -132,12 +135,14 @@ export const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   row: {
+    backgroundColor: colors.background,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 4,
     gap: spacing.md,
   },
+  separatorWrap: { backgroundColor: colors.background },
   separator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
@@ -177,6 +182,7 @@ export const styles = StyleSheet.create({
   },
   badgeText: { color: colors.textOnAccent, fontSize: 12, fontWeight: '700' },
   endText: {
+    backgroundColor: colors.background,
     textAlign: 'center',
     color: colors.textMuted,
     fontSize: 13,

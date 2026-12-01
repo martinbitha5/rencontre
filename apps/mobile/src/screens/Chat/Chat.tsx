@@ -6,11 +6,13 @@ import {
   useAudioPlayerStatus,
   useAudioRecorder,
 } from 'expo-audio';
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useHeaderHeight } from '@react-navigation/elements';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -41,7 +43,9 @@ import {
   blockUser,
   chatMediaUrl,
   deleteMessage,
+  editMessage,
   getMatchState,
+  getMatchPeerId,
   getMessages,
   getPresence,
   getProfileView,
@@ -57,6 +61,7 @@ import {
   voiceDurationOf,
 } from '@/services/api';
 import { PhotoViewer } from '@/components/PhotoViewer';
+import { showToast } from '@/components/TopToast';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { ReportModal } from '@/components/ReportModal';
 import { Centered, VerifiedBadge } from '@/components/ui';
@@ -68,7 +73,14 @@ import { haptic } from '@/utils/haptics';
 import { prefetchVoice, voicePlayUri } from '@/utils/voiceCache';
 import { realtimeChannel, supabase } from '@/services/supabase';
 import { colors, keyboardAppearance, spacing } from '@/theme';
-import { activeLabel, timeAgo, type Message, type Reaction, type ViewableProfile } from '@/types';
+import {
+  activeLabel,
+  timeAgo,
+  type MatchSummary,
+  type Message,
+  type Reaction,
+  type ViewableProfile,
+} from '@/types';
 import { afterInteractions } from '@/utils/afterInteractions';
 import { styles } from './Chat.styles';
 import { safeBack } from '@/utils/safeBack';
@@ -306,16 +318,26 @@ function MessageActionMenu({
   visible,
   rect,
   mine,
+  canReact,
+  canCopy,
+  canEdit,
   canDelete,
   onReact,
+  onCopy,
+  onEdit,
   onDelete,
   onClose,
 }: {
   visible: boolean;
   rect: BubbleRect | null;
   mine: boolean;
+  canReact: boolean;
+  canCopy: boolean;
+  canEdit: boolean;
   canDelete: boolean;
   onReact: (emoji: string) => void;
+  onCopy: () => void;
+  onEdit: () => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
@@ -330,17 +352,41 @@ function MessageActionMenu({
     width: 200,
     height: 40,
   };
-  const actionH = canDelete ? ACTION_H : 0;
+  // Actions sous la bulle, une par ligne : Copier, Modifier, Supprimer.
+  const actions: {
+    key: string;
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    danger?: boolean;
+    onPress: () => void;
+  }[] = [];
+  if (canCopy) actions.push({ key: 'copy', label: 'Copier', icon: 'copy-outline', onPress: onCopy });
+  if (canEdit) {
+    actions.push({ key: 'edit', label: 'Modifier', icon: 'create-outline', onPress: onEdit });
+  }
+  if (canDelete) {
+    actions.push({
+      key: 'delete',
+      label: 'Supprimer',
+      icon: 'trash-outline',
+      danger: true,
+      onPress: onDelete,
+    });
+  }
+  const actionH = actions.length * ACTION_H;
+  const emojiH = canReact ? EMOJI_BAR_H : 0;
   // Réactions au-dessus de la bulle s'il y a la place, sinon en dessous.
-  const emojiAbove = r.y - MENU_GAP - EMOJI_BAR_H >= top0;
-  let emojiTop = emojiAbove ? r.y - MENU_GAP - EMOJI_BAR_H : r.y + r.height + MENU_GAP;
-  let actionTop = emojiAbove ? r.y + r.height + MENU_GAP : emojiTop + EMOJI_BAR_H + MENU_GAP;
-  // Bulle collée en bas : la suppression passe au-dessus des réactions.
+  const emojiAbove = r.y - MENU_GAP - emojiH >= top0;
+  let emojiTop = emojiAbove ? r.y - MENU_GAP - emojiH : r.y + r.height + MENU_GAP;
+  let actionTop =
+    emojiAbove || !canReact ? r.y + r.height + MENU_GAP : emojiTop + emojiH + MENU_GAP;
+  // Bulle collée en bas : les actions passent au-dessus.
   if (actionH && actionTop + actionH > bottom0) {
-    actionTop = Math.max(top0, emojiTop - MENU_GAP - actionH);
+    const above = canReact && emojiAbove ? emojiTop : r.y;
+    actionTop = Math.max(top0, above - MENU_GAP - actionH);
   }
   // Bulle très haute qui déborde : la barre reste dans l'écran.
-  emojiTop = Math.min(Math.max(emojiTop, top0), bottom0 - EMOJI_BAR_H);
+  emojiTop = Math.min(Math.max(emojiTop, top0), bottom0 - emojiH);
 
   // Aligné sur le côté du message : à droite pour les miens, à gauche sinon.
   const side = mine
@@ -356,34 +402,47 @@ function MessageActionMenu({
       onRequestClose={onClose}
     >
       <Pressable style={styles.menuVeil} onPress={onClose} accessibilityLabel="Fermer le menu">
-        <View style={[styles.menuEmojiBar, { top: emojiTop }, side]}>
-          {REACTION_EMOJIS.map((emoji) => (
-            <Pressable
-              key={emoji}
-              style={({ pressed }) => [
-                styles.menuEmojiBtn,
-                pressed && { transform: [{ scale: 1.2 }] },
-              ]}
-              onPress={() => onReact(emoji)}
-              accessibilityLabel={'Réagir avec ' + emoji}
-            >
-              <Text style={styles.emojiText}>{emoji}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {canDelete && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.menuAction,
-              { top: actionTop },
-              side,
-              pressed && { opacity: 0.8 },
-            ]}
-            onPress={onDelete}
-          >
-            <Ionicons name="trash-outline" size={18} color={colors.danger} />
-            <Text style={styles.actionRowTextDanger}>Supprimer</Text>
-          </Pressable>
+        {canReact && (
+          <View style={[styles.menuEmojiBar, { top: emojiTop }, side]}>
+            {REACTION_EMOJIS.map((emoji) => (
+              <Pressable
+                key={emoji}
+                style={({ pressed }) => [
+                  styles.menuEmojiBtn,
+                  pressed && { transform: [{ scale: 1.2 }] },
+                ]}
+                onPress={() => onReact(emoji)}
+                accessibilityLabel={'Réagir avec ' + emoji}
+              >
+                <Text style={styles.emojiText}>{emoji}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {actions.length > 0 && (
+          <View style={[styles.menuActions, { top: actionTop }, side]}>
+            {actions.map((a, i) => (
+              <Pressable
+                key={a.key}
+                style={({ pressed }) => [
+                  styles.menuActionRow,
+                  i > 0 && styles.menuActionDivider,
+                  pressed && { backgroundColor: colors.surface },
+                ]}
+                onPress={a.onPress}
+                accessibilityRole="button"
+              >
+                <Ionicons
+                  name={a.icon}
+                  size={18}
+                  color={a.danger ? colors.danger : colors.text}
+                />
+                <Text style={a.danger ? styles.actionRowTextDanger : styles.actionRowText}>
+                  {a.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         )}
       </Pressable>
     </Modal>
@@ -555,6 +614,7 @@ function TinyAvatar({ path, name, size }: { path?: string; name?: string; size: 
 
 // Texte court d'un message cité : son texte, ou la nature du média.
 function quotePreview(m: Message): string {
+  if (m.deleted_at) return 'Message supprimé';
   if (m.kind === 'audio') return 'Note vocale';
   if (m.kind === 'image') return 'Photo';
   if (m.kind === 'video') return 'Vidéo';
@@ -659,7 +719,10 @@ const MessageRow = React.memo(function MessageRow({
   // Position de la bulle à l'écran, mesurée à l'appui long : le menu de
   // réactions s'ouvre collé à elle, pas en bas de l'écran.
   const bubbleRef = useRef<ComponentRef<typeof View>>(null);
+  const deleted = !!item.deleted_at;
   const longPress = () => {
+    // Un message supprimé n'a plus rien à copier, modifier ni réagir.
+    if (deleted) return;
     const node = bubbleRef.current;
     if (!node) {
       onLongPress(item, null);
@@ -669,8 +732,9 @@ const MessageRow = React.memo(function MessageRow({
       onLongPress(item, width > 0 ? { x, y, width, height } : null);
     });
   };
-  const isMedia = item.media_path && (item.kind === 'image' || item.kind === 'video');
-  const bigEmoji = item.kind === 'text' && isEmojiOnly(item.content);
+  const isMedia =
+    !deleted && item.media_path && (item.kind === 'image' || item.kind === 'video');
+  const bigEmoji = !deleted && item.kind === 'text' && isEmojiOnly(item.content);
   const tail = pos === 'single' || pos === 'last';
   const grouped = pos === 'middle' || pos === 'last';
 
@@ -699,8 +763,16 @@ const MessageRow = React.memo(function MessageRow({
     </>
   ) : null;
 
-  const body =
-    item.kind === 'audio' && item.media_path ? (
+  const body = deleted ? (
+    // Trace d'un message retiré par son auteur : on sait qu'il y a eu un
+    // message, sans en voir le contenu.
+    <View style={styles.deletedRow}>
+      <Ionicons name="ban-outline" size={15} color={colors.textMuted} />
+      <Text style={styles.deletedText}>
+        {mine ? 'Tu as supprimé ce message' : 'Message supprimé'}
+      </Text>
+    </View>
+  ) : item.kind === 'audio' && item.media_path ? (
       <VoiceBubble path={item.media_path} mine={mine} onLongPress={longPress} />
     ) : item.kind === 'image' && item.media_path ? (
       <Pressable
@@ -726,7 +798,7 @@ const MessageRow = React.memo(function MessageRow({
   return (
     <View style={grouped ? styles.rowGrouped : styles.rowNewGroup}>
       {!!stamp && <Text style={styles.stamp}>{stamp}</Text>}
-      <SwipeToReply onReply={() => onReply(item)}>
+      <SwipeToReply onReply={() => !deleted && onReply(item)}>
         <View style={[styles.msgLine, mine ? styles.msgLineMine : styles.msgLineTheirs]}>
           {/* Colonne avatar : la photo n'apparaît qu'au pied de la grappe. */}
           {!mine && (
@@ -753,6 +825,7 @@ const MessageRow = React.memo(function MessageRow({
                       cornerStyle(mine, pos),
                       isMedia && styles.bubbleMedia,
                       item.pending && styles.bubblePending,
+                      deleted && styles.bubbleDeleted,
                     ],
                 pressed && { opacity: 0.85 },
               ]}
@@ -773,6 +846,9 @@ const MessageRow = React.memo(function MessageRow({
                   );
                 })}
               </View>
+            )}
+            {!!item.edited_at && !deleted && (
+              <Text style={[styles.editedText, mine && styles.editedTextMine]}>Modifié</Text>
             )}
             {showTime && <Text style={styles.tapTime}>{formatStamp(item.created_at)}</Text>}
           </View>
@@ -869,7 +945,15 @@ const ChatComposer = React.memo(function ChatComposer({
   replyTo,
   replyName,
   onCancelReply,
+  editing,
+  onSubmitEdit,
+  onCancelEdit,
 }: {
+  // Message en cours de modification : son texte remplit le champ, l'envoi
+  // remplace le message au lieu d'en créer un nouveau.
+  editing: Message | null;
+  onSubmitEdit: (content: string) => Promise<boolean>;
+  onCancelEdit: () => void;
   // Message auquel on répond (balayage), affiché au-dessus du champ.
   replyTo: Message | null;
   replyName: string;
@@ -886,6 +970,18 @@ const ChatComposer = React.memo(function ChatComposer({
   useEffect(() => {
     if (replyTo) inputRef.current?.focus();
   }, [replyTo]);
+  // Modifier : le texte d'origine arrive dans le champ, prêt à corriger.
+  // Fin de la modification (validée ou annulée) : le champ se vide.
+  const editingId = editing?.id ?? null;
+  const editingText = editing?.content ?? '';
+  const [editSeen, setEditSeen] = useState<number | null>(null);
+  if (editingId !== editSeen) {
+    setEditSeen(editingId);
+    setDraft(editingId === null ? '' : editingText);
+  }
+  useEffect(() => {
+    if (editingId !== null) inputRef.current?.focus();
+  }, [editingId]);
   // Verrou anti double envoi : deux appuis rapprochés (ou un appui qui
   // rebondit) n'envoient jamais deux fois le même message. Il ne bloque PAS
   // le message suivant : comme sur Instagram, on peut écrire et envoyer
@@ -900,6 +996,12 @@ const ChatComposer = React.memo(function ChatComposer({
 
   const submit = async () => {
     const content = draft.trim();
+    if (editing) {
+      if (!content) return;
+      haptic.impact();
+      await onSubmitEdit(content);
+      return;
+    }
     if (!content || tooSoon(content)) return;
     haptic.impact();
     setDraft('');
@@ -917,7 +1019,29 @@ const ChatComposer = React.memo(function ChatComposer({
 
   return (
     <View>
-      {replyTo && (
+      {editing && (
+        <View style={styles.replyBar}>
+          <Ionicons name="create-outline" size={18} color={colors.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.replyBarName} numberOfLines={1}>
+              Modifier le message
+            </Text>
+            <Text style={styles.replyBarText} numberOfLines={1}>
+              {quotePreview(editing)}
+            </Text>
+          </View>
+          <Pressable
+            onPress={onCancelEdit}
+            hitSlop={8}
+            pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
+            style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.5 }]}
+            accessibilityLabel="Annuler la modification"
+          >
+            <Ionicons name="close" size={20} color={colors.textMuted} />
+          </Pressable>
+        </View>
+      )}
+      {replyTo && !editing && (
         <View style={styles.replyBar}>
           <View style={{ flex: 1 }}>
             <Text style={styles.replyBarName} numberOfLines={1}>
@@ -965,7 +1089,7 @@ const ChatComposer = React.memo(function ChatComposer({
             multiline
             maxLength={2000}
           />
-          {!hasText && (
+          {!hasText && !editing && (
             <Pressable
               onPress={onStartRecording}
               pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
@@ -982,13 +1106,15 @@ const ChatComposer = React.memo(function ChatComposer({
             styles.iconBtn,
             pressed && { opacity: 0.5, transform: [{ scale: 0.9 }] },
           ]}
-          onPress={hasText ? submit : sendHeart}
+          onPress={editing ? submit : hasText ? submit : sendHeart}
           pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
           hitSlop={6}
-          accessibilityLabel={hasText ? 'Envoyer' : 'Envoyer un coeur'}
+          accessibilityLabel={
+            editing ? 'Enregistrer la modification' : hasText ? 'Envoyer' : 'Envoyer un coeur'
+          }
         >
           <Ionicons
-            name={hasText ? 'send' : 'heart'}
+            name={editing ? 'checkmark-circle' : hasText ? 'send' : 'heart'}
             size={hasText ? 24 : 28}
             color={colors.accent}
           />
@@ -999,15 +1125,73 @@ const ChatComposer = React.memo(function ChatComposer({
 });
 
 export default function Chat() {
-  const { matchId, name, otherUserId, photoPath } = useLocalSearchParams<{
+  const params = useLocalSearchParams<{
     matchId: string;
     name?: string;
     otherUserId?: string;
     photoPath?: string;
   }>();
+  const matchId = params.matchId;
   const router = useRouter();
   const { session } = useAuth();
   const myId = session?.user.id;
+
+  // L'autre personne : nom, photo, identifiant. Les paramètres de route
+  // servent d'affichage immédiat, mais ils manquent quand la conversation
+  // s'ouvre depuis une notification, un lien ou un état restauré. L'en-tête
+  // montrait alors « Discussion » et un « ? ». On complète donc ce qui manque
+  // (cache local des conversations, puis serveur), sans jamais écraser une
+  // valeur déjà connue par une valeur vide.
+  type Peer = { id?: string; name?: string; photo?: string };
+  const peerFromParams = (): Peer => ({
+    id: params.otherUserId || undefined,
+    name: params.name || undefined,
+    photo: params.photoPath || undefined,
+  });
+  const [peer, setPeer] = useState<Peer>(peerFromParams);
+  const [peerMatchId, setPeerMatchId] = useState(matchId);
+  if (peerMatchId !== matchId) {
+    // Même écran réutilisé pour une autre conversation.
+    setPeerMatchId(matchId);
+    setPeer(peerFromParams());
+  }
+  useEffect(() => {
+    if (!matchId) return;
+    let alive = true;
+    const fill = (patch: Peer) => {
+      if (!alive) return;
+      setPeer((prev) => ({
+        id: prev.id ?? patch.id,
+        name: prev.name ?? (patch.name || undefined),
+        photo: prev.photo ?? (patch.photo || undefined),
+      }));
+    };
+    (async () => {
+      const list = await cacheGet<MatchSummary[]>('matches');
+      const hit = list?.find((m) => m.match_id === matchId);
+      if (hit) {
+        fill({
+          id: hit.other_user_id,
+          name: hit.display_name ?? undefined,
+          photo: hit.photo_path ?? undefined,
+        });
+      }
+      let id = params.otherUserId || hit?.other_user_id;
+      if (!id && myId) id = (await getMatchPeerId(matchId, myId)) ?? undefined;
+      if (!id || !alive) return;
+      fill({ id });
+      const p = await getProfileView(id);
+      if (p) fill({ name: p.display_name ?? undefined, photo: p.photos?.[0]?.path });
+    })().catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // Une seule résolution par conversation ; les params sont relus via matchId.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId, myId]);
+  const name = peer.name;
+  const photoPath = peer.photo;
+  const otherUserId = peer.id;
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1504,6 +1688,56 @@ export default function Chat() {
     setReplyTo(m);
   }, []);
   const cancelReply = useCallback(() => setReplyTo(null), []);
+
+  // ---- Copier, modifier ----
+  const [editing, setEditing] = useState<Message | null>(null);
+  const copyMessage = () => {
+    const msg = msgAction;
+    setMsgAction(null);
+    if (!msg) return;
+    Clipboard.setStringAsync(msg.content)
+      .then(() => {
+        haptic.select();
+        showToast({ tone: 'success', text: 'Message copié' });
+      })
+      .catch(() => {});
+  };
+  const startEdit = () => {
+    const msg = msgAction;
+    setMsgAction(null);
+    if (!msg) return;
+    setReplyTo(null);
+    setEditing(msg);
+  };
+  const cancelEdit = useCallback(() => setEditing(null), []);
+  // Modification optimiste : la bulle change tout de suite, marquée
+  // « Modifié » ; en cas d'échec elle reprend son texte d'origine.
+  const submitEdit = useCallback(
+    async (content: string): Promise<boolean> => {
+      const msg = editing;
+      if (!msg) return false;
+      setEditing(null);
+      if (content === msg.content) return true;
+      const editedAt = new Date().toISOString();
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msg.id ? { ...m, content, edited_at: editedAt } : m)),
+      );
+      try {
+        const row = await editMessage(msg.id, content);
+        setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, ...row } : m)));
+        return true;
+      } catch {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msg.id ? { ...m, content: msg.content, edited_at: msg.edited_at } : m,
+          ),
+        );
+        Alert.alert('Erreur', "Le message n'a pas pu être modifié.");
+        return false;
+      }
+    },
+    [editing],
+  );
   // La liste est inversée (le plus récent en premier) : comme toutes les
   // messageries, elle s'ouvre sur la fin de la conversation, sans défiler.
   // Avant, elle s'ouvrait en haut puis sautait en bas une fois mesurée, et
@@ -1564,19 +1798,35 @@ export default function Chat() {
     const msg = msgAction;
     setMsgAction(null);
     if (!msg) return;
-    Alert.alert('Supprimer ce message ?', 'Il disparaîtra pour vous deux.', [
+    Alert.alert(
+      'Supprimer ce message ?',
+      'Il sera remplacé par « Message supprimé » pour vous deux.',
+      [
       { text: 'Annuler', style: 'cancel' },
       {
         text: 'Supprimer',
         style: 'destructive',
         onPress: async () => {
-          setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+          if (editing?.id === msg.id) setEditing(null);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === msg.id
+                ? {
+                    ...m,
+                    content: 'Message supprimé',
+                    kind: 'text',
+                    media_path: null,
+                    edited_at: null,
+                    deleted_at: new Date().toISOString(),
+                  }
+                : m,
+            ),
+          );
+          setReactions((prev) => ({ ...prev, [msg.id]: [] }));
           try {
             await deleteMessage(msg.id);
           } catch {
-            setMessages((prev) =>
-              prev.some((m) => m.id === msg.id) ? prev : [...prev, msg].sort((a, b) => a.id - b.id),
-            );
+            setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
             Alert.alert('Erreur', "Le message n'a pas pu être supprimé.");
           }
         },
@@ -1868,6 +2118,9 @@ export default function Chat() {
                 replyTo ? (replyTo.sender_id === myId ? 'toi' : (name ?? 'ce message')) : ''
               }
               onCancelReply={cancelReply}
+              editing={editing}
+              onSubmitEdit={submitEdit}
+              onCancelEdit={cancelEdit}
             />
           )}
         </View>
@@ -1896,8 +2149,22 @@ export default function Chat() {
         visible={msgAction !== null}
         rect={msgRect}
         mine={msgAction?.sender_id === myId}
-        canDelete={msgAction?.sender_id === myId}
+        canReact={!!msgAction && !msgAction.deleted_at && !msgAction.pending}
+        canCopy={!!msgAction && !msgAction.deleted_at && msgAction.kind === 'text'}
+        canEdit={
+          !!msgAction &&
+          msgAction.sender_id === myId &&
+          msgAction.kind === 'text' &&
+          !msgAction.deleted_at &&
+          !msgAction.pending &&
+          msgAction.id > 0
+        }
+        canDelete={
+          !!msgAction && msgAction.sender_id === myId && !msgAction.deleted_at && msgAction.id > 0
+        }
         onReact={pickReaction}
+        onCopy={copyMessage}
+        onEdit={startEdit}
         onDelete={confirmDeleteMessage}
         onClose={() => setMsgAction(null)}
       />
