@@ -19,8 +19,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from '@/components/keyboard';
 import { AppLockProvider, useAppLock } from '@/providers/applock';
 import { AuthProvider, useAuth } from '@/providers/auth';
-import { wireNotificationNavigation } from '@/services/notifications';
+import { wireNotificationNavigation, wireNotificationPrefetch } from '@/services/notifications';
 import { restAudioSession } from '@/utils/audioSession';
+import { protectScreen } from '@/utils/screenProtection';
 import { bootThemePreference, watchSystemTheme } from '@/utils/themePreference';
 import { WalletProvider } from '@/providers/wallet';
 import { AppLoading } from '@/components/AppLoading';
@@ -33,6 +34,12 @@ import { colors, isDark, isIOS } from '@/theme';
 import { IS_EXPO_GO } from '@/utils/expoGo';
 import { markIntroDone } from '@/utils/introState';
 import { preloadWelcomeVideo } from '@/utils/welcomeVideo';
+
+// Captures d'écran bloquées dans toute l'app (voir utils/screenProtection) :
+// posé avant le premier écran, rien n'est capturable, même l'accueil.
+protectScreen();
+// Conversation visée par une notification : téléchargée pendant le démarrage.
+wireNotificationPrefetch();
 
 // L'écran de démarrage natif (logo sur fond prune) reste affiché jusqu'à ce que
 // l'intro ait peint sa première image : c'est IntroSplash qui le retire, pour
@@ -258,7 +265,8 @@ export default function RootLayout() {
                       headerShown: true,
                       headerTintColor: colors.primaryDeep,
                       headerTitle: '',
-                      headerStyle: { backgroundColor: colors.cardSolid },
+                      headerStyle: { backgroundColor: colors.background },
+                      headerShadowVisible: false,
                     }}
                   />
                   <Stack.Screen name="history" />

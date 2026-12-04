@@ -9,12 +9,6 @@
 // du centre de notifications de l'app (type notice, migration 068).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-// Secret partagé : variable d'environnement PUSH_SECRET si définie
-// (supabase secrets set PUSH_SECRET=...), sinon la valeur historique,
-// identique à celle stockée dans Vault côté SQL.
-const PUSH_SECRET =
-  Deno.env.get('PUSH_SECRET') ??
-  '8f9c0ceb97fdaf6240a3d20edbe557a083145083f53b317579e6e3f56eb754c4';
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const EXPO_BATCH = 100; // taille de lot recommandée par l'API Expo Push
 
@@ -22,6 +16,30 @@ const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
 );
+
+// Secret partagé avec la base (en-tête x-push-secret). Il ne vit que dans le
+// coffre Supabase (Vault, clé push_secret), lu par push_config() réservée au
+// service_role (migration 096). Jamais écrit dans le code : le dépôt est
+// public. Gardé une minute en mémoire pour ne pas relire le coffre à chaque
+// notification.
+const SECRET_TTL_MS = 60_000;
+let secretCache: { value: string; at: number } | null = null;
+
+async function pushSecret(): Promise<string | null> {
+  if (secretCache && Date.now() - secretCache.at < SECRET_TTL_MS) return secretCache.value;
+  const { data, error } = await supabase.rpc('push_config');
+  if (error || typeof data !== 'string' || data.length < 32) return null;
+  secretCache = { value: data, at: Date.now() };
+  return data;
+}
+
+// Comparaison à temps constant : la durée ne révèle rien du secret.
+function sameSecret(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 interface PushMessage {
   to: string;
@@ -56,6 +74,25 @@ async function displayName(userId: string): Promise<string> {
   return data?.display_name ?? 'Quelqu’un';
 }
 
+async function firstPhoto(userId: string): Promise<string> {
+  const { data } = await supabase
+    .from('photos')
+    .select('storage_path')
+    .eq('user_id', userId)
+    .order('position')
+    .limit(1)
+    .maybeSingle();
+  return data?.storage_path ?? '';
+}
+
+// Lien d'ouverture d'une conversation, avec le nom, la photo et l'identifiant
+// de l'autre personne (02/12/2026) : l'écran s'affiche complet dès l'ouverture
+// depuis la notification, sans attendre de retrouver qui est en face.
+function chatUrl(matchId: string, otherId: string, name: string, photo: string): string {
+  const q = new URLSearchParams({ otherUserId: otherId, name, photoPath: photo });
+  return `/chat/${matchId}?${q.toString()}`;
+}
+
 /** Envoie par lots et purge les tokens expirés (DeviceNotRegistered). */
 async function sendAll(messages: PushMessage[]): Promise<void> {
   if (!messages.length) return;
@@ -86,7 +123,12 @@ async function sendAll(messages: PushMessage[]): Promise<void> {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.headers.get('x-push-secret') !== PUSH_SECRET) {
+  if (req.method !== 'POST') {
+    return new Response('method not allowed', { status: 405 });
+  }
+  const expected = await pushSecret();
+  const given = req.headers.get('x-push-secret') ?? '';
+  if (!expected || !sameSecret(given, expected)) {
     return new Response('forbidden', { status: 403 });
   }
 
@@ -109,7 +151,11 @@ Deno.serve(async (req: Request) => {
 
       // Destinataire : l'autre membre du match, jamais l'expéditeur.
       const recipient = match.user_a === sender_id ? match.user_b : match.user_a;
-      const [tokens, name] = await Promise.all([tokensFor(recipient), displayName(sender_id)]);
+      const [tokens, name, photo] = await Promise.all([
+        tokensFor(recipient),
+        displayName(sender_id),
+        firstPhoto(sender_id),
+      ]);
       if (!tokens.length) return new Response('ok');
 
       // Invitation DM : le match est encore pending et c'est l'initiateur qui
@@ -140,7 +186,7 @@ Deno.serve(async (req: Request) => {
             push(to, 'Nouveau message', body, {
               type: 'message',
               match_id,
-              url: `/chat/${match_id}`,
+              url: chatUrl(match_id, sender_id, name, photo),
             }),
           ),
         );
@@ -148,21 +194,26 @@ Deno.serve(async (req: Request) => {
     } else if (payload.type === 'match') {
       // Match actif dès la création (like mutuel) : on prévient les deux.
       const { match_id, user_a, user_b } = payload;
-      const [tokensA, tokensB, nameA, nameB] = await Promise.all([
+      const [tokensA, tokensB, nameA, nameB, photoA, photoB] = await Promise.all([
         tokensFor(user_a),
         tokensFor(user_b),
         displayName(user_a),
         displayName(user_b),
+        firstPhoto(user_a),
+        firstPhoto(user_b),
       ]);
-      const make = (tokens: string[], otherName: string) =>
+      const make = (tokens: string[], otherId: string, otherName: string, otherPhoto: string) =>
         tokens.map((to) =>
           push(to, 'Nouveau match !', `Tu peux discuter avec ${otherName}`, {
             type: 'match',
             match_id,
-            url: `/chat/${match_id}`,
+            url: chatUrl(match_id, otherId, otherName, otherPhoto),
           }),
         );
-      await sendAll([...make(tokensA, nameB), ...make(tokensB, nameA)]);
+      await sendAll([
+        ...make(tokensA, user_b, nameB, photoB),
+        ...make(tokensB, user_a, nameA, photoA),
+      ]);
     } else if (payload.type === 'incognito_ending') {
       // Trigger profiles_incognito_expiry (migration 055) : l'abonnement
       // Incognito se termine dans moins de 3 jours. Le lien ouvre le Profil,

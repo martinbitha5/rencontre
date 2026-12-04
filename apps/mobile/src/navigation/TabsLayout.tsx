@@ -8,7 +8,14 @@ import { TesterCheckinPrompt } from '@/components/TesterProgram';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { ProfileNudge } from '@/components/ProfileNudge';
 import { badgeLabel, refreshBadges, useBadges } from '@/utils/badgeSignal';
-import { ensureMyThumbs, getMyPhotos, touchLastActive } from '@/services/api';
+import {
+  ensureMyThumbs,
+  getMessages,
+  getMyMatches,
+  getMyPhotos,
+  getTeamInbox,
+  touchLastActive,
+} from '@/services/api';
 import { cacheSet } from '@/utils/cache';
 import { onIntroDone } from '@/utils/introState';
 import { registerForPushNotifications } from '@/services/notifications';
@@ -126,6 +133,25 @@ function SignedInTabs() {
             // Wi-Fi seulement, jamais sur le forfait.
             if (!isSavingData()) ensureMyThumbs(photos).catch(() => {});
           })
+          .catch(() => {});
+        // Discussions préparées d'avance : la liste, la conversation de
+        // l'équipe, les photos des personnes et les derniers messages des
+        // conversations récentes partent en cache local. Ouvrir l'onglet ou
+        // une conversation affiche tout de suite ce qui est déjà là.
+        getMyMatches()
+          .then((data) => {
+            const visible = data.filter((m) => m.status !== 'pending');
+            cacheSet('matches', visible);
+            prefetchPhotos(visible.map((m) => m.photo_path));
+            for (const m of visible.filter((x) => x.last_message && !x.is_archived).slice(0, 8)) {
+              getMessages(m.match_id)
+                .then((msgs) => cacheSet(`messages:${m.match_id}`, msgs.slice(-50)))
+                .catch(() => {});
+            }
+          })
+          .catch(() => {});
+        getTeamInbox()
+          .then((t) => cacheSet('team-inbox', t))
           .catch(() => {});
       }, DEFERRED_STARTUP_MS);
     });

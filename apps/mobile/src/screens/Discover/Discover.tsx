@@ -23,6 +23,8 @@ import { CoinIcon, InsufficientCoinsModal } from '@/components/coins';
 import { formatCoins } from '@/config/economy';
 import { PAYMENTS_ENABLED } from '@/config/features';
 import { haptic } from '@/utils/haptics';
+import { cacheGet, cacheSet } from '@/utils/cache';
+import { prefetchPhotos } from '@/utils/preload';
 import { onReconnect } from '@/utils/network';
 import { onPartyAccessChanged } from '@/utils/partySignal';
 import { DirectMessageModal } from '@/components/DirectMessageModal';
@@ -43,6 +45,18 @@ import { styles } from './Discover.styles';
 // dans l'app. En deçà, et surtout d'un onglet à l'autre, rien ne se relance :
 // on retrouve ses cartes là où on les avait laissées.
 const STALE_AFTER_MS = 10 * 60 * 1000;
+
+// Paquet de cartes gardé sur le téléphone (02/12/2026) : à l'ouverture, les
+// cartes du dernier passage s'affichent tout de suite, le serveur met le
+// paquet à jour ensuite, sans écran d'attente. Au-delà de 12 heures, le paquet
+// gardé est jugé trop ancien et on attend le serveur.
+const FEED_CACHE_KEY = 'feed:rencontres';
+const FEED_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+type CachedFeed = { at: number; profiles: FeedProfile[] };
+
+// Photos des premières cartes téléchargées d'avance : la carte suivante
+// s'affiche déjà complète quand on balaie.
+const PREFETCH_CARDS = 5;
 
 export default function Discover() {
   const router = useRouter();
@@ -117,6 +131,21 @@ export default function Discover() {
   // soirée, il est simplement ignoré.
   const firstFeed = useRef<Promise<FeedProfile[]> | null>(null);
 
+  // Cartes affichées en ce moment, pour décider sans attendre l'état React.
+  const shownCount = useRef(0);
+  useEffect(() => {
+    shownCount.current = profiles.length;
+  }, [profiles.length]);
+
+  // Paquet gardé du dernier passage : affiché tout de suite, s'il est récent.
+  useEffect(() => {
+    cacheGet<CachedFeed>(FEED_CACHE_KEY).then((cached) => {
+      if (!cached?.profiles?.length || Date.now() - cached.at > FEED_CACHE_MAX_AGE_MS) return;
+      setProfiles((prev) => (prev.length ? prev : cached.profiles));
+      setLoading(false);
+    });
+  }, []);
+
   // Premier lancement uniquement.
   useEffect(() => {
     if (!firstFeed.current) {
@@ -183,7 +212,9 @@ export default function Discover() {
   }, [favoriteIds]);
 
   const loadFeed = useCallback(async () => {
-    setLoading(true);
+    // Des cartes sont déjà là (paquet gardé) : pas d'écran d'attente, la mise
+    // à jour se fait en silence.
+    if (!shownCount.current) setLoading(true);
     // Rafraîchi avec le paquet, et pas dans son propre effet : un jeu de
     // cartes neuf mérite une liste de likes reçus à jour, et les deux requêtes
     // partent alors ensemble.
@@ -197,8 +228,17 @@ export default function Discover() {
       // hors soirée.
       const early = firstFeed.current;
       firstFeed.current = null;
-      const feed = early && !eventId ? await early : await fetchFeed(20);
-      setProfiles(notDecided(feed));
+      const feed = notDecided(early && !eventId ? await early : await fetchFeed(20));
+      // Cartes déjà à l'écran : on garde leur ordre (rien ne saute sous le
+      // doigt), on retire celles qui ne sont plus proposées et on ajoute les
+      // nouvelles derrière.
+      setProfiles((prev) => {
+        if (!prev.length) return feed;
+        const fresh = new Map(feed.map((f) => [f.user_id, f]));
+        const kept = prev.filter((p) => fresh.has(p.user_id)).map((p) => fresh.get(p.user_id)!);
+        const keptIds = new Set(kept.map((p) => p.user_id));
+        return [...kept, ...feed.filter((f) => !keptIds.has(f.user_id))];
+      });
       lastLoadedAt.current = Date.now();
     } catch (error) {
       // La soirée s'est fermée depuis la dernière lecture : on la relit, ce
@@ -209,6 +249,19 @@ export default function Discover() {
       setLoading(false);
     }
   }, [fetchFeed, syncEvent, eventId]);
+
+  // Le paquet du fil Rencontres (hors soirée) est gardé à chaque changement,
+  // et les photos des prochaines cartes partent d'avance.
+  useEffect(() => {
+    if (eventId) return;
+    if (profiles.length) {
+      cacheSet(FEED_CACHE_KEY, { at: Date.now(), profiles: profiles.slice(0, 20) });
+    }
+    prefetchPhotos(
+      profiles.slice(0, PREFETCH_CARDS).flatMap((p) => (p.photos ?? []).map((ph) => ph.path)),
+      'full',
+    );
+  }, [profiles, eventId]);
 
   // Premier affichage (une fois la soirée connue), et bascule automatique
   // quand la soirée en cours change (elle commence ou se termine).

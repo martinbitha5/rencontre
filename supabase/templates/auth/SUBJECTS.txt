@@ -1,0 +1,10 @@
+confirm-sign-up	Confirme ton adresse e-mail pour Zola
+invite-user	Tu es invité à rejoindre Zola
+magic-link-or-otp	{{ .Token }} est ton code de connexion Zola
+change-email-address	Confirme ta nouvelle adresse e-mail
+reset-password	Réinitialise ton mot de passe Zola
+reauthentication	{{ .Token }} est ton code de confirmation Zola
+password-changed	Le mot de passe de ton compte Zola a changé
+email-changed	L'adresse e-mail de ton compte Zola a changé
+identity-linked	Une méthode de connexion a été ajoutée à ton compte Zola
+identity-unlinked	Une méthode de connexion a été retirée de ton compte Zola

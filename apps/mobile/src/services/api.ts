@@ -53,6 +53,19 @@ async function requireUserId(): Promise<string> {
 
 // ---------- Profil ----------
 
+
+// Partie aléatoire des noms de fichiers des conversations (photos, vidéos,
+// notes vocales). Ces fichiers sont servis par adresse directe : avec un nom
+// fait seulement de l'identifiant et de l'heure, on pouvait les deviner.
+// 128 bits tirés au hasard rendent l'adresse impossible à retrouver.
+function unguessable(): string {
+  const bytes = new Uint8Array(16);
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c?.getRandomValues) c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export async function getMyProfile(): Promise<Profile> {
   const userId = await requireUserId();
   const { data, error } = await supabase
@@ -728,7 +741,7 @@ export async function sendAudioMessage(
 ): Promise<Message> {
   const userId = await requireUserId();
   const secs = durationSecs && durationSecs > 0 ? Math.round(durationSecs) : null;
-  const path = `${userId}/${Date.now()}${secs ? `_d${secs}` : ''}.m4a`;
+  const path = `${userId}/${Date.now()}-${unguessable()}${secs ? `_d${secs}` : ''}.m4a`;
 
   const base64 = await FileSystem.readAsStringAsync(localUri, {
     encoding: FileSystem.EncodingType.Base64,
@@ -768,7 +781,7 @@ export async function sendMediaMessage(
 
   const contentType = mimeType ?? (kind === 'image' ? 'image/jpeg' : 'video/mp4');
   const ext = kind === 'image' ? 'jpg' : 'mp4';
-  const path = `${userId}/${Date.now()}.${ext}`;
+  const path = `${userId}/${Date.now()}-${unguessable()}.${ext}`;
 
   const uploadUrl = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/chat-media/${path}`;
   const res = await FileSystem.uploadAsync(uploadUrl, localUri, {

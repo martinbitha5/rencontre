@@ -3,6 +3,7 @@ import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import type { NotificationResponse } from 'expo-notifications';
 import { supabase } from '@/services/supabase';
+import { cacheSet } from '@/utils/cache';
 import { IS_EXPO_GO } from '@/utils/expoGo';
 
 // Expo Go ne supporte plus les notifications push depuis le SDK 53 : le simple
@@ -164,12 +165,59 @@ let coldStartHandled = false;
  * `data.url` (posée par la edge function send-push), que l'app soit en
  * arrière-plan ou complètement fermée. Renvoie la fonction de nettoyage.
  */
+// Derniers messages d'une conversation mis en cache d'avance, pour qu'elle
+// s'ouvre déjà remplie quand on touche la notification (02/12/2026). Avant,
+// l'écran restait quelques secondes vide le temps de les télécharger.
+const prefetched = new Map<string, number>();
+function prefetchConversation(data: unknown): void {
+  const matchId = (data as { match_id?: unknown } | undefined)?.match_id;
+  if (typeof matchId !== 'string' || !matchId) return;
+  const last = prefetched.get(matchId) ?? 0;
+  if (Date.now() - last < 5000) return;
+  prefetched.set(matchId, Date.now());
+  supabase.auth
+    .getSession()
+    .then(({ data: s }) => {
+      if (!s.session) return null;
+      return supabase
+        .from('messages')
+        .select('*')
+        .eq('match_id', matchId)
+        .order('id', { ascending: false })
+        .limit(50);
+    })
+    .then((res) => {
+      if (res && !res.error && res.data) cacheSet(`messages:${matchId}`, [...res.data].reverse());
+    })
+    .catch(() => {});
+}
+
+// À appeler une fois au démarrage, sans attendre la session ni l'intro :
+//   - app lancée par une notification : la conversation visée se télécharge
+//     pendant le démarrage ;
+//   - notification reçue app ouverte : la conversation est prête avant même
+//     qu'on la touche.
+let prefetchWired = false;
+export function wireNotificationPrefetch(): void {
+  if (prefetchWired) return;
+  prefetchWired = true;
+  const Notifications = getNotifications();
+  if (!Notifications || !Device.isDevice) return;
+  Notifications.getLastNotificationResponseAsync()
+    .then((r) => r && prefetchConversation(r.notification.request.content.data))
+    .catch(() => {});
+  Notifications.addNotificationReceivedListener((n) =>
+    prefetchConversation(n.request.content.data),
+  );
+}
+
 export function wireNotificationNavigation(navigate: (url: string) => void): () => void {
   const Notifications = getNotifications();
   if (!Notifications || !Device.isDevice) return () => {};
 
   const open = (response: NotificationResponse | null) => {
     const data = response?.notification.request.content.data as { url?: unknown } | undefined;
+    prefetchConversation(data);
     if (typeof data?.url === 'string' && data.url.startsWith('/')) navigate(data.url);
   };
 

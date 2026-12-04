@@ -989,7 +989,11 @@ const ChatComposer = React.memo(function ChatComposer({
   const lastSend = useRef({ text: '', at: 0 });
   const tooSoon = (text: string) => {
     const now = Date.now();
-    if (lastSend.current.text === text && now - lastSend.current.at < 600) return true;
+    // Même texte renvoyé dans les 3 secondes : c'est un double appui, pas un
+    // deuxième message. Le coeur garde un délai court pour pouvoir en
+    // envoyer plusieurs à la suite.
+    const window = text === '❤️' ? 600 : 3000;
+    if (lastSend.current.text === text && now - lastSend.current.at < window) return true;
     lastSend.current = { text, at: now };
     return false;
   };
@@ -999,11 +1003,18 @@ const ChatComposer = React.memo(function ChatComposer({
     if (editing) {
       if (!content) return;
       haptic.impact();
+      inputRef.current?.clear();
       await onSubmitEdit(content);
       return;
     }
     if (!content || tooSoon(content)) return;
     haptic.impact();
+    // Vider le champ côté natif ET côté état. Sur iPhone, quand le clavier a
+    // une suggestion en cours (texte prédictif, correction), remettre la
+    // valeur à '' par l'état seul est ignoré : le texte restait affiché après
+    // l'envoi, on croyait que rien n'était parti, on rappuyait et le message
+    // partait deux fois (constaté en base le 02/12/2026).
+    inputRef.current?.clear();
     setDraft('');
     const ok = await onSendText(content);
     // Échec d'envoi : le texte revient dans le champ, sauf si on a déjà
@@ -1015,6 +1026,13 @@ const ChatComposer = React.memo(function ChatComposer({
     if (tooSoon('❤️')) return;
     haptic.impact();
     onSendText('❤️');
+  };
+
+  const lastPressIn = useRef(0);
+  const fireSend = () => {
+    lastPressIn.current = Date.now();
+    if (editing || hasText) submit();
+    else sendHeart();
   };
 
   return (
@@ -1106,7 +1124,14 @@ const ChatComposer = React.memo(function ChatComposer({
             styles.iconBtn,
             pressed && { opacity: 0.5, transform: [{ scale: 0.9 }] },
           ]}
-          onPress={editing ? submit : hasText ? submit : sendHeart}
+          // Envoi dès que le doigt touche le bouton (onPressIn), pas au
+          // relâchement : avec le clavier ouvert, Android annulait parfois
+          // l'appui au moment où le doigt se relevait, et il fallait appuyer
+          // deux fois. onPress ne sert plus qu'aux lecteurs d'écran.
+          onPressIn={fireSend}
+          onPress={() => {
+            if (Date.now() - lastPressIn.current > 800) fireSend();
+          }}
           pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
           hitSlop={6}
           accessibilityLabel={
@@ -1211,6 +1236,36 @@ export default function Chat() {
   const [msgRect, setMsgRect] = useState<BubbleRect | null>(null);
   const [profileView, setProfileView] = useState<ViewableProfile | null>(null);
   const listRef = useRef<FlatList<Message>>(null);
+  // Bouton « aller en bas » : visible dès qu'on est remonté de plus d'environ
+  // deux écrans dans l'historique (la liste est inversée, le bas vaut 0).
+  const JUMP_AFTER_PX = 600;
+  const [showJump, setShowJump] = useState(false);
+  const [newBelow, setNewBelow] = useState(0);
+  const scrolledUp = useRef(false);
+  const onListScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const up = e.nativeEvent.contentOffset.y > JUMP_AFTER_PX;
+    if (up === scrolledUp.current) return;
+    scrolledUp.current = up;
+    setShowJump(up);
+    if (!up) setNewBelow(0);
+  }, []);
+  // Nouveaux messages de l'autre personne arrivés pendant qu'on est remonté.
+  const lastSeenId = useRef<number | null>(null);
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (!last || last.id <= 0) return;
+    const prevId = lastSeenId.current;
+    lastSeenId.current = last.id;
+    if (prevId === null || last.id === prevId) return;
+    if (scrolledUp.current && last.sender_id !== myId) {
+      setNewBelow((n) => n + messages.filter((m) => m.id > prevId && m.sender_id !== myId).length);
+    }
+  }, [messages, myId]);
+  const jumpToLatest = useCallback(() => {
+    haptic.tap();
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    setNewBelow(0);
+  }, []);
   // Plusieurs envois peuvent partir à la suite (pas de verrou global).
   const tempSeq = useRef(0);
   const voiceSending = useRef(false);
@@ -1893,6 +1948,9 @@ export default function Chat() {
       <Stack.Screen
         options={{
           headerBackVisible: false,
+          // Pas de trait entre l'en-tête et la conversation : les deux se
+          // lisent comme une seule surface.
+          headerShadowVisible: false,
           gestureEnabled: true,
           // Chevron de retour, comme la maquette. La cible tactile est une
           // vraie boîte de 44 points et non un `hitSlop` : le débordement d'un
@@ -1912,12 +1970,17 @@ export default function Chat() {
           headerTitle: () => (
             <Pressable style={styles.headerTitle} onPress={openProfile} hitSlop={6}>
               <View>
+                {/* Photo seule, ronde, cadrée sur le haut (le visage) et en
+                    pleine définition pour rester nette. */}
                 {photoPath ? (
                   <Photo
                     path={photoPath}
+                    variant="full"
                     style={styles.headerAvatar}
                     contentFit="cover"
+                    contentPosition="top"
                     cachePolicy="memory-disk"
+                    transition={150}
                   />
                 ) : (
                   <View style={[styles.headerAvatar, styles.headerAvatarFallback]}>
@@ -1971,7 +2034,10 @@ export default function Chat() {
             <ActivityIndicator size="large" color={colors.primary} />
           </Centered>
         ) : (
+          <View style={{ flex: 1 }}>
           <FlatList
+            onScroll={onListScroll}
+            scrollEventThrottle={64}
             ref={listRef}
             data={listData}
             inverted
@@ -2066,6 +2132,26 @@ export default function Chat() {
               );
             }}
           />
+          {/* Remonté loin dans l'historique : un bouton rond ramène aux
+              derniers messages, avec le nombre de nouveaux arrivés entre-temps. */}
+          {showJump && (
+            <Pressable
+              onPress={jumpToLatest}
+              style={({ pressed }) => [styles.jumpBtn, pressed && { transform: [{ scale: 0.94 }] }]}
+              accessibilityRole="button"
+              accessibilityLabel={
+                newBelow > 0 ? `${newBelow} nouveaux messages, aller en bas` : 'Aller aux derniers messages'
+              }
+            >
+              <Ionicons name="chevron-down" size={22} color={colors.text} />
+              {newBelow > 0 && (
+                <View style={styles.jumpBadge}>
+                  <Text style={styles.jumpBadgeText}>{newBelow > 99 ? '99+' : newBelow}</Text>
+                </View>
+              )}
+            </Pressable>
+          )}
+          </View>
         )}
 
         <View>

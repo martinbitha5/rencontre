@@ -10,7 +10,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppState } from 'react-native';
+import * as Device from 'expo-device';
+import { AppState, Platform } from 'react-native';
 import { supabase } from '@/services/supabase';
 import type { Profile } from '@/types';
 import { cacheGet, cacheSet } from '@/utils/cache';
@@ -95,8 +96,8 @@ function friendlyAuthError(error: { code?: string; message: string } | null): st
   if (code === 'user_already_exists' || /already registered/i.test(msg)) {
     return 'Un compte existe déjà avec cet e-mail. Essaie plutôt de te connecter.';
   }
-  if (code === 'weak_password' || /password should be at least/i.test(msg)) {
-    return 'Le mot de passe est trop court : il faut au moins 6 caractères.';
+  if (code === 'weak_password' || /password should (be at least|contain)/i.test(msg)) {
+    return 'Mot de passe trop faible. Il faut au moins 8 caractères, avec des lettres et des chiffres.';
   }
   if (code === 'email_not_confirmed' || /email not confirmed/i.test(msg)) {
     return 'Confirme d’abord ton adresse : ouvre le lien reçu par e-mail.';
@@ -317,21 +318,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null, needsConfirmation: !data.session && !!data.user };
   }, []);
 
+  // Le code part par notre fonction Edge auth-email-code (01/12/2026) et non
+  // plus directement par Supabase Auth : l'e-mail reçu indique l'adresse IP,
+  // le lieu, l'appareil et l'heure de la demande, et les demandes sont
+  // limitées par adresse et par IP. Le code se vérifie ensuite comme avant.
   const sendEmailCode = useCallback(async (email: string, createUser: boolean) => {
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { shouldCreateUser: createUser },
+    const device = [Device.modelName, Platform.OS === 'ios' ? 'iOS' : 'Android', Platform.Version]
+      .filter(Boolean)
+      .join(' ');
+    const { data, error } = await supabase.functions.invoke('auth-email-code', {
+      body: { email, create: createUser, device },
     });
-    if (!error) return 'sent' as const;
-    // shouldCreateUser:false + utilisateur inconnu → Supabase répond
-    // "Signups not allowed for otp" (code otp_disabled).
-    if (error.code === 'otp_disabled' || /signups not allowed/i.test(error.message)) {
-      return 'not_found' as const;
+    let status = (data as { status?: string } | null)?.status;
+    if (error) {
+      // Réponse non 2xx : le statut est dans le corps de la réponse.
+      const ctx = (error as { context?: Response }).context;
+      try {
+        status = ((await ctx?.json()) as { status?: string } | undefined)?.status;
+      } catch {
+        status = undefined;
+      }
     }
-    if (/rate limit|after \d+ seconds/i.test(error.message)) {
-      return 'Trop de demandes. Attends un peu avant de renvoyer un code.';
-    }
-    return friendlyAuthError(error);
+    if (status === 'sent') return 'sent' as const;
+    if (status === 'not_found') return 'not_found' as const;
+    if (status === 'too_soon') return 'Un code vient de partir. Attends une minute avant d’en demander un autre.';
+    if (status === 'too_many') return 'Trop de demandes. Réessaie dans une heure.';
+    if (status === 'invalid_email') return 'Cette adresse e-mail n’est pas valide.';
+    return 'Le code n’a pas pu être envoyé. Réessaie dans un instant.';
   }, []);
 
   const verifyEmailCode = useCallback(async (email: string, code: string) => {

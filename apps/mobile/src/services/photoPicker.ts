@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { THUMB_EDGE, THUMB_QUALITY } from '@/services/api';
 import * as ImagePicker from 'expo-image-picker';
@@ -37,11 +38,18 @@ export type PhotoSource = 'library' | 'camera';
 export async function pickProfilePhoto(source: PhotoSource = 'library'): Promise<PickPhotoResult> {
   // Permission explicite : sans elle, la galerie (ou la caméra) se referme
   // aussitôt et l'utilisateur croit que le bouton est mort.
-  const perm =
-    source === 'camera'
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) return { status: source === 'camera' ? 'camera_denied' : 'denied' };
+  // Sur Android, la galerie passe par le sélecteur de photos du système, qui
+  // ne demande aucune permission : Zola ne déclare plus READ_MEDIA_IMAGES
+  // (refusée par Google Play pour une appli de rencontre, 04/12/2026, voir
+  // android.blockedPermissions dans app.json). Seul iOS demande l'accès.
+  const needsPermission = source === 'camera' || Platform.OS === 'ios';
+  if (needsPermission) {
+    const perm =
+      source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return { status: source === 'camera' ? 'camera_denied' : 'denied' };
+  }
 
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],

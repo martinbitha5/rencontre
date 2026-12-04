@@ -5,6 +5,35 @@ export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   container: { flex: 1 },
   headerTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // Bouton rond « aller aux derniers messages », posé au-dessus de la barre
+  // de saisie, à droite.
+  jumpBtn: {
+    position: 'absolute',
+    right: spacing.md,
+    bottom: spacing.md,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.cardSolid,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.floating,
+  },
+  jumpBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -4,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  jumpBadgeText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
   // Cible tactile minimale des commandes du bandeau : 44 points, la taille
   // recommandée par les deux plateformes.
   headerBtn: {
@@ -13,7 +42,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerAvatar: { width: 38, height: 38, borderRadius: 19 },
+  headerAvatar: { width: 40, height: 40, borderRadius: 20 },
   headerAvatarFallback: {
     backgroundColor: colors.primary,
     alignItems: 'center',
@@ -29,8 +58,9 @@ export const styles = StyleSheet.create({
     borderRadius: 9,
   },
   headerName: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
+    letterSpacing: -0.2,
     color: colors.text,
     maxWidth: 200,
   },

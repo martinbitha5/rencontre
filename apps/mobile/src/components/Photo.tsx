@@ -16,16 +16,25 @@ type Props = Omit<ImageProps, 'source'> & {
   variant?: 'thumb' | 'full';
 };
 
+// Photos dont la miniature n'existe pas (photos d'avant les miniatures). On
+// s'en souvient pour toute la session : la fois suivante, la photo est
+// demandée directement, sans attendre l'échec de la miniature. Avant, chaque
+// affichage refaisait l'aller-retour et l'image arrivait en retard.
+const missingThumbs = new Set<string>();
+
 export function Photo({ path, variant = 'thumb', onError, ...rest }: Props) {
   const [failedFor, setFailedFor] = useState<string | null>(null);
-  const useThumb = variant === 'thumb' && failedFor !== path;
+  const useThumb = variant === 'thumb' && failedFor !== path && !missingThumbs.has(path);
   return (
     <Image
       cachePolicy="memory-disk"
       {...rest}
       source={{ uri: photoUrl(path, useThumb ? 'thumb' : 'full') }}
       onError={(e) => {
-        if (useThumb) setFailedFor(path);
+        if (useThumb) {
+          missingThumbs.add(path);
+          setFailedFor(path);
+        }
         else onError?.(e);
       }}
     />
