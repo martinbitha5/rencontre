@@ -1,101 +1,98 @@
-# Zola 💜
+<p align="center">
+  <img src="apps/mobile/assets/images/icon.png" width="120" height="120" alt="Logo de Zola">
+</p>
 
-App de rencontre pour la RDC — « le Tinder de la RDC ». Nom provisoire : **Zola**.
+<h1 align="center">Zola</h1>
 
-## Structure
+<p align="center">
+  <strong>L'application de rencontre de la RDC et du Congo-Brazzaville.</strong><br>
+  Des rencontres sérieuses, près de chez toi, avec des personnes vérifiées.
+</p>
 
-```
-apps/mobile     → App iOS + Android (Expo / React Native / TypeScript)
-apps/web        → Site public + blog + backoffice (Astro, déposé sur Hostinger)
-supabase/       → Migrations SQL (déjà appliquées au projet Supabase)
-ARCHITECTURE.md → Architecture système complète
-```
+<p align="center">
+  <a href="https://zola-rdc.com">zola-rdc.com</a>
+</p>
 
-## Démarrer l'app mobile
+<p align="center">
+  <img src="apps/web/public/img/scene-match-560.webp" width="220" alt="Un match sur Zola">
+  <img src="apps/web/public/img/scene-profil-560.webp" width="220" alt="Un profil sur Zola">
+  <img src="apps/web/public/img/scene-intentions-560.webp" width="220" alt="Les intentions sur Zola">
+</p>
 
-```bash
-cd apps/mobile
-npm install
-npm start          # scanne le QR code avec Expo Go
-npm run iphone     # Expo Go sur iPhone, même Wi-Fi, sans compte Expo
-```
+---
 
-`npm run iphone` force le mode Expo Go (`expo-dev-client` est installé, sinon le
-QR ouvrirait une development build) et ignore `EXPO_OFFLINE` pour ce lancement.
-Sans compte Expo sur l'ordinateur, le projet est servi en anonyme : l'app Expo Go
-doit alors être déconnectée elle aussi (Profil, Log out). Connectée à un compte,
-elle refuse les projets anonymes.
+## Pourquoi Zola
 
-Configuration : copie `.env.example` en `.env` (les clés du projet Supabase y sont déjà pour le dev).
+Faire une belle rencontre ne devrait pas dépendre du hasard ni d'une appli pensée pour un autre continent. Zola est née à Kinshasa, pour les Congolais des deux rives du fleuve.
 
-## Site public (apps/web, Astro)
+Sur Zola, chacun dit dès le départ ce qu'il cherche. Relation sérieuse, mariage, amitié ou simple découverte, tout est clair avant même le premier message. Les profils sont vérifiés, les conversations restent privées, et l'essentiel est gratuit.
 
-Le site est construit avec [Astro](https://astro.build) et reste 100 % statique.
-Les pages gardent leur HTML et leur CSS d'origine (`src/pages/*.astro`, blocs
-`is:inline`) : le design ne change pas, seule la construction accélère le site.
+## Ce que tu peux faire sur Zola
 
-```bash
-cd apps/web
-npm install
-npm run dev        # http://localhost:4173, rechargement à chaud
-npm run build      # produit dist/ : c'est ce dossier qu'on dépose sur Hostinger
-npm run preview    # sert dist/ pour vérifier avant le dépôt
-```
+### Rencontrer
+- Découvrir les profils de ta ville, carte après carte, avec plusieurs photos et une fiche complète.
+- Liker, passer, ou garder un profil en favori pour plus tard.
+- Voir tout de suite les intentions de chacun, pour ne pas perdre de temps.
+- Chercher dans ta ville, dans une autre ville, ou dans tout le pays, en RDC comme au Congo-Brazzaville.
+- Affiner avec des filtres simples, âge, intentions, religion, enfants, profils vérifiés ou en ligne.
 
-- `src/pages/` : une page par fichier (`faq.astro` donne `faq.html`).
-- `public/` : fichiers servis tels quels (`theme.css`, `admin.css`, images,
-  polices, `.htaccess`, pages de paiement en sommeil).
-- `src/lib/blog.js` : lecture des articles dans Supabase pendant la construction.
-- `src/scripts/` : scripts regroupés et compressés par Astro (admin, blog).
-- **Aperçu du backoffice sans connexion** : `npm run dev`, puis `http://localhost:4321/admin?apercu`.
-  Données fictives (`src/scripts/admin-preview.js`), utiles pour travailler la mise en page.
-  Ce mode n'existe qu'en développement : il est retiré de la version construite.
+### Discuter
+- Une messagerie en temps réel, dès que le match est fait.
+- Messages, notes vocales, photos et vidéos.
+- Réponses à un message précis, réactions, messages modifiés ou supprimés.
+- Le statut en ligne de la personne, et un accusé de lecture discret.
 
-**Compteur de l'accueil** : le premier chiffre du bandeau compte les inscrits de la
-liste d'attente (fonction `public_counter()`, migration 061). Le jour du lancement,
-passer aux comptes créés puis reconstruire :
+### Suivre ton activité
+- Les personnes qui t'ont liké, celles qui ont vu ton profil, et tes favoris.
+- Les messages directs reçus et envoyés.
+- Les nouvelles de l'équipe Zola, directement dans tes discussions.
 
-```sql
-update public.site_settings set value = 'members', updated_at = now() where key = 'counter_mode';
-```
+### Sortir
+- Zola accompagne aussi les soirées organisées par nos partenaires. À l'entrée, un simple scan suffit, et pendant la soirée tu ne vois que les personnes présentes.
 
-**À chaque article publié**, relancer `npm run build` et redéposer `dist/`.
-Entre-temps l'article est déjà visible : le blog vérifie Supabase en arrière-plan
-et la page de secours `article.html?slug=...` l'affiche en direct.
+<p align="center">
+  <img src="apps/mobile/assets/images/mascot/unicorn-likes.png" width="140" alt="La licorne de Zola">
+  &nbsp;&nbsp;&nbsp;
+  <img src="apps/mobile/assets/images/mascot/leopard-verify.png" width="140" alt="Le léopard de Zola">
+</p>
 
-## Blog et backoffice
+## La confiance avant tout
 
-Le blog est alimenté par Supabase (table `posts`) :
+- **Profils vérifiés.** Un selfie avec un geste à reproduire, contrôlé par notre équipe. Les profils vérifiés portent un badge bleu.
+- **Ville confirmée.** À l'inscription, la ville est confirmée par la position du téléphone. Ton adresse exacte n'est jamais enregistrée.
+- **Captures d'écran bloquées.** Les profils, les photos et les conversations ne peuvent pas être capturés.
+- **Connexion protégée.** Chaque code de connexion arrive par e-mail avec le lieu, l'appareil et l'heure de la demande.
+- **Signaler et bloquer** en un geste. Notre équipe de modération traite chaque signalement.
+- **Mode Invisible** pour découvrir les profils sans apparaître dans Rencontres.
+- **Réservé aux adultes.** Zola est ouvert aux personnes de 18 ans et plus.
 
-- `blog.html` : liste des articles publiés, écrite dans la page à la construction
-- `article/mon-slug.html` (adresse `/article/mon-slug`) : une page statique par article,
-  couverture réduite et aperçu WhatsApp avec la vraie image
-- `article.html?slug=mon-slug` : page de secours pour un article publié après la dernière construction
-- `admin.html` : backoffice (connexion e-mail + mot de passe, création/édition/publication d'articles, upload d'image de couverture)
+## Pensée pour le Congo
 
-Seuls les comptes présents dans la table `admin_users` peuvent gérer les articles. Pour autoriser un compte :
+- Disponible en RDC et au Congo-Brazzaville, avec les villes des deux pays.
+- En français, avec un ton simple et chaleureux.
+- Légère et rapide, même sur un réseau mobile lent.
+- Thème clair ou sombre, au choix.
+- Gratuite au lancement, sans publicité.
 
-```sql
-insert into public.admin_users (user_id)
-select id from auth.users where email = 'ton-email@exemple.com';
-```
+## Disponibilité
 
-(Le compte doit d'abord exister : crée-le via le dashboard Supabase, Auth > Users > Add user.)
+Zola arrive sur Google Play et sur l'App Store. Pour être prévenu de la sortie, laisse ton adresse sur [zola-rdc.com](https://zola-rdc.com).
 
-## Backend (Supabase)
+## Nous écrire
 
-- Projet : `sbsxgwdpdjxsrxcccwno` (org Dove, eu-west-1)
-- Schéma, RLS, fonctions : voir `supabase/migrations/` et `ARCHITECTURE.md`
-- Toute la logique sensible (swipe, match, limite de likes, blocage) est côté Postgres — le client ne peut pas tricher.
+- Une question ou un souci avec l'application, **support@zola-rdc.com**
+- Un partenariat, une soirée à organiser, **partenaires@zola-rdc.com**
+- Un problème de sécurité, **securite@zola-rdc.com**
 
-## À configurer avant le lancement (dashboard Supabase)
+## Pour les développeurs
 
-1. **Auth → Providers** : activer Google et Apple (fournir les identifiants OAuth).
-2. **Auth → URL Configuration** : ajouter `zola://auth-callback` aux Redirect URLs.
-3. **Auth → Email** : personnaliser les e-mails de confirmation (en français).
+Le code est organisé en trois parties, l'application mobile, le site public et la base de données. Tout ce qu'il faut pour travailler sur le projet est décrit dans [docs/DEVELOPPEMENT.md](docs/DEVELOPPEMENT.md) et [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Stores
+---
 
-- Bundle ID iOS : `com.zola.app` ; package Android : `com.zolardc.app` (`com.zola.app` était déjà pris sur Google Play)
-- Build et soumission via EAS : `cd apps/mobile && npx eas build --platform all`
-- Politique de confidentialité (exigée par les stores) : page `/confidentialite` de la landing.
+<p align="center">
+  Zola est un service de Goblaire Ltd.<br><br>
+  Imaginé et fondé par<br>
+  <strong>MARTIN BITHA MOPONDA</strong><br>
+  Fondateur de Zola
+</p>
