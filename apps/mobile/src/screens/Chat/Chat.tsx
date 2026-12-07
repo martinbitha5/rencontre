@@ -87,6 +87,8 @@ import { afterInteractions } from '@/utils/afterInteractions';
 import { styles } from './Chat.styles';
 import { safeBack } from '@/utils/safeBack';
 import { Photo } from '@/components/Photo';
+import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
+import { toggleFavorite, useFavoriteIds } from '@/utils/favoritesStore';
 import { prefetchPhotos } from '@/utils/preload';
 
 const REACTION_EMOJIS = ['❤️', '😂', '😍', '😮', '😢', '👍'];
@@ -2028,51 +2030,50 @@ export default function Chat() {
     ]);
   };
 
+  // Menu « ••• » de l'en-tête : favori, fiche, rupture du match, signalement.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const favoriteIds = useFavoriteIds();
+  const menuOtherId = resolveOtherId();
+  const isFavorite = !!menuOtherId && favoriteIds.has(menuOtherId);
   const openMenu = () => {
-    Alert.alert(name ?? 'Options', undefined, [
-      {
-        text: 'Signaler le profil',
-        style: 'destructive',
-        onPress: () => setReporting(true),
-      },
-      {
-        text: 'Bloquer cette personne',
-        style: 'destructive',
-        // Bloquer ferme la conversation : on demande confirmation, un toucher
-        // de travers dans ce menu avait fait disparaître des conversations
-        // entières (07/12/2026).
-        onPress: () => {
-          Alert.alert(
-            `Bloquer ${name ?? 'cette personne'} ?`,
-            "Vous ne verrez plus vos profils respectifs et cette conversation sera fermée. Vous pourrez la retrouver en débloquant depuis « Gérer ta confidentialité ».",
-            [
-              { text: 'Annuler', style: 'cancel' },
-              {
-                text: 'Bloquer',
-                style: 'destructive',
-                onPress: async () => {
-                  const otherId = resolveOtherId();
-                  if (otherId) await blockUser(otherId).catch(() => {});
-                  else if (matchId) await unmatch(matchId).catch(() => {});
-                  safeBack(router);
-                },
-              },
-            ],
-          );
-        },
-      },
-      {
-        text: 'Supprimer le match',
-        style: 'destructive',
-        onPress: async () => {
-          if (!matchId) return;
-          await unmatch(matchId).catch(() => {});
-          safeBack(router);
-        },
-      },
-      { text: 'Annuler', style: 'cancel' },
-    ]);
+    haptic.tap();
+    setMenuOpen(true);
   };
+  // Supprimer le match ET bloquer ferme la conversation pour de bon : on
+  // demande confirmation, un toucher de travers dans ce menu avait fait
+  // disparaître des conversations entières (07/12/2026).
+  const confirmUnmatchAndBlock = () => {
+    Alert.alert(
+      `Supprimer le match avec ${name ?? 'cette personne'} ?`,
+      'Le match est supprimé et la personne bloquée : vous ne verrez plus vos profils respectifs et cette conversation sera fermée. Vous pourrez débloquer depuis « Gérer ta confidentialité ».',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer et bloquer',
+          style: 'destructive',
+          onPress: async () => {
+            const otherId = resolveOtherId();
+            if (matchId) await unmatch(matchId).catch(() => {});
+            if (otherId) await blockUser(otherId).catch(() => {});
+            safeBack(router);
+          },
+        },
+      ],
+    );
+  };
+  const menuActions: SheetAction[] = [
+    {
+      label: isFavorite ? 'Retirer des Favoris' : 'Ajouter aux Favoris',
+      onPress: () => {
+        const otherId = resolveOtherId();
+        if (otherId) toggleFavorite(otherId);
+      },
+    },
+    { label: 'Voir profil', onPress: openProfile },
+    { label: 'Supprimer le Match et bloquer', onPress: confirmUnmatchAndBlock },
+    // Le signalement bloque aussi la personne (voir submitReport).
+    { label: 'Bloquer et signaler', onPress: () => setReporting(true), destructive: true },
+  ];
 
   const submitReport = async (reason: string, details: string) => {
     setReporting(false);
@@ -2388,6 +2389,8 @@ export default function Chat() {
           )}
         </View>
       </KeyboardAvoidingView>
+
+      <ActionSheet visible={menuOpen} actions={menuActions} onClose={() => setMenuOpen(false)} />
 
       <ReportModal
         visible={reporting}
