@@ -89,6 +89,10 @@ function easProjectId(): string | undefined {
   );
 }
 
+// Jeton push de cet appareil, retenu à l'enregistrement pour que la
+// déconnexion n'ait pas à le redemander aux serveurs d'Expo.
+let knownPushToken: string | null = null;
+
 /**
  * Enregistre l'appareil pour les notifications push :
  * permission -> canal Android -> token Expo -> upsert dans push_tokens.
@@ -124,6 +128,7 @@ export async function registerForPushNotifications(): Promise<void> {
     if (!projectId) return; // pas encore de projet EAS configuré
 
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    knownPushToken = token ?? null;
 
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session?.user.id;
@@ -237,12 +242,19 @@ export function wireNotificationNavigation(navigate: (url: string) => void): () 
 /** Supprime le token de cet appareil (à appeler à la déconnexion). */
 export async function unregisterPushToken(): Promise<void> {
   try {
-    const Notifications = getNotifications();
-    if (!Notifications || !Device.isDevice) return;
-    const projectId = easProjectId();
-    if (!projectId) return;
-    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    // Jeton déjà connu (enregistré à l'ouverture de l'app) : une seule
+    // requête, la suppression. Le redemander à Expo coûtait un aller-retour
+    // réseau de plus, et c'était lui qui faisait traîner la déconnexion.
+    let token = knownPushToken;
+    if (!token) {
+      const Notifications = getNotifications();
+      if (!Notifications || !Device.isDevice) return;
+      const projectId = easProjectId();
+      if (!projectId) return;
+      token = (await Notifications.getExpoPushTokenAsync({ projectId })).data ?? null;
+    }
     if (!token) return;
+    knownPushToken = null;
     await supabase.from('push_tokens').delete().eq('token', token);
   } catch {
     // jamais bloquant

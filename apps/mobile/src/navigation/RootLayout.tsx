@@ -25,6 +25,8 @@ import { protectScreen } from '@/utils/screenProtection';
 import { bootThemePreference, watchSystemTheme } from '@/utils/themePreference';
 import { WalletProvider } from '@/providers/wallet';
 import { AppLoading } from '@/components/AppLoading';
+import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { StyleSheet } from 'react-native';
 import { IntroSplash } from '@/components/IntroSplash';
 import { LiveSync } from '@/components/LiveSync';
 import { LockScreen } from '@/components/LockScreen';
@@ -81,7 +83,7 @@ function LockGate({ children }: { children: React.ReactNode }) {
 }
 
 function Gate({ children }: { children: React.ReactNode }) {
-  const { session, profile, loading, syncing } = useAuth();
+  const { session, profile, loading, syncing, signingOut } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const firstRoute = useRef(true);
@@ -129,7 +131,23 @@ function Gate({ children }: { children: React.ReactNode }) {
   if (loading) {
     return <AppLoading />;
   }
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      {/* Déconnexion : le voile de la marque couvre l'écran dès l'appui,
+          pendant que la session se ferme et que l'accueil se monte dessous,
+          puis s'efface en fondu (thread UI). */}
+      {signingOut && (
+        <Reanimated.View
+          entering={FadeIn.duration(120)}
+          exiting={FadeOut.duration(220)}
+          style={StyleSheet.absoluteFill}
+        >
+          <AppLoading />
+        </Reanimated.View>
+      )}
+    </>
+  );
 }
 
 // Annonce du badge bleu : quand l'équipe valide la vérification, le profil
