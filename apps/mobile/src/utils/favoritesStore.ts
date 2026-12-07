@@ -66,3 +66,14 @@ export function useFavoriteIds(): Set<string> {
   }, []);
   return s;
 }
+
+// Mise à jour locale sans appel réseau : l'écran qui vient de modifier le
+// favori par son propre chemin (retrait depuis la page Favoris, like ou DM
+// qui libère la place) aligne les étoiles des autres écrans.
+export function setFavoriteFlag(userId: string, fav: boolean): void {
+  if (ids.has(userId) === fav) return;
+  const next = new Set(ids);
+  if (fav) next.add(userId);
+  else next.delete(userId);
+  publish(next);
+}
