@@ -1,13 +1,14 @@
-// Lance l'app pour Expo Go sur un téléphone du même Wi-Fi, sans compte Expo
-// côté ordinateur.
+// Lance l'app pour Expo Go sur un téléphone du même Wi-Fi.
 //
 // - `--go` : expo-dev-client est installé, sans ce drapeau le QR code ouvrirait
 //   une « development build » au lieu d'Expo Go.
-// - EXPO_OFFLINE est retiré pour ce lancement : s'il vaut 1 (variable posée
-//   dans Windows), Expo ne peut pas lire la liste des champs « asset » de la
-//   config, l'icône n'est pas résolue et Metro journalise des erreurs
-//   « scandir .../images ». Sans compte, Expo sert de toute façon un projet
-//   anonyme : aucune connexion n'est demandée.
+// - Compte Expo obligatoire des deux côtés (constaté le 07/12/2026, SDK 58) :
+//   Expo Go refuse tout projet anonyme ou non signé (« You need to be signed in
+//   to Expo Go and Expo CLI »). Ni EXPO_OFFLINE ni un projet sans projectId ne
+//   passent. Il faut donc `eas login` (ou `npx expo login`) sur l'ordinateur et
+//   le même compte dans Expo Go ; Expo CLI signe alors le manifeste.
+// - EXPO_OFFLINE est retiré s'il traîne dans l'environnement Windows : hors
+//   ligne, Expo CLI ne peut pas signer et Expo Go refuse le projet.
 import { spawn } from 'node:child_process';
 
 const env = { ...process.env };

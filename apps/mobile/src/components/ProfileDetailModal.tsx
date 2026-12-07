@@ -191,7 +191,7 @@ export function ProfileDetailModal({
     if (!profile) return;
     Alert.alert(
       `Bloquer ${profile.display_name} ?`,
-      "Vous ne verrez plus vos profils respectifs et toute conversation en cours sera fermée. La personne n'est pas prévenue.",
+      "Vous ne verrez plus vos profils respectifs et toute conversation en cours sera fermée jusqu'au déblocage. La personne n'est pas prévenue.",
       [
         { text: 'Annuler', style: 'cancel' },
         { text: 'Bloquer', style: 'destructive', onPress: blockAndClose },

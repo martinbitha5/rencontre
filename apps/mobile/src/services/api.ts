@@ -679,13 +679,20 @@ export async function unarchiveMatch(matchId: string): Promise<void> {
   notifyBadgesStale();
 }
 
-export async function getMessages(matchId: string, limit = 50): Promise<Message[]> {
-  const { data, error } = await supabase
-    .from('messages')
-    .select('*')
-    .eq('match_id', matchId)
-    .order('id', { ascending: false })
-    .limit(limit);
+export const MESSAGES_PAGE = 50;
+
+// Une page de messages, du plus ancien au plus récent. Sans `beforeId` :
+// la fin de la conversation. Avec : la page juste avant ce message (on remonte
+// l'historique). Sans cette pagination, une conversation de plus de 50
+// messages ne montrait jamais son début.
+export async function getMessages(
+  matchId: string,
+  limit = MESSAGES_PAGE,
+  beforeId?: number,
+): Promise<Message[]> {
+  let query = supabase.from('messages').select('*').eq('match_id', matchId);
+  if (beforeId !== undefined) query = query.lt('id', beforeId);
+  const { data, error } = await query.order('id', { ascending: false }).limit(limit);
   if (error) throw error;
   return (data as Message[]).reverse();
 }
@@ -1131,6 +1138,14 @@ export interface TeamMessage {
   id: number;
   body: string;
   created_at: string;
+  // Bouton d'action décidé au backoffice (migration 099) : un écran de l'app
+  // (« /scan ») ou une page web (https).
+  cta_label?: string | null;
+  cta_url?: string | null;
+  expires_at?: string | null;
+  // Offre (migration 100) : titre et image, affichés sur un écran dédié.
+  offer_title?: string | null;
+  offer_image_url?: string | null;
 }
 
 // Résumé de la conversation « Équipe Zola » pour la liste Discussions, ou
@@ -1142,7 +1157,13 @@ export async function getTeamInbox(): Promise<TeamInbox | null> {
 }
 
 // Messages de l'équipe, à moi ou à tout le monde, du plus ancien au plus récent.
+// Le serveur décide de ce qui est visible : délai après l'inscription,
+// messages expirés retirés, date affichée (migration 099).
 export async function getTeamMessages(): Promise<TeamMessage[]> {
+  const rpc = await supabase.rpc('get_team_messages');
+  if (!rpc.error) return (rpc.data ?? []) as TeamMessage[];
+  // Base pas encore migrée : lecture directe de la table, comme avant.
+  if (rpc.error.code !== 'PGRST202') throw rpc.error;
   const { data, error } = await supabase
     .from('team_messages')
     .select('id, body, created_at')

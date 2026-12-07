@@ -104,7 +104,7 @@ export default function Privacy() {
     const name = b.display_name || 'cette personne';
     Alert.alert(
       `Débloquer ${name} ?`,
-      'Vous pourrez de nouveau vous croiser dans Rencontres. Votre ancienne conversation, elle, reste fermée.',
+      'Vous pourrez de nouveau vous croiser dans Rencontres, et votre conversation réapparaîtra dans Discussions.',
       [
         { text: 'Annuler', style: 'cancel' },
         {

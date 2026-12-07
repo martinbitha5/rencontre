@@ -47,6 +47,7 @@ import {
   getMatchState,
   getMatchPeerId,
   getMessages,
+  MESSAGES_PAGE,
   getPresence,
   getProfileView,
   getReactions,
@@ -1220,6 +1221,10 @@ export default function Chat() {
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
+  // Pagination de l'historique (50 messages par page).
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const loadingOlderRef = useRef(false);
   const [reporting, setReporting] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordSecs, setRecordSecs] = useState(0);
@@ -1418,6 +1423,7 @@ export default function Chat() {
     getMessages(matchId)
       .then((fresh) => {
         setMessages(fresh);
+        setHasOlder(fresh.length >= MESSAGES_PAGE);
         // On ne garde en local que la fin de la conversation.
         cacheSet(`messages:${matchId}`, fresh.slice(-50));
       })
@@ -1797,6 +1803,32 @@ export default function Chat() {
   // messageries, elle s'ouvre sur la fin de la conversation, sans défiler.
   // Avant, elle s'ouvrait en haut puis sautait en bas une fois mesurée, et
   // sur une longue conversation il fallait parfois descendre à la main.
+  // Remonter l'historique : la liste est inversée, son « bout » est le haut
+  // de la conversation. On charge la page d'avant le plus ancien message
+  // réel (les bulles provisoires ont un id négatif).
+  const loadOlder = useCallback(async () => {
+    if (!matchId || !hasOlder || loadingOlderRef.current) return;
+    const oldest = messages.find((m) => m.id > 0);
+    if (!oldest) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      const older = await getMessages(matchId, MESSAGES_PAGE, oldest.id);
+      setHasOlder(older.length >= MESSAGES_PAGE);
+      if (older.length) {
+        setMessages((prev) => {
+          const known = new Set(prev.map((m) => m.id));
+          return [...older.filter((m) => !known.has(m.id)), ...prev];
+        });
+      }
+    } catch {
+      // Réseau indisponible : on réessaiera au prochain passage en haut.
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  }, [matchId, hasOlder, messages]);
+
   const listData = useMemo(() => [...messages].reverse(), [messages]);
   // Index des messages par identifiant : retrouve le message cité.
   const byId = useMemo(() => {
@@ -1899,11 +1931,27 @@ export default function Chat() {
       {
         text: 'Bloquer cette personne',
         style: 'destructive',
-        onPress: async () => {
-          const otherId = resolveOtherId();
-          if (otherId) await blockUser(otherId).catch(() => {});
-          else if (matchId) await unmatch(matchId).catch(() => {});
-          safeBack(router);
+        // Bloquer ferme la conversation : on demande confirmation, un toucher
+        // de travers dans ce menu avait fait disparaître des conversations
+        // entières (07/12/2026).
+        onPress: () => {
+          Alert.alert(
+            `Bloquer ${name ?? 'cette personne'} ?`,
+            "Vous ne verrez plus vos profils respectifs et cette conversation sera fermée. Vous pourrez la retrouver en débloquant depuis « Gérer ta confidentialité ».",
+            [
+              { text: 'Annuler', style: 'cancel' },
+              {
+                text: 'Bloquer',
+                style: 'destructive',
+                onPress: async () => {
+                  const otherId = resolveOtherId();
+                  if (otherId) await blockUser(otherId).catch(() => {});
+                  else if (matchId) await unmatch(matchId).catch(() => {});
+                  safeBack(router);
+                },
+              },
+            ],
+          );
         },
       },
       {
@@ -2061,7 +2109,17 @@ export default function Chat() {
                 });
               }, 250);
             }}
-            // Historique plafonné à ~50 messages : des fenêtres de rendu
+            // Arrivé en haut de la conversation : page précédente.
+            onEndReached={loadOlder}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={
+              loadingOlder ? (
+                <View style={{ paddingVertical: 16 }}>
+                  <ActivityIndicator color={colors.primary} />
+                </View>
+              ) : undefined
+            }
+            // Historique chargé par pages de 50 : des fenêtres de rendu
             // modérées suffisent et allègent le premier affichage.
             initialNumToRender={25}
             maxToRenderPerBatch={25}

@@ -119,6 +119,7 @@ const AUDIT_LABELS = {
   waitlist_removed: "Adresse retirée de la liste d'attente",
   team_message_sent: 'Message de l’équipe envoyé',
   team_message_deleted: 'Message de l’équipe supprimé',
+  team_inbox_delay_set: 'Délai d’accueil des messages Zola modifié',
 };
 
 const ERRORS = {
@@ -148,6 +149,13 @@ const ERRORS = {
   invalid_status: 'Statut inconnu.',
   waitlist_not_found: 'Cette adresse a déjà été retirée.',
   body_too_long: 'Le message dépasse 2000 caractères.',
+  cta_incomplete: 'Le bouton a besoin d’un texte et d’une destination.',
+  offer_title_required: 'Une offre a besoin d’un titre.',
+  offer_title_too_long: 'Le titre de l’offre dépasse 80 caractères.',
+  offer_image_invalid: 'L’image de l’offre n’a pas pu être enregistrée.',
+  cta_url_invalid: 'Le lien du bouton doit commencer par https:// (ou être un écran de l’app).',
+  expires_in_past: 'La date de fin est déjà passée.',
+  delay_invalid: 'Le délai doit être entre 0 et 720 heures.',
   message_not_found: 'Ce message a déjà été supprimé.',
 };
 
@@ -385,6 +393,8 @@ function ask({ title, text, confirmLabel, danger, fields }) {
             onclick: () => {
               const out = {};
               for (const f of fields || []) {
+                // Champ fichier : on rend le fichier choisi (ou null).
+                if (f.type === 'file') { out[f.name] = inputs[f.name].files[0] || null; continue; }
                 const v = inputs[f.name].value.trim();
                 if (f.required && !v) {
                   err.textContent = `${f.label} : ce champ est obligatoire.`;
@@ -557,11 +567,41 @@ async function actTeamMessage(userId, after) {
         { value: 'yes', label: 'Oui, envoyer une notification' },
         { value: 'no', label: 'Non, juste dans l’app' },
       ] },
+      { name: 'offerTitle', label: 'Titre de l’offre (facultatif : rempli, le message ouvre un écran dédié)', placeholder: 'Ex. Ton entrée offerte ce samedi' },
+      { name: 'offerImage', label: 'Image de l’offre (facultatif)', type: 'file' },
+      { name: 'cta', label: 'Bouton d’action (facultatif)', type: 'select', options: [
+        { value: '', label: 'Pas de bouton' },
+        ...TEAM_CTA_SCREENS.map((s) => ({ value: s.value, label: `Écran de l’app : ${s.label}` })),
+        { value: 'web', label: 'Une page web (lien ci-dessous)' },
+      ] },
+      { name: 'ctaLabel', label: 'Texte du bouton (si bouton)', placeholder: 'J’en profite' },
+      { name: 'ctaUrl', label: 'Lien https:// (si page web)', type: 'url', placeholder: 'https://zola-rdc.com/...' },
+      { name: 'until', label: 'Retirer de l’app après le (facultatif)', type: 'datetime-local' },
     ],
   });
   if (!v) return;
+  let ctaLabel = null;
+  let ctaUrl = null;
+  if (v.cta) {
+    ctaLabel = v.ctaLabel || 'J’en profite';
+    ctaUrl = v.cta === 'web' ? v.ctaUrl : v.cta;
+    if (v.cta === 'web' && !/^https:\/\/\S+/.test(ctaUrl || '')) { toast(errText('cta_url_invalid'), true); return; }
+  }
+  const expires = v.until ? new Date(v.until) : null;
+  if (expires && expires.getTime() <= Date.now()) { toast(errText('expires_in_past'), true); return; }
+  if (v.offerImage && !v.offerTitle) { toast(errText('offer_title_required'), true); return; }
   try {
-    await rpc('admin_send_team_message', { p_user_id: userId, p_body: v.body, p_push: v.push !== 'no' });
+    const offerImageUrl = v.offerTitle && v.offerImage ? await uploadOfferImage(v.offerImage) : null;
+    await rpc('admin_send_team_message', {
+      p_user_id: userId,
+      p_body: v.body,
+      p_push: v.push !== 'no',
+      p_cta_label: ctaLabel,
+      p_cta_url: ctaUrl,
+      p_expires_at: expires ? expires.toISOString() : null,
+      p_offer_title: v.offerTitle || null,
+      p_offer_image_url: offerImageUrl,
+    });
     toast('Message envoyé.');
     if (after) after();
   } catch (e) { toast(errText(e), true); }
@@ -2463,34 +2503,191 @@ function downloadText(filename, text, mime) {
 }
 
 // ---------------------------------------------------------------------------
-// Messages de l'équipe Zola (migration 092)
+// Messages de l'équipe Zola (migrations 092 et 099)
 // ---------------------------------------------------------------------------
 // Une conversation « Équipe Zola » dans l'app, en lecture seule. On y écrit
 // d'ici à tout le monde ; pour une seule personne, depuis sa fiche
 // (Utilisateurs, bouton « Écrire au nom de l'équipe »).
+//
+// Un message peut porter un bouton (« J'en profite ») qui ouvre un écran de
+// l'app ou une page web, et une date de fin après laquelle il disparaît de
+// l'app. Les nouveaux comptes ne voient la conversation qu'après un délai.
+
+// Écrans de l'app qu'un bouton peut ouvrir (routes expo-router).
+const TEAM_CTA_SCREENS = [
+  { value: '/(tabs)', label: 'Rencontres' },
+  { value: '/(tabs)/likes', label: 'Activité (likes reçus)' },
+  { value: '/(tabs)/matches', label: 'Discussions' },
+  { value: '/scan', label: 'Scanner une soirée' },
+  { value: '/verify-profile', label: 'Vérifier mon profil' },
+  { value: '/(tabs)/profile/edit', label: 'Modifier mon profil' },
+  { value: '/preferences', label: 'Préférences de recherche' },
+  { value: '/privacy', label: 'Gérer ma confidentialité' },
+  { value: '/feedback', label: 'Signaler un problème' },
+];
+
+// Champs « type de message », « bouton » et « date de fin », partagés entre
+// l'envoi à tout le monde et l'envoi à une personne.
+//   Message simple : le bouton (facultatif) mène directement à sa destination.
+//   Offre (migration 100) : titre et image ; dans l'app, la bulle ouvre un
+//   écran dédié à l'offre, où se trouve le bouton d'action.
+// read() valide et renvoie { params, image } ; image est le fichier à déposer
+// (uploadOfferImage) une fois l'envoi confirmé. Lève une erreur lisible
+// (errText) si un champ est mal rempli.
+function teamCtaFields() {
+  const mode = h('select', {},
+    h('option', { value: 'simple' }, 'Message simple'),
+    h('option', { value: 'offer' }, 'Offre : ouvre un écran dédié dans l’app'));
+  const offerTitle = h('input', { type: 'text', maxlength: 80, placeholder: 'Ex. Entrée offerte ce samedi' });
+  const offerImage = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
+  const kind = h('select', {},
+    h('option', { value: '' }, 'Pas de bouton'),
+    ...TEAM_CTA_SCREENS.map((s) => h('option', { value: s.value }, `Écran de l’app : ${s.label}`)),
+    h('option', { value: 'web' }, 'Une page web (lien https://)'));
+  const label = h('input', { type: 'text', maxlength: 40, placeholder: 'Texte du bouton, ex. J’en profite' });
+  const url = h('input', { type: 'url', placeholder: 'https://zola-rdc.com/...' });
+  const until = h('input', { type: 'datetime-local' });
+
+  const row = (title, input) => h('div', { style: { marginTop: '10px' } }, h('label', { class: 'field', text: title }), input);
+  const offerRows = h('div', {},
+    row('Titre de l’offre', offerTitle),
+    row('Image de l’offre (facultatif, JPEG, PNG ou WebP)', offerImage));
+  const kindLabel = h('label', { class: 'field', text: '' });
+  const labelRow = row('Texte du bouton', label);
+  const urlRow = row('Lien de la page', url);
+  const sync = () => {
+    const offer = mode.value === 'offer';
+    offerRows.style.display = offer ? '' : 'none';
+    kindLabel.textContent = offer
+      ? 'Bouton d’action sur l’écran de l’offre (facultatif)'
+      : 'Bouton sous le message (facultatif)';
+    labelRow.style.display = kind.value ? '' : 'none';
+    urlRow.style.display = kind.value === 'web' ? '' : 'none';
+  };
+  mode.addEventListener('change', sync);
+  kind.addEventListener('change', () => {
+    if (kind.value && !label.value.trim()) label.value = 'J’en profite';
+    sync();
+  });
+  sync();
+
+  const node = h('div', { style: { marginTop: '14px' } },
+    row('Type de message', mode),
+    offerRows,
+    h('div', { style: { marginTop: '10px' } }, kindLabel, kind),
+    labelRow, urlRow,
+    row('Retirer de l’app après le (facultatif, pour une promo)', until));
+
+  const read = () => {
+    const offer = mode.value === 'offer';
+    const title = offerTitle.value.trim();
+    if (offer && !title) throw new Error('offer_title_required');
+    let ctaUrl = null;
+    let ctaLabel = null;
+    if (kind.value) {
+      ctaLabel = label.value.trim();
+      ctaUrl = kind.value === 'web' ? url.value.trim() : kind.value;
+      if (!ctaLabel) throw new Error('cta_incomplete');
+      if (kind.value === 'web' && !/^https:\/\/\S+/.test(ctaUrl)) throw new Error('cta_url_invalid');
+    }
+    const expires = until.value ? new Date(until.value) : null;
+    if (expires && expires.getTime() <= Date.now()) throw new Error('expires_in_past');
+    return {
+      params: {
+        p_cta_label: ctaLabel,
+        p_cta_url: ctaUrl,
+        p_expires_at: expires ? expires.toISOString() : null,
+        p_offer_title: offer ? title : null,
+        p_offer_image_url: null,
+      },
+      image: offer ? offerImage.files[0] || null : null,
+    };
+  };
+  return { node, read };
+}
+
+// Dépose l'image d'une offre dans le stockage public « blog » (dossier
+// offers/), allégée comme une couverture d'article. Renvoie son URL publique.
+async function uploadOfferImage(file) {
+  if (!file) return null;
+  const img = await prepareCover(file);
+  const path = `offers/${Date.now()}.${img.ext}`;
+  const { error } = await supabase.storage.from('blog').upload(path, img.blob, {
+    contentType: img.type,
+    cacheControl: COVER_CACHE_SECONDS,
+  });
+  if (error) throw error;
+  return supabase.storage.from('blog').getPublicUrl(path).data.publicUrl;
+}
+
+// Bouton et date de fin d'un message, dans les listes du backoffice.
+function teamMessageExtras(m) {
+  const out = [];
+  if (m.offer_title) {
+    out.unshift(h('div', { style: { marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px' } },
+      m.offer_image_url
+        ? h('img', { src: m.offer_image_url, alt: '', style: { width: '64px', height: '40px', objectFit: 'cover', borderRadius: '6px' } })
+        : null,
+      pill('Offre', 'orange'), h('b', { text: m.offer_title })));
+  }
+  if (m.cta_label) {
+    out.push(h('div', { style: { marginTop: '6px' } },
+      pill(`Bouton : ${m.cta_label}`, 'lime'), ' ',
+      h('span', { class: 'hint', text: m.cta_url })));
+  }
+  if (m.expires_at) {
+    const over = new Date(m.expires_at).getTime() <= Date.now();
+    out.push(h('div', {
+      class: 'hint', style: { marginTop: '4px' },
+      text: `${over ? 'Retiré de l’app depuis le' : 'Retiré de l’app le'} ${fmtFull(m.expires_at)}`,
+    }));
+  }
+  return out;
+}
+
 async function pageTeamMessages(root) {
-  const items = await rpc('admin_list_team_messages', { p_limit: 200 });
+  const [items, delay] = await Promise.all([
+    rpc('admin_list_team_messages', { p_limit: 200 }),
+    rpc('admin_get_team_inbox_delay').catch(() => null),
+  ]);
 
   const body = h('textarea', { placeholder: 'Ton message à toute la communauté Zola', rows: 5, maxlength: 2000 });
   const push = h('select', {},
     h('option', { value: 'yes' }, 'Avec une notification sur les téléphones'),
     h('option', { value: 'no' }, 'Sans notification, juste dans l’app'));
+  const audience = h('select', {},
+    h('option', { value: 'now' }, 'Les personnes déjà inscrites'),
+    h('option', { value: 'all' }, 'Déjà inscrites, et aussi chaque futur inscrit'));
   const count = h('span', { class: 'hint', text: '0 / 2000' });
   body.addEventListener('input', () => { count.textContent = `${body.value.length} / 2000`; });
+  const cta = teamCtaFields();
 
   const send = async () => {
     const text = body.value.trim();
     if (!text) { toast('Écris un message avant d’envoyer.', true); return; }
+    let form;
+    try { form = cta.read(); } catch (e) { toast(errText(e), true); return; }
+    const extra = form.params;
     const v = await ask({
       title: 'Envoyer à tout le monde',
-      text: push.value === 'yes'
+      text: (push.value === 'yes'
         ? 'Le message arrive chez toutes les personnes inscrites, avec une notification. Impossible de l’annuler une fois les notifications parties.'
-        : 'Le message arrive chez toutes les personnes inscrites, sans notification.',
+        : 'Le message arrive chez toutes les personnes inscrites, sans notification.')
+        + (extra.p_offer_title ? ` Offre « ${extra.p_offer_title} », sur un écran dédié dans l’app.` : '')
+        + (extra.p_cta_url ? ` Avec le bouton « ${extra.p_cta_label} ».` : '')
+        + (audience.value === 'all' ? ' Les futurs inscrits le recevront aussi, après leur délai d’accueil.' : ''),
       confirmLabel: 'Envoyer à tout le monde',
     });
     if (!v) return;
     try {
-      const r = await rpc('admin_send_team_message', { p_user_id: null, p_body: text, p_push: push.value === 'yes' });
+      if (form.image) extra.p_offer_image_url = await uploadOfferImage(form.image);
+      const r = await rpc('admin_send_team_message', {
+        p_user_id: null,
+        p_body: text,
+        p_push: push.value === 'yes',
+        p_for_newcomers: audience.value === 'all',
+        ...extra,
+      });
       toast(push.value === 'yes' ? `Message envoyé, ${num(r.pushed)} notification(s).` : 'Message envoyé.');
       go('messages');
     } catch (e) { toast(errText(e), true); }
@@ -2507,20 +2704,51 @@ async function pageTeamMessages(root) {
     catch (e) { toast(errText(e), true); }
   };
 
+  const changeDelay = async () => {
+    const v = await ask({
+      title: 'Délai avant le premier message',
+      text: 'Après son inscription, une personne ne voit la conversation « Équipe Zola » qu’au bout de ce délai. Avant, ni message ni notification. 0 = dès l’inscription.',
+      confirmLabel: 'Enregistrer',
+      fields: [{ name: 'hours', label: 'Délai en heures (0 à 720)', type: 'number', value: String(delay ?? 24), required: true }],
+    });
+    if (!v) return;
+    try {
+      await rpc('admin_set_team_inbox_delay', { p_hours: Number.parseInt(v.hours, 10) });
+      toast('Délai enregistré.');
+      go('messages');
+    } catch (e) { toast(errText(e), true); }
+  };
+
+  const delayText = delay === null
+    ? 'Délai d’accueil indisponible : la base n’est pas encore à jour (migration 099).'
+    : delay === 0
+      ? 'Les nouveaux comptes voient la conversation dès l’inscription.'
+      : `Les nouveaux comptes voient la conversation ${delay} heure(s) après leur inscription. Avant, ni message ni notification.`;
+
   const rows = (items || []).map((m) => h('tr', {},
     h('td', { 'data-l': 'Envoyé le', class: 'hint', text: fmtFull(m.created_at) }),
-    h('td', { 'data-l': 'À' }, m.user_id ? h('b', { text: m.recipient_name || 'Compte supprimé' }) : pill('Tout le monde', 'green')),
-    h('td', { 'data-l': 'Message', style: { whiteSpace: 'pre-wrap' }, text: m.body }),
+    h('td', { 'data-l': 'À' },
+      m.user_id
+        ? h('b', { text: m.recipient_name || 'Compte supprimé' })
+        : pill(m.for_newcomers ? 'Tout le monde + futurs inscrits' : 'Tout le monde', 'green')),
+    h('td', { 'data-l': 'Message' },
+      h('div', { style: { whiteSpace: 'pre-wrap' }, text: m.body }), ...teamMessageExtras(m)),
     h('td', { 'data-l': 'Par', class: 'hint', text: m.author_email || 'Zola' }),
     h('td', {}, isAdminPlus() ? h('button', { class: 'btn danger sm', onclick: () => remove(m) }, 'Supprimer') : '')));
 
   root.append(
     h('p', { class: 'page-intro' },
-      "La conversation « Équipe Zola » de l'app. Les personnes la lisent sans pouvoir y répondre ; pour nous écrire, elles passent par « Signaler un problème ». Elle se range dans Discussions selon la date du dernier message, elle n'est pas épinglée. Ici, on écrit à tout le monde. Pour une seule personne, ouvre sa fiche dans Utilisateurs."),
+      "La conversation « Équipe Zola » de l'app. Les personnes la lisent sans pouvoir y répondre ; pour nous écrire, elles passent par « Signaler un problème ». Un message peut porter un bouton (« J’en profite ») vers un écran de l’app ou une page web, et une date de fin pour une promo. Ici, on écrit à tout le monde. Pour une seule personne, ouvre sa fiche dans Utilisateurs."),
+    h('div', { class: 'card' },
+      h('div', { class: 'btn-row', style: { alignItems: 'center', justifyContent: 'space-between' } },
+        h('span', { text: delayText }),
+        isAdminPlus() && delay !== null ? h('button', { class: 'btn ghost sm', onclick: changeDelay }, 'Modifier le délai') : '')),
     isAdminPlus()
       ? h('div', { class: 'card' },
           h('label', { class: 'field', text: 'Nouveau message à tout le monde' }), body,
-          h('div', { class: 'btn-row', style: { marginTop: '12px', alignItems: 'center' } },
+          h('div', { style: { marginTop: '10px' } }, h('label', { class: 'field', text: 'Qui le reçoit' }), audience),
+          cta.node,
+          h('div', { class: 'btn-row', style: { marginTop: '14px', alignItems: 'center' } },
             push, count,
             h('button', { class: 'btn sm', onclick: send }, 'Envoyer')))
       : h('p', { class: 'hint', text: 'Seuls les administrateurs peuvent envoyer un message.' }),

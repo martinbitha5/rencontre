@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { HeaderBackButton, VerifiedBadge } from '@/components/ui';
@@ -55,6 +56,19 @@ export default function Team() {
     }, [load]),
   );
 
+  // Bouton d'un message (« J'en profite ») : un écran de l'app ou une page
+  // web, au choix de l'équipe dans le backoffice.
+  const openCta = useCallback(
+    (url: string) => {
+      if (url.startsWith('/')) {
+        router.push(url as never);
+      } else if (url.startsWith('https://')) {
+        WebBrowser.openBrowserAsync(url).catch(() => {});
+      }
+    },
+    [router],
+  );
+
   // Liste inversée : elle s'ouvre sur le message le plus récent.
   const data = messages ? [...messages].reverse() : [];
 
@@ -99,9 +113,60 @@ export default function Team() {
                 <View style={styles.msgLine}>
                   <Image source={TEAM_AVATAR} style={styles.msgAvatar} contentFit="cover" />
                   <View style={styles.bubble}>
-                    <Text style={styles.bubbleText} selectable>
+                    {/* Offre (migration 100) : image et titre en tête, et le
+                        bouton ouvre l'écran dédié à l'offre. */}
+                    {item.offer_title ? (
+                      <Pressable
+                        onPress={() => router.push(`/offer/${item.id}` as never)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Voir l’offre ${item.offer_title}`}
+                      >
+                        {item.offer_image_url ? (
+                          <Image
+                            source={{ uri: item.offer_image_url }}
+                            style={styles.offerImage}
+                            contentFit="cover"
+                            transition={150}
+                          />
+                        ) : null}
+                        <Text style={styles.offerTitle}>{item.offer_title}</Text>
+                      </Pressable>
+                    ) : null}
+                    <Text style={styles.bubbleText} selectable numberOfLines={item.offer_title ? 4 : undefined}>
                       {item.body}
                     </Text>
+                    {item.offer_title ? (
+                      <Pressable
+                        style={({ pressed }) => [styles.cta, pressed && { opacity: 0.8 }]}
+                        onPress={() => router.push(`/offer/${item.id}` as never)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Voir l’offre"
+                      >
+                        <Text style={styles.ctaText} numberOfLines={1}>
+                          Voir l’offre
+                        </Text>
+                        <Ionicons name="chevron-forward" size={16} color="#fff" />
+                      </Pressable>
+                    ) : item.cta_label && item.cta_url ? (
+                      <Pressable
+                        style={({ pressed }) => [styles.cta, pressed && { opacity: 0.8 }]}
+                        onPress={() => openCta(item.cta_url as string)}
+                        accessibilityRole="button"
+                        accessibilityLabel={item.cta_label}
+                      >
+                        <Text style={styles.ctaText} numberOfLines={1}>
+                          {item.cta_label}
+                        </Text>
+                        <Ionicons
+                          name={item.cta_url.startsWith('/') ? 'chevron-forward' : 'open-outline'}
+                          size={16}
+                          color="#fff"
+                        />
+                      </Pressable>
+                    ) : null}
+                    {item.expires_at ? (
+                      <Text style={styles.until}>{`Jusqu’au ${formatDay(item.expires_at)}`}</Text>
+                    ) : null}
                     <Text style={styles.time}>{formatTime(item.created_at)}</Text>
                   </View>
                 </View>
@@ -162,6 +227,27 @@ const styles = StyleSheet.create({
   },
   bubbleText: { fontSize: 16, lineHeight: 22, color: colors.text },
   time: { fontSize: 11, color: colors.textMuted, marginTop: 4, alignSelf: 'flex-end' },
+  cta: {
+    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
+  },
+  ctaText: { fontSize: 15, fontWeight: '700', color: '#fff', flexShrink: 1 },
+  until: { fontSize: 12, color: colors.textMuted, marginTop: 6 },
+  offerImage: {
+    width: 220,
+    maxWidth: '100%',
+    aspectRatio: 16 / 10,
+    borderRadius: radius.md,
+    marginBottom: spacing.sm,
+  },
+  offerTitle: { fontSize: 17, fontWeight: '800', color: colors.text, marginBottom: 4 },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',

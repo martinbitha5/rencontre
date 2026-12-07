@@ -71,6 +71,14 @@ PREVIEW.admin_list_waitlist = {
   items: Array.from({ length: 8 }, (_, i) => ({ id: i + 1, email: `inscrit${i + 1}@example.com`, platform: ['android', 'ios', null][i % 3], source: 'site', created_at: ago(10 * i + 1), welcome_sent_at: ago(10 * i), notified_at: null })),
 };
 
+// Messages de l'équipe Zola (migrations 092 et 099).
+PREVIEW.admin_get_team_inbox_delay = 24;
+PREVIEW.admin_list_team_messages = [
+  { id: 3, user_id: null, body: 'Ce week-end, l’entrée à la soirée Zola du Fleuve Congo est offerte aux 50 premiers. Scanne le QR code à l’accueil !', created_at: ago(2), cta_label: 'J’en profite', cta_url: '/scan', offer_title: 'Entrée offerte ce samedi', offer_image_url: `${location.origin}/img/scene-soiree-928.webp`, expires_at: new Date(Date.now() + 3 * 864e5).toISOString(), for_newcomers: false, recipient_name: null, author_email: 'equipe@zola-rdc.com' },
+  { id: 2, user_id: 'u0', body: 'Ton profil est vérifié, bravo !', created_at: ago(30), cta_label: null, cta_url: null, expires_at: null, for_newcomers: false, recipient_name: 'Grace M.', author_email: 'equipe@zola-rdc.com' },
+  { id: 1, user_id: null, body: 'Bienvenue sur Zola ! Ici, c’est l’équipe qui te parle.', created_at: ago(150), cta_label: null, cta_url: null, expires_at: null, for_newcomers: true, recipient_name: null, author_email: null },
+];
+
 export default PREVIEW;
 
 // Recherche côté « base » : les deux listes paginées filtrent comme le

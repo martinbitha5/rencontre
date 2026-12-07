@@ -278,6 +278,7 @@ export default function RootLayout() {
                   <Stack.Screen name="privacy" />
                   <Stack.Screen name="feedback" />
                   <Stack.Screen name="team" />
+                  <Stack.Screen name="offer/[id]" />
                   <Stack.Screen name="city-search" />
                   <Stack.Screen name="notifications" />
                   <Stack.Screen name="payment" />

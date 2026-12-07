@@ -61,7 +61,7 @@
     "typescript": "~5.9.2"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "node scripts/start-iphone.mjs",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
