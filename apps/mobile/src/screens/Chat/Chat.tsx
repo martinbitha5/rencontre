@@ -1160,11 +1160,12 @@ const ChatComposer = React.memo(function ChatComposer({
 });
 
 // Coordonnées qui font sortir de l'app : numéro de téléphone (8 chiffres ou
-// plus, espaces et tirets permis), lien, ou réseau social cité. Un message
+// plus, espaces et tirets permis), lien, ou pseudo @ de réseau social. Le
+// simple nom d'un réseau (« mon WhatsApp ») ne suffit pas : seule la
+// coordonnée elle-même porte le lien, comme sur la maquette. Un message
 // reçu qui en contient porte un lien « Signaler » discret : c'est le
 // terrain des arnaques et des sollicitations.
-const CONTACT_RE =
-  /(\+?\d[\d\s.-]{7,}\d)|(https?:\/\/|www\.)|\b(whats ?app|snap(chat)?|telegram|insta(gram)?|facebook|tiktok)\b/i;
+const CONTACT_RE = /(\+?\d[\d\s.-]{7,}\d)|(https?:\/\/|www\.)|(^|\s)@[a-z0-9._]{3,}/i;
 
 function matchedAgo(iso: string | null): string | null {
   if (!iso) return null;
@@ -1447,9 +1448,12 @@ export default function Chat() {
     if (verifiedFetched.current) return;
     const otherId = resolveOtherId();
     if (!otherId) return;
-    verifiedFetched.current = true;
-    // Purement cosmétique : ce fetch attend que le premier rendu soit posé.
+    // Ce fetch attend que le premier rendu soit posé. Le drapeau n'est levé
+    // qu'au départ réel de la requête : l'arrivée des messages relance cet
+    // effet, et son nettoyage annulait la tâche AVANT qu'elle ne parte, sans
+    // jamais la reprogrammer (badge et carte de profil absents).
     const task = afterInteractions(() => {
+      verifiedFetched.current = true;
       getProfileView(otherId)
         .then((p) => {
           setOtherVerified(!!p?.is_verified);
