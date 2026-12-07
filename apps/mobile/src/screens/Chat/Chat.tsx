@@ -599,24 +599,6 @@ function cornerStyle(mine: boolean, pos: GroupPos) {
       };
 }
 
-// Petite photo ronde de l'autre personne, posée au pied de sa grappe.
-function TinyAvatar({ path, name, size }: { path?: string; name?: string; size: number }) {
-  return path ? (
-    <Photo
-      path={path}
-      style={{ width: size, height: size, borderRadius: size / 2 }}
-      contentFit="cover"
-      cachePolicy="memory-disk"
-    />
-  ) : (
-    <View style={[styles.tinyFallback, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Text style={[styles.tinyFallbackText, { fontSize: size * 0.45 }]}>
-        {name?.[0]?.toUpperCase() ?? '?'}
-      </Text>
-    </View>
-  );
-}
-
 // Texte court d'un message cité : son texte, ou la nature du média.
 function quotePreview(m: Message): string {
   if (m.deleted_at) return 'Message supprimé';
@@ -692,7 +674,6 @@ const MessageRow = React.memo(function MessageRow({
   pos,
   msgReactions,
   status,
-  otherPhoto,
   otherName,
   onLongPress,
   onOpenImage,
@@ -718,7 +699,6 @@ const MessageRow = React.memo(function MessageRow({
   msgReactions: Reaction[];
   // État sous mon dernier message : envoi, envoyé, ou vu.
   status: 'pending' | 'sent' | 'seen' | null;
-  otherPhoto?: string;
   otherName?: string;
   onLongPress: (m: Message, rect: BubbleRect | null) => void;
   onOpenImage: (url: string) => void;
@@ -744,7 +724,6 @@ const MessageRow = React.memo(function MessageRow({
   const isMedia =
     !deleted && item.media_path && (item.kind === 'image' || item.kind === 'video');
   const bigEmoji = !deleted && item.kind === 'text' && isEmojiOnly(item.content);
-  const tail = pos === 'single' || pos === 'last';
   const grouped = pos === 'middle' || pos === 'last';
 
   const who = otherName ?? 'Ton match';
@@ -809,12 +788,6 @@ const MessageRow = React.memo(function MessageRow({
       {!!stamp && <Text style={styles.stamp}>{stamp}</Text>}
       <SwipeToReply onReply={() => !deleted && onReply(item)}>
         <View style={[styles.msgLine, mine ? styles.msgLineMine : styles.msgLineTheirs]}>
-          {/* Colonne avatar : la photo n'apparaît qu'au pied de la grappe. */}
-          {!mine && (
-            <View style={styles.avatarCol}>
-              {tail && <TinyAvatar path={otherPhoto} name={otherName} size={28} />}
-            </View>
-          )}
           <View style={mine ? styles.msgColMine : styles.msgColTheirs}>
             {quote}
             <Pressable
@@ -2320,7 +2293,6 @@ export default function Chat() {
                   pos={pos}
                   msgReactions={reactions[item.id] ?? EMPTY_REACTIONS}
                   status={status}
-                  otherPhoto={photoPath || undefined}
                   otherName={name}
                   onLongPress={openMsgAction}
                   onOpenImage={openImage}

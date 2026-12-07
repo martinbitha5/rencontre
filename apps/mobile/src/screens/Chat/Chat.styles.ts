@@ -301,17 +301,8 @@ export const styles = StyleSheet.create({
   msgLine: { flexDirection: 'row', alignItems: 'flex-end' },
   msgLineMine: { justifyContent: 'flex-end' },
   msgLineTheirs: { justifyContent: 'flex-start' },
-  // Réserve la place de la photo sur toute la grappe : les bulles restent
-  // alignées même quand la photo ne s'affiche qu'au pied.
-  avatarCol: { width: 28, marginRight: 8, alignItems: 'center' },
-  tinyFallback: {
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tinyFallbackText: { color: '#ffffff', fontWeight: '700' },
   msgColMine: { alignItems: 'flex-end', maxWidth: '76%' },
-  msgColTheirs: { alignItems: 'flex-start', maxWidth: '72%' },
+  msgColTheirs: { alignItems: 'flex-start', maxWidth: '76%' },
   bubble: { paddingHorizontal: 14, paddingVertical: 9 },
   // Bulle envoyée : violet pastel, texte sombre (comme sur la maquette).
   bubbleMine: { backgroundColor: isDark ? '#4a3c6e' : '#e6dcfa' },
@@ -367,7 +358,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     marginTop: 6,
-    marginLeft: 36,
+    marginLeft: 4,
   },
   reportLinkText: {
     fontSize: 13,
