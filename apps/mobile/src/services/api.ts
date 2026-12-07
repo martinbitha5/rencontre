@@ -592,14 +592,22 @@ export async function getMyMatches(): Promise<MatchSummary[]> {
 // redémarrage). RLS ne renvoie que les matchs dont je fais partie.
 export async function getMatchState(
   matchId: string,
-): Promise<{ status: 'pending' | 'active'; initiated_by: string | null } | null> {
+): Promise<MatchState | null> {
   const { data, error } = await supabase
     .from('matches')
-    .select('status, initiated_by')
+    .select('status, initiated_by, created_at')
     .eq('id', matchId)
     .maybeSingle();
   if (error) throw error;
-  return (data as { status: 'pending' | 'active'; initiated_by: string | null } | null) ?? null;
+  return (data as MatchState | null) ?? null;
+}
+
+// created_at : date du match, affichée en tête de conversation
+// (« Match il y a 3 jours »).
+export interface MatchState {
+  status: 'pending' | 'active';
+  initiated_by: string | null;
+  created_at: string;
 }
 
 // L'autre personne d'une conversation, retrouvée à partir du seul identifiant
@@ -1176,4 +1184,31 @@ export async function getTeamMessages(): Promise<TeamMessage[]> {
 export async function markTeamMessagesRead(): Promise<void> {
   await supabase.rpc('mark_team_messages_read');
   notifyBadgesStale();
+}
+
+// ---------- Recherche dans les discussions ----------
+
+export interface MessageHit {
+  id: number;
+  match_id: string;
+  content: string;
+  created_at: string;
+}
+
+// Messages texte contenant `query`, dans MES conversations seulement : la
+// RLS de `messages` ne laisse lire que les matchs dont je fais partie. Les
+// jokers de LIKE tapés par l'utilisateur (% et _) sont neutralisés.
+export async function searchMyMessages(query: string, limit = 40): Promise<MessageHit[]> {
+  const q = query.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+  if (q.length < 2) return [];
+  const { data, error } = await supabase
+    .from('messages')
+    .select('id, match_id, content, created_at')
+    .eq('kind', 'text')
+    .is('deleted_at', null)
+    .ilike('content', `%${q}%`)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []) as MessageHit[];
 }

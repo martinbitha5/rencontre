@@ -281,6 +281,12 @@ export default function RootLayout() {
                   <Stack.Screen name="offer/[id]" />
                   <Stack.Screen name="city-search" />
                   <Stack.Screen name="notifications" />
+                  {/* Recherche des Discussions : fondu court, le clavier
+                      monte pendant l'apparition (focus automatique). */}
+                  <Stack.Screen
+                    name="chat-search"
+                    options={{ animation: 'fade', animationDuration: 180 }}
+                  />
                   <Stack.Screen name="payment" />
                   <Stack.Screen name="mobile-money" />
                   <Stack.Screen name="checkout" />

@@ -40,7 +40,6 @@ import {
   type ViewableProfile,
 } from '@/types';
 import { Photo } from '@/components/Photo';
-import { refreshUnreadNotices, useUnreadNotices } from '@/utils/noticeSignal';
 
 // Accueil de l'onglet Profil. En haut, sur fond blanc : le titre et trois
 // raccourcis (paramètres, aide, modifier), la photo dans l'anneau de
@@ -93,8 +92,6 @@ export default function ProfileHome() {
     });
   }, []);
 
-  // Cloche : nombre de notifications non lues, relu à chaque visite.
-  const unreadNotices = useUnreadNotices();
   // Lu dans l'effet de focus sans le relancer à chaque rendu.
   const profileVerifiedRef = useRef(!!profile?.is_verified);
   useEffect(() => {
@@ -103,7 +100,6 @@ export default function ProfileHome() {
 
   useFocusEffect(
     useCallback(() => {
-      refreshUnreadNotices();
       getMyPhotos()
         .then((fresh) => {
           setPhotos(fresh);
@@ -249,12 +245,6 @@ export default function ProfileHome() {
         <View style={styles.topBar}>
           <Text style={styles.topTitle}>Profil</Text>
           <View style={styles.topIcons}>
-            <TopIcon
-              icon="notifications"
-              label="Notifications"
-              badge={unreadNotices}
-              onPress={() => router.push('/notifications')}
-            />
             <TopIcon
               icon="settings-sharp"
               label="Paramètres"

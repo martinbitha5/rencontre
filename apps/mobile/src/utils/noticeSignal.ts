@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { countUnreadNotifications } from '@/services/api';
 
-// Nombre de notifications non lues, partagé par la cloche du Profil et
+// Nombre de notifications non lues, partagé par la cloche de Discussions et
 // l'écran Notifications. Relu à la réception d'un push (LiveSync), au retour
-// du réseau et à l'ouverture de l'onglet Profil ; remis à zéro quand l'écran
+// du réseau et à l'ouverture de l'onglet Discussions ; remis à zéro quand l'écran
 // Notifications marque tout comme lu.
 let unread = 0;
 const listeners = new Set<(n: number) => void>();

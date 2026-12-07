@@ -1,16 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import { useLatestTap } from '@/hooks/useLatestTap';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, FlatList, Pressable, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   archiveMatch,
+  getLikers,
   getMessages,
   getMyMatches,
   getProfileView,
@@ -18,42 +16,181 @@ import {
   type TeamInbox,
 } from '@/services/api';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
+import { SortButton, SortSheet, type SortOption } from '@/components/SortSheet';
 import { cacheGet, cacheSet } from '@/utils/cache';
 import { prefetchPhotos } from '@/utils/preload';
 import { haptic } from '@/utils/haptics';
-import { refreshBadges } from '@/utils/badgeSignal';
-import { showToast } from '@/components/TopToast';
+import { refreshBadges, useBadges } from '@/utils/badgeSignal';
+import { refreshUnreadNotices, useUnreadNotices } from '@/utils/noticeSignal';
+import { toggleFavorite, useFavoriteIds } from '@/utils/favoritesStore';
 import { Button, Centered, VerifiedBadge } from '@/components/ui';
-import { ZolaMark } from '@/components/ZolaLogo';
 import { realtimeChannel, supabase } from '@/services/supabase';
-import { colors, flame, isDark } from '@/theme';
-import { timeAgo, type MatchSummary, type ViewableProfile } from '@/types';
+import { colors } from '@/theme';
+import { timeAgo, type Liker, type MatchSummary, type ViewableProfile } from '@/types';
 import { afterInteractions } from '@/utils/afterInteractions';
 import { styles } from './Matches.styles';
 import { TEAM_AVATAR, TEAM_NAME } from '@/config/team';
 import { Photo } from '@/components/Photo';
+import { LikesTeaserRow } from '@/components/LikesTeaserRow';
+
+// Discussions.
+//
+//   En-tête     : « Discussions » à gauche ; Archives, cloche des
+//                 notifications (pastille) et loupe de recherche à droite.
+//   Likes et Matchs : bande horizontale. D'abord la bulle « Likes » (photo
+//                 floutée, anneau et pastille rouges), puis les nouveaux
+//                 matchs sans message, puis des emplacements vides.
+//   Messages    : titre et « Trier par », la ligne des likes reçus, puis les
+//                 conversations (avatar, nom, aperçu, étoile favori).
+//
+// Une seule FlatList virtualisée porte tout l'écran : la bande et les titres
+// sont son en-tête, le défilement reste natif et fluide même sur une longue
+// liste.
+
+type SortKey = 'recent' | 'unread' | 'favorites';
+const SORT_OPTIONS: SortOption<SortKey>[] = [
+  { key: 'recent', label: 'Les plus récentes', icon: 'time-outline' },
+  { key: 'unread', label: 'Non lues d’abord', icon: 'mail-unread-outline' },
+  { key: 'favorites', label: 'Favoris d’abord', icon: 'star-outline' },
+];
 
 type Row =
-  { kind: 'match'; m: MatchSummary; at: string } | { kind: 'team'; team: TeamInbox; at: string };
-// Premier élément de la liste : le haut de la feuille (poignée et total).
-// Il fait partie de la même feuille que les conversations et reste collé
-// sous le titre une fois arrivé en haut (stickyHeaderIndices).
-type ListItem = Row | { kind: 'head' };
-const HEAD_ITEM: ListItem = { kind: 'head' };
+  | { kind: 'likes'; count: number; photo: string | null; at: string }
+  | { kind: 'match'; m: MatchSummary; at: string }
+  | { kind: 'team'; team: TeamInbox; at: string };
 
-// Le fond coloré dépasse sous la feuille des conversations, pour que ses
-// coins arrondis se posent sur la couleur.
-const HERO_OVERLAP = 32;
+// Nombre minimal de ronds dans la bande : les emplacements vides disent
+// « d'autres matchs viendront ici », comme sur la maquette.
+const MIN_STRIP_SLOTS = 5;
 
-// Conversation « Équipe Zola » : logo Zola, badge certifié, dernier
-// message de l'équipe. Elle s'ouvre sur l'écran Équipe Zola (lecture seule).
+function Avatar({ path, name, style }: { path: string | null; name: string; style: object }) {
+  return path ? (
+    <Photo path={path} style={style} contentFit="cover" cachePolicy="memory-disk" recyclingKey={path} />
+  ) : (
+    <View style={[style, styles.avatarFallback]}>
+      <Text style={styles.avatarLetter}>{name?.[0]?.toUpperCase() ?? '?'}</Text>
+    </View>
+  );
+}
+
+// Bouton rond d'en-tête, avec pastille rouge éventuelle.
+function HeaderIcon({
+  icon,
+  label,
+  onPress,
+  badge = 0,
+  dot = false,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  badge?: number;
+  dot?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      hitSlop={6}
+      style={({ pressed }) => [styles.headerIcon, pressed && { opacity: 0.5 }]}
+      accessibilityRole="button"
+      accessibilityLabel={badge > 0 ? `${label}, ${badge} nouvelle(s)` : label}
+    >
+      <Ionicons name={icon} size={26} color={colors.primaryDeep} />
+      {badge > 0 ? (
+        <View style={styles.headerBadge}>
+          <Text style={styles.headerBadgeText}>{badge > 9 ? '9+' : badge}</Text>
+        </View>
+      ) : dot ? (
+        <View style={styles.headerDot} />
+      ) : null}
+    </Pressable>
+  );
+}
+
+// Ligne de conversation. Mémoïsée : une étoile basculée ou un message reçu
+// ne re-rend que la ligne concernée.
+const ConversationRow = React.memo(function ConversationRow({
+  item,
+  favorite,
+  onOpen,
+  onPreview,
+  onArchive,
+}: {
+  item: MatchSummary;
+  favorite: boolean;
+  onOpen: (m: MatchSummary) => void;
+  onPreview: (m: MatchSummary) => void;
+  onArchive: (m: MatchSummary) => void;
+}) {
+  const unread = item.unread_count > 0;
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={() => onOpen(item)}
+      onLongPress={() => onArchive(item)}
+      delayLongPress={350}
+    >
+      <Pressable
+        style={styles.avatarWrap}
+        onPress={() => onPreview(item)}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={`Voir le profil de ${item.display_name}`}
+      >
+        <Avatar path={item.photo_path} name={item.display_name} style={styles.avatar} />
+        {unread && <View style={styles.unreadDot} />}
+        {item.is_verified && (
+          <View style={styles.verifiedWrap}>
+            <VerifiedBadge size={18} />
+          </View>
+        )}
+      </Pressable>
+      <View style={styles.rowBody}>
+        <View style={styles.rowTitleLine}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {item.display_name}
+          </Text>
+          {unread && (
+            <Text style={styles.rowTime}>{timeAgo(item.last_message_at ?? item.matched_at)}</Text>
+          )}
+        </View>
+        <Text style={[styles.rowPreview, unread && styles.rowPreviewUnread]} numberOfLines={1}>
+          {item.last_message ?? `Fais le premier pas avec ${item.display_name} !`}
+        </Text>
+      </View>
+      <Pressable
+        onPress={() => toggleFavorite(item.other_user_id)}
+        hitSlop={12}
+        style={({ pressed }) => [styles.star, pressed && { transform: [{ scale: 0.85 }] }]}
+        accessibilityRole="button"
+        accessibilityLabel={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+      >
+        <Ionicons
+          name={favorite ? 'star' : 'star-outline'}
+          size={26}
+          color={favorite ? colors.gold : colors.textMuted}
+        />
+      </Pressable>
+    </Pressable>
+  );
+});
+
+// Conversation « Équipe Zola » : logo, badge certifié, lecture seule.
 function TeamRow({ team, onPress }: { team: TeamInbox; onPress: () => void }) {
   return (
-    <Pressable style={styles.row} onPress={onPress} accessibilityRole="button">
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+    >
       <View style={styles.avatarWrap}>
         <Image source={TEAM_AVATAR} style={styles.avatar} contentFit="cover" />
+        {team.unread > 0 && <View style={styles.unreadDot} />}
         <View style={styles.verifiedWrap}>
-          <VerifiedBadge size={16} />
+          <VerifiedBadge size={18} />
         </View>
       </View>
       <View style={styles.rowBody}>
@@ -67,14 +204,6 @@ function TeamRow({ team, onPress }: { team: TeamInbox; onPress: () => void }) {
           {team.last_body}
         </Text>
       </View>
-      <View style={styles.rowMeta}>
-        <Text style={styles.rowTime}>{timeAgo(team.last_at)}</Text>
-        {team.unread > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{team.unread}</Text>
-          </View>
-        )}
-      </View>
     </Pressable>
   );
 }
@@ -82,46 +211,28 @@ function TeamRow({ team, onPress }: { team: TeamInbox; onPress: () => void }) {
 export default function Matches() {
   const router = useRouter();
   const beginTap = useLatestTap();
-  // Défilement de la liste et hauteur de la bande « Matchs récents » : la
-  // liste glisse par-dessus la bande (voir freshBand).
-  const [scrollY] = useState(() => new Animated.Value(0));
-  const [bandHeight, setBandHeight] = useState(0);
-  // La liste se comporte comme une feuille posée sur la bande : bord arrondi
-  // et poignée en haut. Toucher la poignée la fait descendre (la bande
-  // réapparaît) ou remonter (la bande est recouverte).
-  const listRef = useRef<FlatList<ListItem>>(null);
-  const offsetRef = useRef(0);
-  useEffect(() => {
-    const id = scrollY.addListener(({ value }) => {
-      offsetRef.current = value;
-    });
-    return () => scrollY.removeListener(id);
-  }, [scrollY]);
-  const toggleSheet = () => {
-    const covered = offsetRef.current > 4;
-    listRef.current?.scrollToOffset({ offset: covered ? 0 : bandHeight, animated: true });
-  };
   const insets = useSafeAreaInsets();
-  const [headerHeight, setHeaderHeight] = useState(0);
+  const badges = useBadges();
+  const unreadNotices = useUnreadNotices();
+  const favorites = useFavoriteIds();
   const [matches, setMatches] = useState<MatchSummary[]>([]);
+  const [likers, setLikers] = useState<Liker[]>([]);
   // Conversation « Équipe Zola » (migration 092) : null tant qu'aucun
-  // message n'existe. Rangée parmi les autres selon sa date, jamais épinglée.
+  // message n'existe. Rangée parmi les autres selon sa date.
   const [team, setTeam] = useState<TeamInbox | null>(null);
   const [loading, setLoading] = useState(true);
-  // Fiche ouverte depuis une photo, avec le match qui va avec : le bandeau
-  // « Tu discutes déjà avec … » s'affiche sans attendre le serveur.
+  const [refreshing, setRefreshing] = useState(false);
+  const [sort, setSort] = useState<SortKey>('recent');
+  const [sortOpen, setSortOpen] = useState(false);
   const [preview, setPreview] = useState<{
     profile: ViewableProfile;
     matchId: string;
     hasMessages: boolean;
   } | null>(null);
-  // Préchauffage une seule fois par vie de l'écran : inutile de relancer
-  // ces requêtes à chaque retour d'onglet ou événement temps réel.
   const prefetchedChats = useRef(false);
 
-  // Les derniers messages des premières conversations partent en cache local
-  // en arrière-plan : ouvrir un chat affiche l'historique sans attendre le
-  // réseau (l'écran de conversation rafraîchit ensuite lui-même son cache).
+  // Les derniers messages des premières conversations partent en cache
+  // local : ouvrir un chat affiche l'historique sans attendre le réseau.
   const prefetchConversations = useCallback((list: MatchSummary[]) => {
     if (prefetchedChats.current) return;
     prefetchedChats.current = true;
@@ -135,55 +246,44 @@ export default function Matches() {
     });
   }, []);
 
-  // Relit les conversations et celle de l'équipe. Renvoie false si la liste
-  // n'a pas pu être relue (réseau), pour que le bouton Actualiser le dise.
   const load = useCallback(async (): Promise<boolean> => {
-    const teamRead = getTeamInbox()
-      .then((t) => {
-        setTeam(t);
-        cacheSet('team-inbox', t);
-      })
-      .catch(() => {});
+    const side = Promise.all([
+      getTeamInbox()
+        .then((t) => {
+          setTeam(t);
+          cacheSet('team-inbox', t);
+        })
+        .catch(() => {}),
+      getLikers()
+        .then((l) => {
+          setLikers(l);
+          cacheSet('likers', l);
+          prefetchPhotos(l.slice(0, 1).map((x) => x.photos?.[0]?.path ?? null));
+        })
+        .catch(() => {}),
+    ]);
     try {
       const data = await getMyMatches();
-      // Les invitations DM en attente vivent dans Activité (Reçus / Envoyés) ;
-      // ici, uniquement les vraies conversations : une invitation rejoint
-      // Discussions quand la personne répond et que le match devient actif.
+      // Les invitations DM en attente vivent dans Activité ; ici, seulement
+      // les vraies conversations.
       const visible = data.filter((m) => m.status !== 'pending');
       setMatches(visible);
       cacheSet('matches', visible);
-      // Les avatars partent en cache dès la liste reçue : ouvrir une
-      // conversation ou revenir ici n'affiche plus de ronds vides.
       prefetchPhotos(visible.map((m) => m.photo_path));
       prefetchConversations(visible);
-      await teamRead;
+      await side;
       return true;
     } catch {
-      // Le bouton Actualiser prévient ; le retour sur l'onglet relance.
       return false;
     } finally {
       setLoading(false);
     }
   }, [prefetchConversations]);
 
-  // Bouton Actualiser : un appui visible (petite roue pendant la lecture),
-  // les pastilles relues en même temps, un message si le réseau a échoué.
-  const [refreshing, setRefreshing] = useState(false);
-  const refresh = async () => {
-    if (refreshing) return;
-    haptic.tap();
-    setRefreshing(true);
-    const ok = await load();
-    refreshBadges();
-    setRefreshing(false);
-    if (!ok) showToast({ tone: 'error', text: 'Actualisation impossible. Vérifie ta connexion.' });
-  };
-
   // Affichage immédiat depuis le cache local, le réseau corrige ensuite.
   useEffect(() => {
-    cacheGet<TeamInbox>('team-inbox').then((cached) => {
-      if (cached) setTeam((prev) => prev ?? cached);
-    });
+    cacheGet<TeamInbox>('team-inbox').then((c) => c && setTeam((p) => p ?? c));
+    cacheGet<Liker[]>('likers').then((c) => c && setLikers((p) => (p.length ? p : c)));
     cacheGet<MatchSummary[]>('matches').then((cached) => {
       if (cached && cached.length) {
         setMatches((prev) => (prev.length ? prev : cached));
@@ -195,29 +295,17 @@ export default function Matches() {
   useFocusEffect(
     useCallback(() => {
       load();
+      refreshUnreadNotices();
     }, [load]),
   );
 
-  // En-tête aux couleurs de la marque : barre d'état en clair tant que
-  // l'écran est affiché, rendue au thème en le quittant.
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle('light');
-      return () => setStatusBarStyle(isDark ? 'light' : 'dark');
-    }, []),
-  );
-
-  // Le rechargement passe par une ref : l'abonnement temps réel ne doit
-  // jamais se recréer parce que `load` a changé d'identité.
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
   }, [load]);
 
-  // Nouveaux messages / matchs en temps réel → on rafraîchit la liste.
-  // Un seul abonnement pour toute la vie de l'écran, sur un canal au nom
-  // unique (voir realtimeChannel) : rouvrir l'onglet pendant qu'un canal
-  // précédent se ferme ne doit pas réutiliser un canal déjà souscrit.
+  // Nouveaux messages / matchs en temps réel : un seul abonnement pour la
+  // vie de l'écran, sur un canal au nom unique.
   useEffect(() => {
     const refresh = () => loadRef.current();
     const channel = realtimeChannel('matches-updates')
@@ -229,6 +317,133 @@ export default function Matches() {
     };
   }, []);
 
+  const onPullRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    refreshBadges();
+    refreshUnreadNotices();
+    setRefreshing(false);
+  }, [load]);
+
+  const openChat = useCallback(
+    (item: MatchSummary) =>
+      router.push({
+        pathname: '/chat/[matchId]',
+        params: {
+          matchId: item.match_id,
+          name: item.display_name,
+          otherUserId: item.other_user_id,
+          photoPath: item.photo_path ?? '',
+        },
+      }),
+    [router],
+  );
+
+  const openPreview = useCallback(
+    async (item: MatchSummary) => {
+      const isCurrent = beginTap();
+      try {
+        const profile = await getProfileView(item.other_user_id);
+        if (!isCurrent()) return;
+        if (profile) {
+          setPreview({ profile, matchId: item.match_id, hasMessages: !!item.last_message });
+        } else openChat(item);
+      } catch {
+        if (isCurrent()) openChat(item);
+      }
+    },
+    [beginTap, openChat],
+  );
+
+  const confirmArchive = useCallback((item: MatchSummary) => {
+    Alert.alert('Archiver', `Ranger la conversation avec ${item.display_name} dans les archives ?`, [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Archiver',
+        onPress: async () => {
+          const set = (v: boolean) =>
+            setMatches((prev) =>
+              prev.map((m) => (m.match_id === item.match_id ? { ...m, is_archived: v } : m)),
+            );
+          set(true);
+          try {
+            await archiveMatch(item.match_id);
+          } catch {
+            set(false);
+          }
+        },
+      },
+    ]);
+  }, []);
+
+  const openLikes = useCallback(() => {
+    router.navigate({ pathname: '/(tabs)/likes', params: { section: 'likers' } });
+  }, [router]);
+
+  const openTeam = useCallback(() => {
+    setTeam((t) => (t ? { ...t, unread: 0 } : t));
+    router.push('/team');
+  }, [router]);
+
+  // Dérivés de la liste, recalculés seulement quand les données changent.
+  const { freshMatches, rows } = useMemo(() => {
+    const visible = matches.filter((m) => !m.is_archived);
+    // Un match sans message reste dans la bande « Likes et Matchs » ; il
+    // descend dans Messages au premier message.
+    const isFresh = (m: MatchSummary) => !m.last_message && m.status === 'active';
+    const freshMatches = visible.filter(isFresh);
+    const conv: Row[] = [
+      ...visible
+        .filter((m) => !isFresh(m))
+        .map((m): Row => ({ kind: 'match', m, at: m.last_message_at ?? m.matched_at })),
+      ...(team ? [{ kind: 'team', team, at: team.last_at } as Row] : []),
+    ];
+    const rank = (r: Row) => {
+      if (sort === 'unread') {
+        const unread = r.kind === 'match' ? r.m.unread_count : r.kind === 'team' ? r.team.unread : 0;
+        return unread > 0 ? 0 : 1;
+      }
+      if (sort === 'favorites') {
+        return r.kind === 'match' && favorites.has(r.m.other_user_id) ? 0 : 1;
+      }
+      return 0;
+    };
+    conv.sort((a, b) => rank(a) - rank(b) || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+    const rows: Row[] = likers.length
+      ? [
+          {
+            kind: 'likes',
+            count: likers.length,
+            photo: likers[0]?.photos?.[0]?.path ?? null,
+            at: '',
+          },
+          ...conv,
+        ]
+      : conv;
+    return { freshMatches, rows };
+  }, [matches, team, likers, sort, favorites]);
+
+  const bellCount = unreadNotices + badges.views;
+
+  const renderItem = useCallback(
+    ({ item: row }: { item: Row }) => {
+      if (row.kind === 'likes') {
+        return <LikesTeaserRow count={row.count} photo={row.photo} onPress={openLikes} />;
+      }
+      if (row.kind === 'team') return <TeamRow team={row.team} onPress={openTeam} />;
+      return (
+        <ConversationRow
+          item={row.m}
+          favorite={favorites.has(row.m.other_user_id)}
+          onOpen={openChat}
+          onPreview={openPreview}
+          onArchive={confirmArchive}
+        />
+      );
+    },
+    [favorites, openChat, openPreview, confirmArchive, openLikes, openTeam],
+  );
+
   if (loading) {
     return (
       <Centered>
@@ -237,244 +452,126 @@ export default function Matches() {
     );
   }
 
-  // Les conversations archivées vivent dans l'écran Archives.
-  const visible = matches.filter((m) => !m.is_archived);
-  const archivedCount = matches.length - visible.length;
-  // Un match sans le moindre message reste en haut dans « Matchs récents » ;
-  // il ne descend dans la liste des conversations qu'au premier message.
-  const isFresh = (m: MatchSummary) => !m.last_message && m.status === 'active';
-  const freshMatches = visible.filter(isFresh);
-  const conversations = visible.filter((m) => !isFresh(m));
-  // Les conversations et celle de l'équipe, du plus récent au plus ancien.
-  const rows: Row[] = [
-    ...conversations.map((m): Row => ({ kind: 'match', m, at: m.last_message_at ?? m.matched_at })),
-    ...(team ? [{ kind: 'team', team, at: team.last_at } as Row] : []),
-  ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-
-  const openTeam = () => {
-    setTeam((t) => (t ? { ...t, unread: 0 } : t));
-    router.push('/team');
-  };
-
-  const openChat = (item: MatchSummary) =>
-    router.push({
-      pathname: '/chat/[matchId]',
-      params: {
-        matchId: item.match_id,
-        name: item.display_name,
-        otherUserId: item.other_user_id,
-        photoPath: item.photo_path ?? '',
-      },
-    });
-
-  // Appui sur une photo : l'aperçu du profil, avec en bas le rappel qu'une
-  // conversation existe déjà et le bouton pour l'ouvrir.
-  const openPreview = async (item: MatchSummary) => {
-    const isCurrent = beginTap();
-    try {
-      const profile = await getProfileView(item.other_user_id);
-      if (!isCurrent()) return;
-      if (profile) {
-        setPreview({
-          profile,
-          matchId: item.match_id,
-          hasMessages: !!item.last_message,
-        });
-      } else openChat(item);
-    } catch {
-      if (isCurrent()) openChat(item);
-    }
-  };
-
-  // Appui long sur une conversation : rangement dans les archives.
-  const confirmArchive = (item: MatchSummary) => {
-    Alert.alert(
-      'Archiver',
-      `Ranger la conversation avec ${item.display_name} dans les archives ?`,
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Archiver',
-          onPress: async () => {
-            setMatches((prev) =>
-              prev.map((m) => (m.match_id === item.match_id ? { ...m, is_archived: true } : m)),
-            );
-            try {
-              await archiveMatch(item.match_id);
-            } catch {
-              setMatches((prev) =>
-                prev.map((m) => (m.match_id === item.match_id ? { ...m, is_archived: false } : m)),
-              );
-            }
-          },
-        },
-      ],
-    );
-  };
-
-  // Bande « Matchs récents ». Le titre « Discussions » et le bouton Archives
-  // restent fixes ; la bande, elle, ne bouge pas non plus : c'est la liste,
-  // à partir de la ligne du total, qui remonte en glissant PAR-DESSUS et la
-  // recouvre peu à peu, jusqu'à s'arrêter sous le titre.
-  //
-  // Mécanique : la bande est l'en-tête de la liste, mais décalée vers le bas
-  // d'autant que la liste a défilé (translateY = défilement, borné à sa
-  // hauteur). Elle reste donc immobile à l'écran pendant que les rangées,
-  // dessinées après elle et sur fond plein, passent devant.
-  const freshBand = (
+  const emptySlots = Math.max(0, MIN_STRIP_SLOTS - 1 - freshMatches.length);
+  const strip = (
     <>
-      <Text style={styles.freshTitle}>Matchs récents</Text>
-      {/* Tuile compteur (coeur corail et nombre de nouveaux matchs) puis les
-              avatars, dans la MÊME bande : elle défile entière sous le doigt,
-              compteur compris, de bord à bord de l'écran. */}
-      {freshMatches.length === 0 ? (
-        <View style={styles.freshRow}>
-          <View style={styles.freshTile}>
-            <Ionicons name="heart" size={28} color={colors.accent} />
-            <Text style={styles.freshCounterText}>0</Text>
-          </View>
-          <Text style={styles.freshEmptyText}>{"Tu n'as pas de nouveaux matchs."}</Text>
-        </View>
-      ) : (
-        <FlatList
-          horizontal
-          data={freshMatches}
-          keyExtractor={(m) => m.match_id}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.freshListContent}
-          style={styles.freshStrip}
-          ListHeaderComponent={
-            <View style={styles.freshTile}>
-              <Ionicons name="heart" size={28} color={colors.accent} />
-              <Text style={styles.freshCounterText}>{freshMatches.length}</Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => openPreview(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`Voir le profil de ${item.display_name}`}
-            >
-              {item.photo_path ? (
+      <Text style={styles.sectionTitle}>Likes et Matchs</Text>
+      <FlatList
+        horizontal
+        data={freshMatches}
+        keyExtractor={(m) => m.match_id}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.stripContent}
+        initialNumToRender={6}
+        ListHeaderComponent={
+          <Pressable
+            onPress={openLikes}
+            style={styles.stripItem}
+            accessibilityRole="button"
+            accessibilityLabel={`Likes reçus : ${likers.length}`}
+          >
+            <View style={[styles.likesRing, badges.likes > 0 && styles.likesRingNew]}>
+              {likers[0]?.photos?.[0]?.path ? (
                 <Photo
-                  path={item.photo_path}
-                  style={styles.freshAvatar}
+                  path={likers[0].photos[0].path}
+                  style={styles.stripAvatar}
                   contentFit="cover"
-                  cachePolicy="memory-disk"
+                  blurRadius={18}
                 />
               ) : (
-                <View style={[styles.freshTile, styles.freshAvatarFallback]}>
-                  <Text style={styles.freshAvatarLetter}>
-                    {item.display_name?.[0]?.toUpperCase() ?? '?'}
-                  </Text>
+                <View style={[styles.stripAvatar, styles.stripPlaceholder]}>
+                  <Ionicons name="heart-outline" size={30} color={colors.textMuted} />
                 </View>
               )}
-            </Pressable>
-          )}
-        />
-      )}
+              <View style={styles.likesPill}>
+                <Ionicons name="heart" size={13} color="#ffffff" />
+                <Text style={styles.likesPillText}>
+                  {likers.length > 99 ? '99+' : likers.length}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.stripLabel}>Likes</Text>
+          </Pressable>
+        }
+        ListFooterComponent={
+          emptySlots > 0 ? (
+            <View style={styles.stripEmptyRow}>
+              {Array.from({ length: emptySlots }, (_, i) => (
+                <View key={i} style={styles.stripItem}>
+                  <View style={[styles.stripAvatar, styles.stripEmpty]} />
+                </View>
+              ))}
+            </View>
+          ) : undefined
+        }
+        renderItem={({ item }) => (
+          <Pressable
+            onPress={() => openChat(item)}
+            onLongPress={() => openPreview(item)}
+            style={styles.stripItem}
+            accessibilityRole="button"
+            accessibilityLabel={`Écrire à ${item.display_name}`}
+          >
+            <View style={styles.matchRing}>
+              <Avatar path={item.photo_path} name={item.display_name} style={styles.stripAvatar} />
+            </View>
+            <Text style={styles.stripLabel} numberOfLines={1}>
+              {item.display_name}
+            </Text>
+          </Pressable>
+        )}
+      />
+      <View style={styles.messagesHead}>
+        <Text style={styles.sectionTitleInline}>Messages</Text>
+        <SortButton onPress={() => setSortOpen(true)} />
+      </View>
     </>
   );
 
-  const totalRow = (
-    <View style={styles.totalRow}>
-      <Text style={styles.totalText}>Total: {rows.length}</Text>
-      <Pressable
-        onPress={refresh}
-        disabled={refreshing}
-        hitSlop={12}
-        style={({ pressed }) => [styles.refreshBtn, pressed && { opacity: 0.5 }]}
-        accessibilityRole="button"
-        accessibilityLabel="Actualiser les discussions"
-      >
-        {refreshing ? (
-          <ActivityIndicator size="small" color={colors.accent} />
-        ) : (
-          <Text style={styles.refreshText}>Actualiser</Text>
-        )}
-      </Pressable>
-    </View>
-  );
-
-  // Haut de la feuille : bord arrondi, ombre vers le haut et poignée au
-  // centre, pour voir où commence la liste et la faire glisser.
-  const sheetHead = (
-    <View style={styles.sheetHead}>
-      <Pressable
-        onPress={toggleSheet}
-        hitSlop={{ top: 10, bottom: 10, left: 40, right: 40 }}
-        style={styles.grabberZone}
-        accessibilityRole="button"
-        accessibilityLabel="Afficher ou masquer les matchs récents"
-      >
-        <View style={styles.grabber} />
-      </Pressable>
-      {totalRow}
-    </View>
-  );
-
-  const bandShift =
-    bandHeight > 0
-      ? scrollY.interpolate({
-          inputRange: [0, bandHeight],
-          outputRange: [0, bandHeight],
-          extrapolate: 'clamp',
-        })
-      : 0;
-
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Fond aux couleurs de la marque derrière le titre et la bande des
-          matchs récents ; la feuille blanche des conversations vient s'y
-          poser, bord arrondi. */}
-      <LinearGradient
-        colors={flame}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        pointerEvents="none"
-        style={[styles.hero, { height: insets.top + headerHeight + bandHeight + HERO_OVERLAP }]}
-      />
-      <View style={styles.header} onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
-        <View style={styles.watermark} pointerEvents="none">
-          <ZolaMark size={84} color="#ffffff" />
-        </View>
-        <View style={styles.headerRow}>
-          <View style={styles.headerSide} />
-          <Text style={styles.headerTitle}>Discussions</Text>
-          <View style={[styles.headerSide, styles.headerSideRight]}>
-            <Pressable
-              onPress={() => router.push('/archives')}
-              hitSlop={8}
-              style={styles.archiveBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Archives"
-            >
-              <Ionicons name="archive-outline" size={20} color="#ffffff" />
-              {archivedCount > 0 && (
-                <View style={styles.archiveDot}>
-                  <Text style={styles.archiveDotText}>{archivedCount}</Text>
-                </View>
-              )}
-            </Pressable>
-          </View>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Discussions</Text>
+        <View style={styles.headerIcons}>
+          <HeaderIcon
+            icon="archive-outline"
+            label="Archives"
+            onPress={() => router.push('/archives')}
+          />
+          <HeaderIcon
+            icon="notifications"
+            label="Notifications"
+            badge={bellCount}
+            onPress={() => router.push('/notifications')}
+          />
+          <HeaderIcon icon="search" label="Rechercher" onPress={() => router.push('/chat-search')} />
         </View>
       </View>
 
-      {rows.length === 0 ? (
-        <>
-          <View onLayout={(e) => setBandHeight(e.nativeEvent.layout.height)}>{freshBand}</View>
-          {totalRow}
-          <Centered>
-            <View style={styles.emptyIcon}>
-              <Ionicons name="chatbubbles" size={28} color={colors.textOnAccent} />
-            </View>
+      <FlatList
+        data={rows}
+        keyExtractor={(r) =>
+          r.kind === 'match' ? r.m.match_id : r.kind === 'team' ? 'team' : 'likes'
+        }
+        renderItem={renderItem}
+        ListHeaderComponent={strip}
+        refreshing={refreshing}
+        onRefresh={onPullRefresh}
+        // Virtualisation : rendu par petits paquets, lignes hors écran
+        // détachées. Les avatars viennent du cache disque (expo-image).
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={9}
+        removeClippedSubviews
+        contentContainerStyle={styles.listContent}
+        ListEmptyComponent={
+          <View style={styles.empty}>
             {freshMatches.length > 0 ? (
               <>
-                {/* Des matchs attendent en haut : inutile de renvoyer vers Rencontres. */}
                 <Text style={styles.emptyTitle}>Fais le premier pas.</Text>
                 <Text style={styles.emptyText}>
-                  Tes nouveaux matchs sont en haut. Écris-leur : la conversation viendra se ranger
-                  ici dès le premier message.
+                  Tes nouveaux matchs sont juste au-dessus. Écris-leur : la conversation viendra se
+                  ranger ici dès le premier message.
                 </Text>
               </>
             ) : (
@@ -488,116 +585,17 @@ export default function Matches() {
                 </View>
               </>
             )}
-          </Centered>
-        </>
-      ) : (
-        <View style={{ flex: 1 }}>
-          <Animated.FlatList
-            data={[HEAD_ITEM, ...rows]}
-            // « Matchs récents » est une section fixe : elle est l'en-tête de
-            // la liste (pour rester touchable) mais décalée d'autant que la
-            // liste défile, donc immobile à l'écran. La feuille des
-            // conversations, poignée et total compris, monte d'un seul bloc
-            // par-dessus, puis le haut de la feuille se colle sous le titre.
-            ListHeaderComponent={
-              <Animated.View
-                onLayout={(e) => setBandHeight(e.nativeEvent.layout.height)}
-                style={{ transform: [{ translateY: bandShift }] }}
-              >
-                {freshBand}
-              </Animated.View>
-            }
-            stickyHeaderIndices={[1]}
-            // Pas de rebond ni d'étirement en tirant vers le bas : la bande ne
-            // doit jamais descendre.
-            bounces={false}
-            overScrollMode="never"
-            ref={listRef}
-            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-              useNativeDriver: true,
-            })}
-            scrollEventThrottle={16}
-            // La bande déborde de l'en-tête quand elle est recouverte : on ne
-            // laisse pas Android la détacher en route.
-            removeClippedSubviews={false}
-            keyExtractor={(r) => (r.kind === 'match' ? r.m.match_id : r.kind)}
-            ItemSeparatorComponent={({ leadingItem }: { leadingItem?: ListItem }) =>
-              leadingItem?.kind === 'head' ? null : (
-                <View style={styles.separatorWrap}>
-                  <View style={styles.separator} />
-                </View>
-              )
-            }
-            ListFooterComponent={
-              <Text style={styles.endText}>{"Tu as tout vu pour l'instant"}</Text>
-            }
-            renderItem={({ item: row }) => {
-              if (row.kind === 'head') return sheetHead;
-              if (row.kind === 'team') {
-                return <TeamRow team={row.team} onPress={openTeam} />;
-              }
-              const item = row.m;
-              return (
-                <Pressable
-                  style={styles.row}
-                  onPress={() => openChat(item)}
-                  onLongPress={() => confirmArchive(item)}
-                  delayLongPress={350}
-                >
-                  <Pressable
-                    style={styles.avatarWrap}
-                    onPress={() => openPreview(item)}
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Voir le profil de ${item.display_name}`}
-                  >
-                    {item.photo_path ? (
-                      <Photo
-                        path={item.photo_path}
-                        style={styles.avatar}
-                        contentFit="cover"
-                        cachePolicy="memory-disk"
-                      />
-                    ) : (
-                      <View style={[styles.avatar, styles.avatarFallback]}>
-                        <Text style={styles.avatarLetter}>
-                          {item.display_name?.[0]?.toUpperCase() ?? '?'}
-                        </Text>
-                      </View>
-                    )}
-                    {item.is_verified && (
-                      <View style={styles.verifiedWrap}>
-                        <VerifiedBadge size={16} />
-                      </View>
-                    )}
-                  </Pressable>
-                  <View style={styles.rowBody}>
-                    <Text style={styles.rowName} numberOfLines={1}>
-                      {item.display_name}
-                    </Text>
-                    <Text
-                      style={[styles.rowPreview, item.unread_count > 0 && styles.rowPreviewUnread]}
-                      numberOfLines={1}
-                    >
-                      {item.last_message ?? `Fais le premier pas avec ${item.display_name} !`}
-                    </Text>
-                  </View>
-                  <View style={styles.rowMeta}>
-                    <Text style={styles.rowTime}>
-                      {timeAgo(item.last_message_at ?? item.matched_at)}
-                    </Text>
-                    {item.unread_count > 0 && (
-                      <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{item.unread_count}</Text>
-                      </View>
-                    )}
-                  </View>
-                </Pressable>
-              );
-            }}
-          />
-        </View>
-      )}
+          </View>
+        }
+      />
+
+      <SortSheet
+        visible={sortOpen}
+        options={SORT_OPTIONS}
+        value={sort}
+        onChange={setSort}
+        onClose={() => setSortOpen(false)}
+      />
 
       <ProfileDetailModal
         profile={preview?.profile ?? null}

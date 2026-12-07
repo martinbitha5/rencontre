@@ -313,12 +313,13 @@ export const styles = StyleSheet.create({
   msgColMine: { alignItems: 'flex-end', maxWidth: '76%' },
   msgColTheirs: { alignItems: 'flex-start', maxWidth: '72%' },
   bubble: { paddingHorizontal: 14, paddingVertical: 9 },
-  bubbleMine: { backgroundColor: colors.accent },
+  // Bulle envoyée : violet pastel, texte sombre (comme sur la maquette).
+  bubbleMine: { backgroundColor: isDark ? '#4a3c6e' : '#e6dcfa' },
   // Bulle reçue pleine, sans contour : un gris rosé en clair, un voile en sombre.
-  bubbleTheirs: { backgroundColor: isDark ? 'rgba(255, 225, 234,0.12)' : '#f0f1f4' },
+  bubbleTheirs: { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : '#f2f2f4' },
   bubblePending: { opacity: 0.7 },
   bubbleText: { fontSize: 16, lineHeight: 21, color: colors.text },
-  bubbleTextMine: { color: '#ffffff' },
+  bubbleTextMine: { color: colors.text },
   // Emojis seuls : en grand, sans bulle.
   emojiBubble: { paddingVertical: 2 },
   bigEmoji: { fontSize: 40, lineHeight: 50 },
@@ -349,7 +350,56 @@ export const styles = StyleSheet.create({
   editedText: { fontSize: 11, color: colors.textMuted, marginTop: 3, marginHorizontal: 6 },
   editedTextMine: { alignSelf: 'flex-end' },
   tapTime: { fontSize: 11, color: colors.textMuted, marginTop: 3, marginHorizontal: 6 },
-  seenRow: { alignSelf: 'flex-end', marginTop: 4, marginRight: 2 },
+  // « ✓✓ Vu » sous mon dernier message lu.
+  seenRow: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    marginRight: 4,
+  },
+  seenText: { fontSize: 13, color: colors.text },
+  // Lien discret sous un message reçu qui contient des coordonnées.
+  reportLink: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 6,
+    marginLeft: 36,
+  },
+  reportLinkText: {
+    fontSize: 13,
+    color: colors.textMuted,
+    textDecorationLine: 'underline',
+  },
+
+  // ---- Carte du profil matché (tout en haut du fil) ----
+  matchCard: {
+    paddingTop: 8,
+    paddingBottom: 18,
+    marginBottom: 8,
+    marginHorizontal: -10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  matchCardRow: { flexDirection: 'row', alignItems: 'center' },
+  matchPhotos: { flexGrow: 0, maxWidth: '42%' },
+  matchPhotosContent: { paddingLeft: 12, gap: 8 },
+  matchPhoto: { width: 110, height: 150, borderRadius: 14, backgroundColor: colors.surface },
+  matchInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 16,
+    paddingRight: 12,
+  },
+  matchNameLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  matchName: { flexShrink: 1, fontSize: 24, fontWeight: '800', color: colors.primaryDeep },
+  matchMetaLine: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
+  matchCity: { fontSize: 16, color: colors.text },
+  matchSince: { fontSize: 15, color: colors.textMuted, marginTop: 8 },
   statusText: {
     alignSelf: 'flex-end',
     fontSize: 11,

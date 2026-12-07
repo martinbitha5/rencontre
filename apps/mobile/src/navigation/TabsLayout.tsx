@@ -235,7 +235,7 @@ function SignedInTabs() {
         tabBarLabelStyle: isIOS
           ? { fontWeight: '700', fontSize: 11 }
           : { fontWeight: '600', fontSize: 12 },
-        // Pastille rose de la marque, chiffre blanc, comme la cloche du Profil.
+        // Pastille rose de la marque, chiffre blanc, comme la cloche de Discussions.
         tabBarBadgeStyle: {
           backgroundColor: colors.primary,
           color: '#ffffff',

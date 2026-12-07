@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import { useLatestTap } from '@/hooks/useLatestTap';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -478,6 +478,21 @@ export default function Activity() {
     setSection(key);
     pagerRef.current?.scrollTo({ x: SECTIONS.indexOf(key) * width, animated: true });
   };
+
+  // Ouverture demandée depuis un autre écran (bulle « Likes » de
+  // Discussions, ligne de likes des Notifications) : /likes?section=likers.
+  // Le paramètre est consommé une fois, puis effacé, pour que revenir sur
+  // l'onglet ne ramène pas de force sur cette page.
+  const { section: wanted } = useLocalSearchParams<{ section?: string }>();
+  useEffect(() => {
+    if (loading || !wanted || !SECTIONS.includes(wanted as Section)) return;
+    const key = wanted as Section;
+    requestAnimationFrame(() => {
+      setSection(key);
+      pagerRef.current?.scrollTo({ x: SECTIONS.indexOf(key) * width, animated: false });
+    });
+    router.setParams({ section: undefined });
+  }, [wanted, loading, width, router]);
 
   if (loading) {
     return (
