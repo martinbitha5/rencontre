@@ -38,7 +38,7 @@ import { LikesTeaserRow } from '@/components/LikesTeaserRow';
 //   En-tête     : « Discussions » à gauche ; Archives, cloche des
 //                 notifications (pastille) et loupe de recherche à droite.
 //   Likes et Matchs : bande horizontale. D'abord la bulle « Likes » (photo
-//                 floutée, anneau et pastille rouges), puis les nouveaux
+//                 nette, anneau et pastille rouges), puis les nouveaux
 //                 matchs sans message, puis des emplacements vides.
 //   Messages    : titre et « Trier par », la ligne des likes reçus, puis les
 //                 conversations (avatar, nom, aperçu, étoile favori).
@@ -476,7 +476,6 @@ export default function Matches() {
                   path={likers[0].photos[0].path}
                   style={styles.stripAvatar}
                   contentFit="cover"
-                  blurRadius={18}
                 />
               ) : (
                 <View style={[styles.stripAvatar, styles.stripPlaceholder]}>

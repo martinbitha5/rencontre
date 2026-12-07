@@ -10,7 +10,7 @@ export const ALERT_RED = '#d32f2f';
 const AVATAR = 64;
 
 // Ligne « Tu veux voir les X personnes qui t'ont donné un Like ? » : photo
-// floutée, point rouge. Partagée par Discussions et Notifications ; elle
+// nette (jamais floutée chez Zola), point rouge. Partagée par Discussions et Notifications ; elle
 // ouvre la page Likes d'Activité, où les profils sont visibles.
 export function LikesTeaserRow({
   count,
@@ -30,7 +30,7 @@ export function LikesTeaserRow({
     >
       <View>
         {photo ? (
-          <Photo path={photo} style={styles.avatar} contentFit="cover" blurRadius={18} />
+          <Photo path={photo} style={styles.avatar} contentFit="cover" />
         ) : (
           <View style={[styles.avatar, styles.fallback]}>
             <Ionicons name="heart" size={28} color={colors.accent} />

@@ -27,7 +27,7 @@ import { styles } from './Notifications.styles';
 
 // Notifications, ouvertes depuis la cloche de Discussions (et par le
 // toucher d'un push de l'équipe Zola). Trois sortes de lignes :
-//   - les likes reçus : photo floutée et point rouge, vers la page Likes ;
+//   - les likes reçus : photo nette et point rouge, vers la page Likes ;
 //   - les visites de profil (24 h) : avatar, prénom 👋, « A vu votre
 //     profil », étoile favori ; toucher ouvre la fiche ;
 //   - les messages de l'équipe sur le compte (photo retirée, vérification…).
