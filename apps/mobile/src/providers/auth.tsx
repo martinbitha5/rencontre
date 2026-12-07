@@ -53,6 +53,9 @@ interface AuthState {
   verifyEmailCode: (email: string, code: string) => Promise<string | null>;
   signInWithOAuth: (provider: 'google' | 'apple') => Promise<string | null>;
   signOut: () => Promise<void>;
+  // Déconnexion en cours : un voile s'affiche dès l'appui (RootLayout), la
+  // personne voit tout de suite que son geste a été pris en compte.
+  signingOut: boolean;
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -374,7 +377,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const [signingOut, setSigningOut] = useState(false);
   const signOut = useCallback(async () => {
+    // Retour visuel immédiat, avant toute attente réseau.
+    setSigningOut(true);
+    // L'écran d'accueil (et sa vidéo) se prépare pendant la déconnexion :
+    // il s'affiche sans à-coup juste après.
+    import('@/utils/welcomeVideo').then((m) => m.preloadWelcomeVideo()).catch(() => {});
     // Déconnexion LOCALE uniquement, et rien d'autre.
     //
     // Une version précédente lançait en plus une révocation globale en
@@ -394,15 +403,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       import('@/utils/cache'),
     ]);
     // Le retrait du token push doit passer AVANT la coupure (après, RLS le
-    // refuse). Borné à une seconde : un réseau lent ne retient personne.
-    await Promise.race([
-      Promise.allSettled([unregisterPushToken(), cacheClear()]),
-      new Promise((r) => setTimeout(r, 1000)),
-    ]);
-    await supabase.auth.signOut({ scope: 'local' });
-    // Les pastilles du compte qui part ne doivent pas s'afficher au suivant.
-    const { resetBadges } = await import('@/utils/badgeSignal');
-    resetBadges();
+    // refuse). Le jeton est déjà connu (une seule requête), et l'attente est
+    // bornée à 600 ms : un réseau lent ne retient personne.
+    try {
+      await Promise.race([
+        Promise.allSettled([unregisterPushToken(), cacheClear()]),
+        new Promise((r) => setTimeout(r, 600)),
+      ]);
+      await supabase.auth.signOut({ scope: 'local' });
+      // Les pastilles du compte qui part ne doivent pas s'afficher au suivant.
+      const { resetBadges } = await import('@/utils/badgeSignal');
+      resetBadges();
+    } finally {
+      // Le voile reste le temps que la navigation passe à l'accueil, puis
+      // s'efface en fondu : jamais d'écran intermédiaire qui clignote.
+      setTimeout(() => setSigningOut(false), 300);
+    }
   }, []);
 
   return (
@@ -419,6 +435,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         verifyEmailCode,
         signInWithOAuth,
         signOut,
+        signingOut,
       }}
     >
       {children}

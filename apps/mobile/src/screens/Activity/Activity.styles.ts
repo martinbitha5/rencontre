@@ -1,98 +1,152 @@
 import { StyleSheet } from 'react-native';
-import { colors, radius, shadows, spacing } from '@/theme';
+import { colors, isDark, radius, shadows, spacing } from '@/theme';
+import { ALERT_RED } from '@/components/LikesTeaserRow';
+
+// Même grammaire que Discussions et Notifications : fond blanc, grand titre
+// à gauche, rangées sans carte ni trait, avatars ronds de 64, pastilles
+// rouges des nouveautés.
+const AVATAR = 64;
 
 export const styles = StyleSheet.create({
-  // Tout l'écran vit sur l'ivoire : plus de dégradé, plus de feuille.
   root: { flex: 1, backgroundColor: colors.background },
-  header: { position: 'relative' },
-  // Filigrane d'empreinte : le logo en café presque transparent, qui déborde
-  // légèrement du coin haut droit de l'écran.
-  watermark: {
-    position: 'absolute',
-    top: -10,
-    right: -14,
-    opacity: 0.07,
-  },
+
+  // ---- En-tête et onglets ----
+  header: { paddingTop: 8 },
   headerTitle: {
     fontSize: 30,
     fontWeight: '800',
     letterSpacing: -0.5,
     color: colors.primaryDeep,
-    padding: spacing.md,
+    paddingHorizontal: 20,
+    paddingBottom: 10,
   },
-  // Rangée d'onglets sous le titre, sur l'ivoire : espacement régulier,
-  // défile si besoin.
+  // Onglets à largeur égale sur toute la largeur ; le trait actif glisse
+  // dessous (voir tabIndicatorTrack), un fil gris marque la base.
   tabs: {
-    flexGrow: 1,
     flexDirection: 'row',
-    justifyContent: 'space-evenly',
-    alignItems: 'flex-end',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  tab: { alignItems: 'center', paddingHorizontal: spacing.sm },
-  tabText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.textMuted,
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
   },
-  tabTextActive: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.primaryDeep,
-  },
-  // Trait souligné corail arrondi centré sous le libellé actif ; transparent
-  // sur les inactifs pour que la rangée ne bouge pas d'un pixel au changement.
-  tabLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tabText: { fontSize: 16, fontWeight: '600', color: colors.textMuted },
+  tabTextActive: { fontSize: 16, fontWeight: '800', color: colors.primaryDeep },
   tabCount: {
     minWidth: 18,
     height: 18,
     paddingHorizontal: 5,
     borderRadius: 9,
-    backgroundColor: colors.primary,
+    backgroundColor: ALERT_RED,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabCountText: { fontSize: 11, fontWeight: '800', color: '#ffffff' },
-  tabUnderline: {
-    width: 24,
+  tabIndicatorTrack: {
+    position: 'absolute',
+    left: 12,
+    bottom: -1,
     height: 3,
-    borderRadius: 2,
-    marginTop: 6,
-    backgroundColor: 'transparent',
+    alignItems: 'center',
   },
-  tabUnderlineActive: { backgroundColor: colors.accent },
-  // Le pager occupe tout le reste de l'écran, directement sur l'ivoire.
-  pagerWrap: { flex: 1, marginTop: spacing.sm },
-  // Chaque page du pager occupe la hauteur disponible : les listes défilent
-  // dans leur page, l'état vide se centre.
+  tabIndicator: { width: 36, height: 3, borderRadius: 2, backgroundColor: colors.accent },
+
+  // ---- Pages ----
+  pagerWrap: { flex: 1 },
   pageList: { flex: 1 },
-  // Padding bas généreux : la barre d'onglets flotte au-dessus du contenu.
-  listContent: { paddingVertical: spacing.sm, paddingBottom: spacing.xl },
+  listContent: { paddingTop: 4, paddingBottom: spacing.xl },
   sentContent: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
-  // Contrôle segmenté Reçus / Envoyés : piste en voile café au coin
-  // signature, le segment actif est une pilule corail au texte blanc.
-  dmSegmentWrap: { paddingHorizontal: spacing.md, marginTop: spacing.sm },
+  pageCaption: {
+    fontSize: 14,
+    color: colors.textMuted,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+
+  // Reçus / Envoyés : piste grise, segment actif blanc et en relief, comme
+  // un contrôle segmenté natif.
+  dmSegmentWrap: { paddingHorizontal: spacing.md, paddingTop: 12, paddingBottom: 4 },
   dmSegment: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderBottomRightRadius: 6,
+    borderRadius: 12,
     padding: 3,
   },
-  dmSegmentItem: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
+  dmSegmentItem: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' },
   dmSegmentItemActive: {
-    backgroundColor: colors.accent,
-    borderBottomRightRadius: 6,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.14)' : '#ffffff',
+    ...(isDark
+      ? {}
+      : { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } }),
+    elevation: 1,
   },
-  dmSegmentText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
-  dmSegmentTextActive: { color: colors.textOnAccent, fontWeight: '800' },
-  // Cartes des DMs envoyés : en-tête (avatar, nom, état de lecture), le
-  // message en bulle comme dans la conversation, puis l'attente et « Retirer ».
+  dmSegmentText: { fontSize: 15, fontWeight: '600', color: colors.textMuted },
+  dmSegmentTextActive: { color: colors.primaryDeep, fontWeight: '700' },
+
+  // ---- Rangées ----
+  row: {
+    height: 84,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 16,
+  },
+  rowPressed: { backgroundColor: colors.surface },
+  rowAvatar: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2 },
+  rowAvatarLetter: { fontSize: 24, fontWeight: '700', color: colors.textMuted },
+  noPhoto: { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  rowBadge: { position: 'absolute', bottom: -2, right: -2 },
+  rowDot: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: ALERT_RED,
+    borderWidth: 2.5,
+    borderColor: colors.background,
+  },
+  rowBody: { flex: 1, minWidth: 0 },
+  rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowName: { flexShrink: 1, fontSize: 18, fontWeight: '700', color: colors.primaryDeep },
+  rowSub: { flexShrink: 1, fontSize: 15, color: colors.textMuted, marginTop: 3 },
+  rowTime: { fontSize: 12, color: colors.textMuted },
+  onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success, marginTop: 3 },
+
+  // Actions à droite : pilule « Répondre », rond cœur, étoile.
+  accentPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.accent,
+    borderRadius: radius.full,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  accentPillText: { fontSize: 14, fontWeight: '800', color: colors.textOnAccent },
+  likeBtn: {
+    minWidth: 46,
+    height: 46,
+    paddingHorizontal: 12,
+    borderRadius: 23,
+    flexDirection: 'row',
+    gap: 4,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starBtn: { padding: 4 },
+
+  // ---- DMs envoyés : cartes ----
   sentCard: {
     backgroundColor: colors.cardSolid,
     borderRadius: 20,
@@ -102,18 +156,19 @@ export const styles = StyleSheet.create({
     gap: 12,
     ...shadows.card,
   },
-  sentHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  sentTime: { fontSize: 12.5, color: colors.textMuted, marginTop: 2 },
+  sentHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  // Le message tel qu'il est parti : la même bulle violette que dans la
+  // conversation.
   sentBubble: {
     alignSelf: 'flex-end',
     maxWidth: '88%',
-    backgroundColor: colors.accent,
+    backgroundColor: isDark ? '#4a3c6e' : '#e6dcfa',
     borderRadius: 20,
     borderBottomRightRadius: 6,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  sentBubbleText: { fontSize: 15, lineHeight: 21, color: colors.textOnAccent },
+  sentBubbleText: { fontSize: 15, lineHeight: 21, color: colors.text },
   sentFooter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -127,6 +182,8 @@ export const styles = StyleSheet.create({
   sentStatusText: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: colors.textMuted },
   withdrawBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4 },
   withdrawText: { fontSize: 13, fontWeight: '700', color: colors.danger },
+
+  // ---- Vide ----
   emptyMascot: { marginBottom: spacing.lg },
   emptyText: {
     fontSize: 15,
@@ -134,66 +191,5 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
     maxWidth: 300,
     lineHeight: 22,
-  },
-  // Rangées de liste : posées sur l'ivoire, avatar rond badgé, nom gras,
-  // sous-texte gris, heure ou action à droite, séparées par un trait hairline.
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-  },
-  rowAvatar: { width: 54, height: 54, borderRadius: 27 },
-  rowAvatarLetter: { color: '#ffffff', fontSize: 22, fontWeight: '700' },
-  // Le badge bleu mord sur le coin de l'avatar, posé sur une pastille du fond
-  // pour rester net sur la photo.
-  rowBadge: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    backgroundColor: colors.background,
-    borderRadius: 10,
-    padding: 1,
-  },
-  rowName: { fontSize: 17, fontWeight: '700', color: colors.text },
-  rowSub: { fontSize: 14, color: colors.textMuted, marginTop: 2 },
-  rowTime: { fontSize: 13, color: colors.textMuted },
-  rowRight: { alignItems: 'flex-end', gap: 6 },
-  rowSeparator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginLeft: spacing.md + 54 + spacing.md,
-  },
-  noPhoto: {
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-  onlineDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.success,
-  },
-  // Pilule d'action accent (répondre, liker en retour avec son coût).
-  accentPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.accent,
-    borderRadius: radius.full,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  accentPillText: { fontSize: 13, fontWeight: '800', color: colors.textOnAccent },
-  removeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

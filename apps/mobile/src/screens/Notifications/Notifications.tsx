@@ -1,25 +1,45 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, type Href } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
-import { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { HeaderBackButton, ScreenHeader } from '@/components/ui';
 import {
+  getLikers,
   getMyNotifications,
+  getProfileViews,
+  markActivitySeen,
   markAllNotificationsRead,
   type UserNotification,
 } from '@/services/api';
+import { Photo } from '@/components/Photo';
+import { ProfileDetailModal } from '@/components/ProfileDetailModal';
+import { SortButton, SortSheet, type SortOption } from '@/components/SortSheet';
+import { LikesTeaserRow } from '@/components/LikesTeaserRow';
 import { colors } from '@/theme';
+import { cacheGet, cacheSet } from '@/utils/cache';
 import { haptic } from '@/utils/haptics';
+import { safeBack } from '@/utils/safeBack';
 import { clearUnreadNotices } from '@/utils/noticeSignal';
+import { toggleFavorite, useFavoriteIds } from '@/utils/favoritesStore';
+import type { Liker, ProfileView, ViewableProfile } from '@/types';
 import { styles } from './Notifications.styles';
 
-// Centre de notifications : tout ce que l'équipe Zola a décidé pour toi
-// (photo retirée, vérification, avertissement, signalement traité...), même
-// si le push n'est jamais arrivé ou a été effacé. Ouvrir l'écran marque tout
-// comme lu ; les nouvelles restent signalées par un point rose jusqu'à la
-// prochaine visite.
+// Notifications, ouvertes depuis la cloche de Discussions (et par le
+// toucher d'un push de l'équipe Zola). Trois sortes de lignes :
+//   - les likes reçus : photo nette et point rouge, vers la page Likes ;
+//   - les visites de profil (24 h) : avatar, prénom 👋, « A vu votre
+//     profil », étoile favori ; toucher ouvre la fiche ;
+//   - les messages de l'équipe sur le compte (photo retirée, vérification…).
+// Ouvrir l'écran marque tout comme lu ; le point reste visible pendant la
+// visite.
+
+type SortKey = 'recent' | 'unread' | 'views';
+const SORT_OPTIONS: SortOption<SortKey>[] = [
+  { key: 'recent', label: 'Les plus récentes', icon: 'time-outline' },
+  { key: 'unread', label: 'Non lues d’abord', icon: 'mail-unread-outline' },
+  { key: 'views', label: 'Visites de profil d’abord', icon: 'eye-outline' },
+];
 
 const ICONS: Record<string, { icon: keyof typeof Ionicons.glyphMap; tone: 'rose' | 'green' | 'orange' | 'grey' }> = {
   photo_removed: { icon: 'image', tone: 'orange' },
@@ -44,24 +64,103 @@ function when(iso: string): string {
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 }
 
+type Row =
+  | { kind: 'likes'; key: string; count: number; photo: string | null }
+  | { kind: 'view'; key: string; v: ProfileView; at: string; unread: boolean }
+  | { kind: 'notice'; key: string; n: UserNotification; at: string; unread: boolean };
+
+const ViewRow = React.memo(function ViewRow({
+  v,
+  favorite,
+  onOpen,
+}: {
+  v: ProfileView;
+  favorite: boolean;
+  onOpen: (p: ViewableProfile) => void;
+}) {
+  const photo = v.photos?.[0]?.path;
+  return (
+    <Pressable
+      onPress={() => onOpen(v)}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      accessibilityRole="button"
+    >
+      {photo ? (
+        <Photo path={photo} style={styles.avatar} contentFit="cover" recyclingKey={photo} />
+      ) : (
+        <View style={[styles.avatar, styles.avatarFallback]}>
+          <Text style={styles.avatarLetter}>{v.display_name?.[0]?.toUpperCase() ?? '?'}</Text>
+        </View>
+      )}
+      <View style={styles.body}>
+        <Text style={styles.name} numberOfLines={1}>
+          {v.display_name} 👋
+        </Text>
+        <Text style={styles.sub} numberOfLines={1}>
+          A vu votre profil · {when(v.viewed_at)}
+        </Text>
+      </View>
+      <Pressable
+        onPress={() => toggleFavorite(v.user_id)}
+        hitSlop={12}
+        style={styles.star}
+        accessibilityRole="button"
+        accessibilityLabel={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+      >
+        <Ionicons
+          name={favorite ? 'star' : 'star-outline'}
+          size={26}
+          color={favorite ? colors.gold : colors.textMuted}
+        />
+      </Pressable>
+    </Pressable>
+  );
+});
+
 export default function Notifications() {
   const router = useRouter();
+  const favorites = useFavoriteIds();
   const [items, setItems] = useState<UserNotification[] | null>(null);
+  const [views, setViews] = useState<ProfileView[]>([]);
+  const [likers, setLikers] = useState<Liker[]>([]);
+  // Instant de l'ouverture : ce qui est arrivé après la dernière visite
+  // (read_at vide, ou vue plus récente que la dernière ouverture) garde son
+  // point pendant toute la visite.
+  const [lastOpen, setLastOpen] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [sort, setSort] = useState<SortKey>('recent');
+  const [sortOpen, setSortOpen] = useState(false);
+  const [preview, setPreview] = useState<ViewableProfile | null>(null);
+
+  useEffect(() => {
+    cacheGet<string>('notifications-opened-at').then((at) => {
+      setLastOpen(at ?? '');
+      cacheSet('notifications-opened-at', new Date().toISOString());
+    });
+    cacheGet<Liker[]>('likers').then((c) => c && setLikers((p) => (p.length ? p : c)));
+  }, []);
 
   const load = useCallback(async () => {
-    try {
-      const list = await getMyNotifications();
+    const [list, v, l] = await Promise.all([
+      getMyNotifications().catch(() => null),
+      getProfileViews().catch(() => null),
+      getLikers().catch(() => null),
+    ]);
+    if (v) setViews(v);
+    if (l) {
+      setLikers(l);
+      cacheSet('likers', l);
+    }
+    if (list) {
       setItems(list);
-      if (list.some((n) => !n.read_at)) {
-        // Lu dès que la liste est affichée ; le point rose reste visible
-        // pendant cette visite (on garde la liste telle qu'elle est arrivée).
-        markAllNotificationsRead().catch(() => {});
-      }
-      clearUnreadNotices();
-    } catch {
+      if (list.some((n) => !n.read_at)) markAllNotificationsRead().catch(() => {});
+    } else {
       setItems((prev) => prev ?? []);
     }
+    clearUnreadNotices();
+    // Les visites sont lues ici aussi : la pastille de la cloche (et celle
+    // de la page Vues d'Activité) retombe.
+    markActivitySeen('views').catch(() => {});
   }, []);
 
   useFocusEffect(
@@ -76,18 +175,110 @@ export default function Notifications() {
     setRefreshing(false);
   };
 
+  const rows = useMemo<Row[]>(() => {
+    const isNew = (at: string) => lastOpen !== null && (!lastOpen || at > lastOpen);
+    const list: Row[] = [
+      ...views.map(
+        (v): Row => ({ kind: 'view', key: `v:${v.user_id}`, v, at: v.viewed_at, unread: isNew(v.viewed_at) }),
+      ),
+      ...(items ?? []).map(
+        (n): Row => ({ kind: 'notice', key: `n:${n.id}`, n, at: n.created_at, unread: !n.read_at }),
+      ),
+    ];
+    const rank = (r: Row) =>
+      sort === 'unread'
+        ? r.kind !== 'likes' && r.unread
+          ? 0
+          : 1
+        : sort === 'views'
+          ? r.kind === 'view'
+            ? 0
+            : 1
+          : 0;
+    const at = (r: Row) => (r.kind === 'likes' ? '' : r.at);
+    list.sort((a, b) => rank(a) - rank(b) || (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0));
+    // Les likes restent en tête, comme sur la liste des Discussions.
+    return likers.length
+      ? [
+          { kind: 'likes', key: 'likes', count: likers.length, photo: likers[0]?.photos?.[0]?.path ?? null },
+          ...list,
+        ]
+      : list;
+  }, [views, items, likers, sort, lastOpen]);
+
+  const openLikes = useCallback(() => {
+    router.navigate({ pathname: '/(tabs)/likes', params: { section: 'likers' } });
+  }, [router]);
+
+  const renderItem = useCallback(
+    ({ item }: { item: Row }) => {
+      if (item.kind === 'likes') {
+        return <LikesTeaserRow count={item.count} photo={item.photo} onPress={openLikes} />;
+      }
+      if (item.kind === 'view') {
+        return <ViewRow v={item.v} favorite={favorites.has(item.v.user_id)} onOpen={setPreview} />;
+      }
+      const n = item.n;
+      const look = ICONS[n.type] ?? { icon: 'notifications', tone: 'rose' as const };
+      return (
+        <Pressable
+          style={({ pressed }) => [styles.row, pressed && n.url && styles.rowPressed]}
+          disabled={!n.url}
+          onPress={() => {
+            if (!n.url) return;
+            haptic.tap();
+            router.push(n.url as Href);
+          }}
+        >
+          <View style={[styles.icon, styles[`tone_${look.tone}`]]}>
+            <Ionicons name={look.icon} size={26} color={styles[`ink_${look.tone}`].color} />
+            {item.unread && <View style={styles.redDot} />}
+          </View>
+          <View style={styles.body}>
+            <Text style={styles.name} numberOfLines={2}>
+              {n.title}
+            </Text>
+            <Text style={styles.text}>{n.body}</Text>
+            <Text style={styles.time}>{when(n.created_at)}</Text>
+          </View>
+          {n.url ? <Ionicons name="chevron-forward" size={18} color={colors.textMuted} /> : null}
+        </Pressable>
+      );
+    },
+    [favorites, openLikes, router],
+  );
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScreenHeader title="Notifications" left={<HeaderBackButton />} />
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => safeBack(router)}
+          style={styles.back}
+          accessibilityRole="button"
+          accessibilityLabel="Retour"
+        >
+          <Ionicons name="chevron-back" size={28} color={colors.primaryDeep} />
+        </Pressable>
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          Notifications
+        </Text>
+        <View style={styles.back} />
+      </View>
+      <View style={styles.sortRow}>
+        <SortButton onPress={() => setSortOpen(true)} />
+      </View>
       {items === null ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : (
         <FlatList
-          data={items}
-          keyExtractor={(n) => n.id}
-          contentContainerStyle={items.length ? styles.list : styles.emptyWrap}
+          data={rows}
+          keyExtractor={(r) => r.key}
+          renderItem={renderItem}
+          initialNumToRender={12}
+          windowSize={9}
+          contentContainerStyle={rows.length ? styles.list : styles.emptyWrap}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
           }
@@ -98,43 +289,21 @@ export default function Notifications() {
               </View>
               <Text style={styles.emptyTitle}>Rien de nouveau</Text>
               <Text style={styles.emptyText}>
-                Les messages de l’équipe Zola sur ton compte arriveront ici.
+                Tes likes, les visites de ton profil et les messages de l’équipe Zola arriveront ici.
               </Text>
             </View>
           }
-          renderItem={({ item }) => {
-            const look = ICONS[item.type] ?? { icon: 'notifications', tone: 'rose' as const };
-            return (
-              <Pressable
-                style={({ pressed }) => [styles.card, pressed && item.url && { opacity: 0.75 }]}
-                disabled={!item.url}
-                onPress={() => {
-                  if (!item.url) return;
-                  haptic.tap();
-                  router.push(item.url as Href);
-                }}
-              >
-                <View style={[styles.icon, styles[`tone_${look.tone}`]]}>
-                  <Ionicons name={look.icon} size={20} color={styles[`ink_${look.tone}`].color} />
-                </View>
-                <View style={styles.body}>
-                  <View style={styles.titleRow}>
-                    <Text style={styles.title} numberOfLines={2}>
-                      {item.title}
-                    </Text>
-                    {!item.read_at && <View style={styles.dot} />}
-                  </View>
-                  <Text style={styles.text}>{item.body}</Text>
-                  <Text style={styles.time}>{when(item.created_at)}</Text>
-                </View>
-                {item.url ? (
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                ) : null}
-              </Pressable>
-            );
-          }}
         />
       )}
+
+      <SortSheet
+        visible={sortOpen}
+        options={SORT_OPTIONS}
+        value={sort}
+        onChange={setSort}
+        onClose={() => setSortOpen(false)}
+      />
+      <ProfileDetailModal profile={preview} onClose={() => setPreview(null)} />
     </SafeAreaView>
   );
 }

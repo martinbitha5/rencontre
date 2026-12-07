@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import { useLatestTap } from '@/hooks/useLatestTap';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   FlatList,
   Pressable,
   ScrollView,
@@ -30,7 +31,6 @@ import {
 } from '@/services/api';
 import { InsufficientCoinsModal } from '@/components/coins';
 import { DirectMessageModal } from '@/components/DirectMessageModal';
-import { ZolaMark } from '@/components/ZolaLogo';
 import { Mascot, type MascotVariant } from '@/components/mascot';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { ReplyModal } from './ReplyModal';
@@ -41,6 +41,7 @@ import { useAuth } from '@/providers/auth';
 import { cacheGet, cacheSet } from '@/utils/cache';
 import { prefetchPhotos } from '@/utils/preload';
 import { badgeLabel, useBadges } from '@/utils/badgeSignal';
+import { setFavoriteFlag, toggleFavorite, useFavoriteIds } from '@/utils/favoritesStore';
 import { haptic } from '@/utils/haptics';
 import { useWallet } from '@/providers/wallet';
 import { colors } from '@/theme';
@@ -89,44 +90,303 @@ function EmptyState({
   );
 }
 
-// Avatar rond des rangées de liste : photo ou initiale, badge bleu certifié
-// qui mord sur le coin quand le profil est vérifié.
+// Hauteur fixe d'une rangée (64 d'avatar + 2 × 10 de marge) : la liste
+// connaît la position de chaque ligne sans la mesurer (getItemLayout), le
+// défilement et le saut vers une page restent fluides.
+const ROW_H = 84;
+// Marge latérale de la rangée d'onglets (le trait se calcule dessus).
+const TABS_PAD = 12;
+const rowLayout = (_: unknown, index: number) => ({ length: ROW_H, offset: ROW_H * index, index });
+
+// Réglages communs des listes : rendu par petits paquets, lignes hors écran
+// détachées, rien de plus que ce que l'écran montre.
+const LIST_PERF = {
+  initialNumToRender: 10,
+  maxToRenderPerBatch: 8,
+  windowSize: 7,
+  removeClippedSubviews: true,
+  getItemLayout: rowLayout,
+} as const;
+
+// Fonction stable qui appelle toujours la dernière version de `fn` : les
+// rangées mémoïsées reçoivent des poignées qui ne changent jamais
+// d'identité, un état qui bouge ailleurs ne les redessine pas.
+function useStable<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const ref = useRef(fn);
+  useEffect(() => {
+    ref.current = fn;
+  });
+  return useCallback((...args: A) => ref.current(...args), []);
+}
+
+// Avatar rond des rangées : photo ou initiale, badge bleu certifié qui mord
+// sur le coin quand le profil est vérifié. Même gabarit que Discussions.
 function RowAvatar({
   path,
   name,
   verified,
+  dot,
 }: {
   path?: string | null;
   name?: string | null;
   verified?: boolean;
+  dot?: boolean;
 }) {
   return (
     <View>
       {path ? (
-        <Photo
-          path={path}
-          style={styles.rowAvatar}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-        />
+        <Photo path={path} style={styles.rowAvatar} contentFit="cover" recyclingKey={path} />
       ) : (
         <View style={[styles.rowAvatar, styles.noPhoto]}>
           <Text style={styles.rowAvatarLetter}>{name?.[0]?.toUpperCase() ?? '?'}</Text>
         </View>
       )}
+      {dot && <View style={styles.rowDot} />}
       {verified && (
         <View style={styles.rowBadge}>
-          <VerifiedBadge size={16} />
+          <VerifiedBadge size={18} />
         </View>
       )}
     </View>
   );
 }
 
-// Séparateur hairline entre les rangées, aligné après l'avatar.
-function RowSeparator() {
-  return <View style={styles.rowSeparator} />;
+// Ligne de sous-titre d'une rangée : ville et moment, séparés d'un point.
+function subLine(...parts: (string | null | undefined | false)[]): string {
+  return parts.filter(Boolean).join(' · ');
 }
+
+// En-tête discret d'une page : ce qu'elle contient, en une ligne grise.
+function PageCaption({ text }: { text: string }) {
+  return <Text style={styles.pageCaption}>{text}</Text>;
+}
+
+// Étoile favori à droite d'une rangée.
+function StarButton({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={12}
+      style={({ pressed }) => [styles.starBtn, pressed && { transform: [{ scale: 0.85 }] }]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <Ionicons name={on ? 'star' : 'star-outline'} size={26} color={on ? colors.gold : colors.textMuted} />
+    </Pressable>
+  );
+}
+
+const RequestRow = React.memo(function RequestRow({
+  item,
+  onProfile,
+  onReply,
+}: {
+  item: MatchSummary;
+  onProfile: (m: MatchSummary) => void;
+  onReply: (m: MatchSummary) => void;
+}) {
+  // Une invitation reçue se LIT ici ; elle ne mène pas à l'écran de
+  // conversation : c'est la réponse qui crée le match. La rangée ouvre la
+  // fiche, la pilule ouvre le composeur.
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={() => onProfile(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`Voir le profil de ${item.display_name}`}
+    >
+      <RowAvatar
+        path={item.photo_path}
+        name={item.display_name}
+        verified={item.is_verified}
+        dot={item.unread_count > 0}
+      />
+      <View style={styles.rowBody}>
+        <View style={styles.rowTitleLine}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {item.display_name}
+          </Text>
+          <Text style={styles.rowTime}>{timeAgo(item.last_message_at ?? item.matched_at)}</Text>
+        </View>
+        <Text style={styles.rowSub} numberOfLines={1}>
+          {item.last_message ?? 'Nouveau message'}
+        </Text>
+      </View>
+      <Pressable
+        style={({ pressed }) => [styles.accentPill, pressed && { opacity: 0.8 }]}
+        onPress={() => onReply(item)}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={`Répondre à ${item.display_name}`}
+      >
+        <Text style={styles.accentPillText}>Répondre</Text>
+      </Pressable>
+    </Pressable>
+  );
+});
+
+const SentCard = React.memo(function SentCard({
+  item,
+  onProfile,
+  onWithdraw,
+}: {
+  item: MatchSummary;
+  onProfile: (m: MatchSummary) => void;
+  onWithdraw: (m: MatchSummary) => void;
+}) {
+  const read = item.sent_read === true;
+  // Carte volontairement INERTE : un DM parti se consulte, il ne s'ouvre pas.
+  // Le nom mène à la FICHE, jamais à la conversation ; seule « Retirer »
+  // agit sur l'invitation.
+  return (
+    <View style={styles.sentCard}>
+      <Pressable
+        style={({ pressed }) => [styles.sentHead, pressed && { opacity: 0.6 }]}
+        onPress={() => onProfile(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`Voir le profil de ${item.display_name}`}
+      >
+        <RowAvatar path={item.photo_path} name={item.display_name} verified={item.is_verified} />
+        <View style={styles.rowBody}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {item.display_name}
+          </Text>
+          <Text style={styles.rowSub}>Envoyé {timeAgo(item.last_message_at ?? item.matched_at)}</Text>
+        </View>
+      </Pressable>
+      <View style={styles.sentBubble}>
+        <Text style={styles.sentBubbleText}>{item.last_message ?? 'Message envoyé'}</Text>
+      </View>
+      <View style={styles.sentFooter}>
+        <View style={styles.sentWaiting} accessibilityLabel={read ? 'Message lu' : 'Message reçu'}>
+          <Ionicons name="checkmark-done" size={17} color={read ? READ_BLUE : colors.textMuted} />
+          <Text style={[styles.sentStatusText, read && { color: READ_BLUE }]} numberOfLines={1}>
+            {read ? 'Message lu' : 'Message reçu'}
+          </Text>
+        </View>
+        <Pressable
+          style={({ pressed }) => [styles.withdrawBtn, pressed && { opacity: 0.6 }]}
+          onPress={() => onWithdraw(item)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Retirer le message envoyé à ${item.display_name}`}
+        >
+          <Ionicons name="trash-outline" size={16} color={colors.danger} />
+          <Text style={styles.withdrawText}>Retirer</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+});
+
+const LikerRow = React.memo(function LikerRow({
+  item,
+  likeCost,
+  onOpen,
+  onLikeBack,
+}: {
+  item: Liker;
+  likeCost: string | null;
+  onOpen: (l: Liker) => void;
+  onLikeBack: (l: Liker) => void;
+}) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={() => onOpen(item)}
+      accessibilityRole="button"
+    >
+      <RowAvatar path={item.photos?.[0]?.path} name={item.display_name} verified={item.is_verified} />
+      <View style={styles.rowBody}>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {item.display_name}, {ageFromBirthDate(item.birth_date)}
+        </Text>
+        <Text style={styles.rowSub} numberOfLines={1}>
+          {subLine(item.city_name, `t’a liké ${timeAgo(item.liked_at)}`)}
+        </Text>
+      </View>
+      <Pressable
+        style={({ pressed }) => [styles.likeBtn, pressed && { transform: [{ scale: 0.9 }] }]}
+        onPress={() => onLikeBack(item)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={`Liker ${item.display_name} en retour`}
+      >
+        <Ionicons name="heart" size={22} color={colors.textOnAccent} />
+        {/* Le coût du like en retour n'est annoncé que si le paiement est actif. */}
+        {likeCost && <Text style={styles.accentPillText}>{likeCost}</Text>}
+      </Pressable>
+    </Pressable>
+  );
+});
+
+const ViewRow = React.memo(function ViewRow({
+  item,
+  favorite,
+  onOpen,
+  onStar,
+}: {
+  item: ProfileView;
+  favorite: boolean;
+  onOpen: (v: ProfileView) => void;
+  onStar: (v: ProfileView) => void;
+}) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={() => onOpen(item)}
+      accessibilityRole="button"
+    >
+      <RowAvatar path={item.photos?.[0]?.path} name={item.display_name} verified={item.is_verified} />
+      <View style={styles.rowBody}>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {item.display_name}, {ageFromBirthDate(item.birth_date)} 👋
+        </Text>
+        <Text style={styles.rowSub} numberOfLines={1}>
+          {subLine('A vu ton profil', timeAgo(item.viewed_at))}
+        </Text>
+      </View>
+      <StarButton
+        on={favorite}
+        label={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+        onPress={() => onStar(item)}
+      />
+    </Pressable>
+  );
+});
+
+const FavoriteRow = React.memo(function FavoriteRow({
+  item,
+  onOpen,
+  onRemove,
+}: {
+  item: FavoriteProfile;
+  onOpen: (f: FavoriteProfile) => void;
+  onRemove: (f: FavoriteProfile) => void;
+}) {
+  const online = activeLabel(item.last_active_at);
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={() => onOpen(item)}
+      accessibilityRole="button"
+    >
+      <RowAvatar path={item.photos?.[0]?.path} name={item.display_name} verified={item.is_verified} />
+      <View style={styles.rowBody}>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {item.display_name}, {ageFromBirthDate(item.birth_date)}
+        </Text>
+        <View style={styles.onlineRow}>
+          {online === 'En ligne' && <View style={styles.onlineDot} />}
+          <Text style={styles.rowSub} numberOfLines={1}>
+            {subLine(item.city_name, online)}
+          </Text>
+        </View>
+      </View>
+      <StarButton on label="Retirer des favoris" onPress={() => onRemove(item)} />
+    </Pressable>
+  );
+});
 
 export default function Activity() {
   const router = useRouter();
@@ -410,11 +670,14 @@ export default function Activity() {
   };
 
   const unfavorite = async (profile: FavoriteProfile) => {
+    haptic.select();
     setFavorites((prev) => prev.filter((f) => f.user_id !== profile.user_id));
+    setFavoriteFlag(profile.user_id, false);
     try {
       await removeFavorite(profile.user_id);
     } catch {
       setFavorites((prev) => [profile, ...prev]);
+      setFavoriteFlag(profile.user_id, true);
     }
   };
 
@@ -473,11 +736,44 @@ export default function Activity() {
     setSection((prev) => (prev === next ? prev : next));
   }, []);
 
+  // Défilement horizontal du pager, lu par le trait des onglets.
+  const [scrollX] = useState(() => new Animated.Value(0));
+  const favoriteIds = useFavoriteIds();
+  // Poignées stables pour les rangées mémoïsées.
+  const openMatchProfileS = useStable(openMatchProfile);
+  const withdrawDmS = useStable(withdrawDm);
+  const doLikeBackS = useStable(doLikeBack);
+  const unfavoriteS = useStable(unfavorite);
+  // Étoile d'une visite : le favori part au serveur, puis la page Favoris
+  // se relit pour l'accueillir (ou le retirer).
+  const starViewS = useStable((v: ProfileView) => {
+    toggleFavorite(v.user_id).then(() =>
+      getFavorites()
+        .then(setFavorites)
+        .catch(() => {}),
+    );
+  });
+
   const goToSection = (key: Section) => {
     haptic.select();
     setSection(key);
     pagerRef.current?.scrollTo({ x: SECTIONS.indexOf(key) * width, animated: true });
   };
+
+  // Ouverture demandée depuis un autre écran (bulle « Likes » de
+  // Discussions, ligne de likes des Notifications) : /likes?section=likers.
+  // Le paramètre est consommé une fois, puis effacé, pour que revenir sur
+  // l'onglet ne ramène pas de force sur cette page.
+  const { section: wanted } = useLocalSearchParams<{ section?: string }>();
+  useEffect(() => {
+    if (loading || !wanted || !SECTIONS.includes(wanted as Section)) return;
+    const key = wanted as Section;
+    requestAnimationFrame(() => {
+      setSection(key);
+      pagerRef.current?.scrollTo({ x: SECTIONS.indexOf(key) * width, animated: false });
+    });
+    router.setParams({ section: undefined });
+  }, [wanted, loading, width, router]);
 
   if (loading) {
     return (
@@ -493,394 +789,224 @@ export default function Activity() {
     { key: 'views', label: 'Vues', count: badges.views },
     { key: 'favorites', label: 'Favoris', count: 0 },
   ];
+  // Trait sous l'onglet actif : il suit le doigt pendant le balayage du
+  // pager (Animated natif, aucun aller-retour JS), au lieu de sauter une
+  // fois la page posée.
+  const tabW = (width - TABS_PAD * 2) / tabs.length;
+  const indicatorX = scrollX.interpolate({
+    inputRange: [0, width * (tabs.length - 1)],
+    outputRange: [0, tabW * (tabs.length - 1)],
+    extrapolate: 'clamp',
+  });
+  const pageList = dmView === 'received' ? requests : sent;
 
   return (
     <SafeAreaView edges={['top']} style={styles.root}>
-      {/* En-tête éditorial Velours : grand titre café aligné à gauche sur
-          l'ivoire, filigrane d'empreinte qui déborde du coin haut droit. */}
       <View style={styles.header}>
-        <View style={styles.watermark} pointerEvents="none">
-          <ZolaMark size={84} color={colors.primaryDeep} />
-        </View>
         <Text style={styles.headerTitle}>Activité</Text>
-        {/* Onglets texte sous le titre, posés sur l'ivoire : actif en encre
-            café avec un trait souligné corail arrondi centré sous le libellé,
-            inactifs gris. La rangée défile horizontalement si elle dépasse. */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabs}
-        >
+        <View style={styles.tabs}>
           {tabs.map((t) => {
             const active = section === t.key;
             return (
-              <Pressable key={t.key} style={styles.tab} onPress={() => goToSection(t.key)}>
-                <View style={styles.tabLabelRow}>
-                  <Text style={active ? styles.tabTextActive : styles.tabText}>{t.label}</Text>
-                  {/* Nouveautés de la page : pastille rose comme sur l'onglet. */}
-                  {t.count > 0 && (
-                    <View style={styles.tabCount}>
-                      <Text style={styles.tabCountText}>{badgeLabel(t.count)}</Text>
-                    </View>
-                  )}
-                </View>
-                <View style={[styles.tabUnderline, active && styles.tabUnderlineActive]} />
+              <Pressable
+                key={t.key}
+                style={styles.tab}
+                onPress={() => goToSection(t.key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={t.count > 0 ? `${t.label}, ${t.count} nouveau(x)` : t.label}
+              >
+                <Text style={active ? styles.tabTextActive : styles.tabText}>{t.label}</Text>
+                {t.count > 0 && (
+                  <View style={styles.tabCount}>
+                    <Text style={styles.tabCountText}>{badgeLabel(t.count)}</Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
-        </ScrollView>
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.tabIndicatorTrack, { width: tabW, transform: [{ translateX: indicatorX }] }]}
+          >
+            <View style={styles.tabIndicator} />
+          </Animated.View>
+        </View>
       </View>
 
       <View style={styles.pagerWrap}>
         {/* Les quatre pages défilent au balayage horizontal ; toucher un
-            onglet amène à la même page. Toutes les pages restent montées :
-            les listes sont déjà chargées, changer d'onglet est instantané. */}
-        <ScrollView
+            onglet amène à la même page. Toutes restent montées : les listes
+            sont déjà chargées, changer de page est instantané. */}
+        <Animated.ScrollView
           ref={pagerRef}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
-          contentOffset={{ x: SECTIONS.indexOf('requests') * width, y: 0 }}
+          scrollEventThrottle={16}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+            useNativeDriver: true,
+          })}
           // contentOffset initial n'est pas fiable sur Android : on cale la
           // page de départ à la première mise en page, sans animation.
           onLayout={() => {
             if (didInitScroll.current) return;
             didInitScroll.current = true;
-            pagerRef.current?.scrollTo({
-              x: SECTIONS.indexOf('requests') * width,
-              animated: false,
-            });
+            pagerRef.current?.scrollTo({ x: SECTIONS.indexOf(section) * width, animated: false });
           }}
-          onMomentumScrollEnd={(e) =>
-            syncSection(Math.round(e.nativeEvent.contentOffset.x / width))
-          }
+          onMomentumScrollEnd={(e) => syncSection(Math.round(e.nativeEvent.contentOffset.x / width))}
         >
-        <View style={{ width }}>
-          {/* Page DMs : Reçus / Envoyés,  Envoyés = les
-              invitations payantes que j'ai initiées, en attente de réponse ;
-              elles deviennent des conversations dans Discussions dès que la
-              personne répond. */}
-          <View style={styles.dmSegmentWrap}>
-            <View style={styles.dmSegment}>
-              {(
-                [
-                  { key: 'received', label: 'Reçus' },
-                  { key: 'sent', label: 'Envoyés' },
-                ] as { key: 'received' | 'sent'; label: string }[]
-              ).map((o) => {
-                const active = dmView === o.key;
-                return (
-                  <Pressable
-                    key={o.key}
-                    style={[styles.dmSegmentItem, active && styles.dmSegmentItemActive]}
-                    onPress={() => {
-                      haptic.select();
-                      setDmView(o.key);
-                    }}
-                  >
-                    <Text style={[styles.dmSegmentText, active && styles.dmSegmentTextActive]}>
-                      {o.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+          {/* ---- DMs : Reçus / Envoyés ---- */}
+          <View style={{ width }}>
+            <View style={styles.dmSegmentWrap}>
+              <View style={styles.dmSegment}>
+                {(
+                  [
+                    { key: 'received', label: 'Reçus', n: requests.length },
+                    { key: 'sent', label: 'Envoyés', n: sent.length },
+                  ] as { key: 'received' | 'sent'; label: string; n: number }[]
+                ).map((o) => {
+                  const active = dmView === o.key;
+                  return (
+                    <Pressable
+                      key={o.key}
+                      style={[styles.dmSegmentItem, active && styles.dmSegmentItemActive]}
+                      onPress={() => {
+                        haptic.select();
+                        setDmView(o.key);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.dmSegmentText, active && styles.dmSegmentTextActive]}>
+                        {o.label}
+                        {o.n > 0 ? ` (${o.n})` : ''}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
+            {pageList.length === 0 ? (
+              <EmptyState
+                variant="dm"
+                text={
+                  dmView === 'received'
+                    ? 'Lorsque d’autres profils t’enverront des DM, tu les verras ici.'
+                    : 'Tu n’as pas encore envoyé de DM. Envoie des DM pour entrer rapidement en contact avec d’autres profils.'
+                }
+              />
+            ) : dmView === 'received' ? (
+              <FlatList
+                data={requests}
+                keyExtractor={(m) => m.match_id}
+                style={styles.pageList}
+                contentContainerStyle={styles.listContent}
+                {...LIST_PERF}
+                renderItem={({ item }) => (
+                  <RequestRow item={item} onProfile={openMatchProfileS} onReply={setReplyTarget} />
+                )}
+              />
+            ) : (
+              <FlatList
+                data={sent}
+                keyExtractor={(m) => m.match_id}
+                style={styles.pageList}
+                contentContainerStyle={styles.sentContent}
+                initialNumToRender={6}
+                windowSize={7}
+                renderItem={({ item }) => (
+                  <SentCard item={item} onProfile={openMatchProfileS} onWithdraw={withdrawDmS} />
+                )}
+              />
+            )}
           </View>
-          {(dmView === 'received' ? requests : sent).length === 0 ? (
-            <EmptyState
-              variant="dm"
-              text={
-                dmView === 'received'
-                  ? 'Lorsque d’autres profils t’enverront des DM, tu les verras ici.'
-                  : 'Tu n’as pas encore envoyé de DM. Envoie des DM pour entrer rapidement en contact avec d’autres profils.'
-              }
-            />
-          ) : dmView === 'received' ? (
-            <FlatList
-              data={requests}
-              keyExtractor={(m) => m.match_id}
-              style={styles.pageList}
-              contentContainerStyle={styles.listContent}
-              ItemSeparatorComponent={RowSeparator}
-              renderItem={({ item }) => (
-                // Une invitation reçue se LIT ici ; elle ne mène pas à l'écran
-                // de conversation. Tant que personne n'a répondu, il n'y a pas
-                // de conversation : c'est la réponse qui crée le match. Le nom
-                // ouvre la fiche, la pilule ouvre le composeur, l'aperçu du
-                // message ne fait rien.
-                <View style={styles.row}>
-                  <RowAvatar
-                    path={item.photo_path}
-                    name={item.display_name}
-                    verified={item.is_verified}
-                  />
-                  <Pressable
-                    style={({ pressed }) => [
-                      { flex: 1, minWidth: 0 },
-                      pressed && { opacity: 0.6 },
-                    ]}
-                    onPress={() => openMatchProfile(item)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Voir le profil de ${item.display_name}`}
-                  >
-                    <Text style={styles.rowName} numberOfLines={1}>
-                      {item.display_name}
-                    </Text>
-                    <Text style={styles.rowSub} numberOfLines={1}>
-                      {item.last_message ?? 'Nouveau message'}
-                    </Text>
-                  </Pressable>
-                  <View style={styles.rowRight}>
-                    <Text style={styles.rowTime}>
-                      {timeAgo(item.last_message_at ?? item.matched_at)}
-                    </Text>
-                    <Pressable
-                      style={({ pressed }) => [styles.accentPill, pressed && { opacity: 0.8 }]}
-                      onPress={() => setReplyTarget(item)}
-                      hitSlop={6}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Répondre à ${item.display_name}`}
-                    >
-                      <Text style={styles.accentPillText}>Répondre</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
-            />
-          ) : (
-            /* Envoyés : cartes — avatar badgé, « Envoyé il y a X »,
-               le message, puis l'état de lecture et la corbeille. */
-            <FlatList
-              data={sent}
-              keyExtractor={(m) => m.match_id}
-              style={styles.pageList}
-              contentContainerStyle={styles.sentContent}
-              renderItem={({ item }) => (
-                // Carte volontairement INERTE : un DM parti se consulte, il ne
-                // s'ouvre pas. L'appui menait à l'écran de conversation, ce qui
-                // rendait un fil complet accessible sans payer le message
-                // suivant. Seule la corbeille reste active.
-                <View style={styles.sentCard}>
-                  <View style={styles.sentHead}>
-                    <RowAvatar
-                      path={item.photo_path}
-                      name={item.display_name}
-                      verified={item.is_verified}
-                    />
-                    {/* Seule zone active de la carte avec « Retirer » : le nom
-                        mène à la FICHE, jamais à la conversation. Consulter
-                        quelqu'un et lui écrire sont deux choses distinctes, et
-                        seule la seconde se paie. Le message, lui, reste inerte. */}
-                    <Pressable
-                      style={({ pressed }) => [{ flex: 1, minWidth: 0 }, pressed && { opacity: 0.6 }]}
-                      onPress={() => openMatchProfile(item)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Voir le profil de ${item.display_name}`}
-                    >
-                      <Text style={styles.rowName} numberOfLines={1}>
-                        {item.display_name}
-                      </Text>
-                      <Text style={styles.sentTime}>
-                        Envoyé {timeAgo(item.last_message_at ?? item.matched_at)}
-                      </Text>
-                    </Pressable>
-                  </View>
-                  {/* Le message tel qu'il est parti : une bulle comme dans la
-                      conversation, alignée à droite. */}
-                  <View style={styles.sentBubble}>
-                    <Text style={styles.sentBubbleText}>{item.last_message ?? 'Message envoyé'}</Text>
-                  </View>
-                  <View style={styles.sentFooter}>
-                    {/* Deux coches : grises quand le message est arrivé, bleues
-                        dès que la personne l'a lu. */}
-                    <View
-                      style={styles.sentWaiting}
-                      accessibilityLabel={item.sent_read === true ? 'Message lu' : 'Message reçu'}
-                    >
-                      <Ionicons
-                        name="checkmark-done"
-                        size={17}
-                        color={item.sent_read === true ? READ_BLUE : colors.textMuted}
-                      />
-                      <Text
-                        style={[styles.sentStatusText, item.sent_read === true && { color: READ_BLUE }]}
-                        numberOfLines={1}
-                      >
-                        {item.sent_read === true ? 'Message lu' : 'Message reçu'}
-                      </Text>
-                    </View>
-                    <Pressable
-                      style={({ pressed }) => [styles.withdrawBtn, pressed && { opacity: 0.6 }]}
-                      onPress={() => withdrawDm(item)}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Retirer le message envoyé à ${item.display_name}`}
-                    >
-                      <Ionicons name="trash-outline" size={16} color={colors.danger} />
-                      <Text style={styles.withdrawText}>Retirer</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
-            />
-          )}
-        </View>
 
-        <View style={{ width }}>
-          {/* Page Likes : rangées blanches, avatar badgé, like retour en
-              pilule accent avec son coût. */}
-          {likers.length === 0 ? (
-            <EmptyState
-              variant="likes"
-              text="Personne pour l'instant. Les likes reçus restent ici 7 jours, continue à liker."
-            />
-          ) : (
-            <FlatList
-              data={likers}
-              keyExtractor={(l) => l.user_id}
-              style={styles.pageList}
-              contentContainerStyle={styles.listContent}
-              ItemSeparatorComponent={RowSeparator}
-              renderItem={({ item }) => (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.row,
-                    pressed && { backgroundColor: colors.surface },
-                  ]}
-                  onPress={() => setLikerDetail(item)}
-                >
-                  <RowAvatar
-                    path={item.photos?.[0]?.path}
-                    name={item.display_name}
-                    verified={item.is_verified}
+          {/* ---- Likes ---- */}
+          <View style={{ width }}>
+            {likers.length === 0 ? (
+              <EmptyState
+                variant="likes"
+                text="Personne pour l'instant. Les likes reçus restent ici 7 jours, continue à liker."
+              />
+            ) : (
+              <FlatList
+                data={likers}
+                keyExtractor={(l) => l.user_id}
+                style={styles.pageList}
+                contentContainerStyle={styles.listContent}
+                ListHeaderComponent={
+                  <PageCaption
+                    text={`${likers.length} ${likers.length > 1 ? 'personnes t’ont liké' : 'personne t’a liké'} · un cœur et c’est un match`}
                   />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowName} numberOfLines={1}>
-                      {item.display_name}, {ageFromBirthDate(item.birth_date)}
-                    </Text>
-                    <Text style={styles.rowSub} numberOfLines={1}>
-                      {timeAgo(item.liked_at)}
-                    </Text>
-                  </View>
-                  <Pressable
-                    style={styles.accentPill}
-                    onPress={() => doLikeBack(item)}
-                    hitSlop={6}
-                  >
-                    <Ionicons name="heart" size={16} color={colors.textOnAccent} />
-                    {/* Le coût du like en retour n'a plus lieu d'être annoncé
-                        quand il ne coûte rien : reste le cœur. */}
-                    {PAYMENTS_ENABLED && (
-                      <Text style={styles.accentPillText}>
-                        {formatCoins(costs.like_back_cost)}
-                      </Text>
-                    )}
-                  </Pressable>
-                </Pressable>
-              )}
-            />
-          )}
-        </View>
-
-        <View style={{ width }}>
-          {/* Page Vues : rangées blanches, heure de la visite à droite. */}
-          {views.length === 0 ? (
-            <EmptyState
-              variant="views"
-              text="Personne n'a ouvert ton profil ces dernières 24 heures. Complète tes photos pour attirer les regards."
-            />
-          ) : (
-            <FlatList
-              data={views}
-              keyExtractor={(v) => v.user_id}
-              style={styles.pageList}
-              contentContainerStyle={styles.listContent}
-              ItemSeparatorComponent={RowSeparator}
-              renderItem={({ item }) => (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.row,
-                    pressed && { backgroundColor: colors.surface },
-                  ]}
-                  onPress={() => setViewDetail(item)}
-                >
-                  <RowAvatar
-                    path={item.photos?.[0]?.path}
-                    name={item.display_name}
-                    verified={item.is_verified}
+                }
+                {...LIST_PERF}
+                getItemLayout={undefined}
+                renderItem={({ item }) => (
+                  <LikerRow
+                    item={item}
+                    likeCost={PAYMENTS_ENABLED ? formatCoins(costs.like_back_cost) : null}
+                    onOpen={setLikerDetail}
+                    onLikeBack={doLikeBackS}
                   />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowName} numberOfLines={1}>
-                      {item.display_name}, {ageFromBirthDate(item.birth_date)}
-                    </Text>
-                    <Text style={styles.rowSub} numberOfLines={1}>
-                      A consulté ton profil
-                    </Text>
-                  </View>
-                  <Text style={styles.rowTime}>{timeAgo(item.viewed_at)}</Text>
-                </Pressable>
-              )}
-            />
-          )}
-        </View>
+                )}
+              />
+            )}
+          </View>
 
-        <View style={{ width }}>
-          {/* Page Favoris : rangées blanches, présence en sous-texte, retrait
-              par la croix à droite. */}
-          {favorites.length === 0 ? (
-            <EmptyState
-              variant="favorites"
-              text="Aucun favori. Appuie sur l'étoile d'un profil dans Rencontres pour le garder ici. Personne ne sait que tu l'as mis en favori."
-            />
-          ) : (
-            <FlatList
-              data={favorites}
-              keyExtractor={(f) => f.user_id}
-              style={styles.pageList}
-              contentContainerStyle={styles.listContent}
-              ItemSeparatorComponent={RowSeparator}
-              renderItem={({ item }) => {
-                const online = activeLabel(item.last_active_at);
-                return (
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.row,
-                      pressed && { backgroundColor: colors.surface },
-                    ]}
-                    onPress={() => setFavoriteDetail(item)}
-                  >
-                    <RowAvatar
-                      path={item.photos?.[0]?.path}
-                      name={item.display_name}
-                      verified={item.is_verified}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rowName} numberOfLines={1}>
-                        {item.display_name}, {ageFromBirthDate(item.birth_date)}
-                      </Text>
-                      {!!online && (
-                        <View style={styles.onlineRow}>
-                          {online === 'En ligne' && <View style={styles.onlineDot} />}
-                          <Text style={styles.rowSub} numberOfLines={1}>
-                            {online}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <Pressable
-                      style={styles.removeBtn}
-                      onPress={() => unfavorite(item)}
-                      hitSlop={8}
-                    >
-                      <Ionicons name="close" size={16} color={colors.textMuted} />
-                    </Pressable>
-                  </Pressable>
-                );
-              }}
-            />
-          )}
-        </View>
-        </ScrollView>
+          {/* ---- Vues ---- */}
+          <View style={{ width }}>
+            {views.length === 0 ? (
+              <EmptyState
+                variant="views"
+                text="Personne n'a ouvert ton profil ces dernières 24 heures. Complète tes photos pour attirer les regards."
+              />
+            ) : (
+              <FlatList
+                data={views}
+                keyExtractor={(v) => v.user_id}
+                style={styles.pageList}
+                contentContainerStyle={styles.listContent}
+                ListHeaderComponent={<PageCaption text="Les visites de ton profil ces dernières 24 heures" />}
+                {...LIST_PERF}
+                getItemLayout={undefined}
+                renderItem={({ item }) => (
+                  <ViewRow
+                    item={item}
+                    favorite={favoriteIds.has(item.user_id)}
+                    onOpen={setViewDetail}
+                    onStar={starViewS}
+                  />
+                )}
+              />
+            )}
+          </View>
+
+          {/* ---- Favoris ---- */}
+          <View style={{ width }}>
+            {favorites.length === 0 ? (
+              <EmptyState
+                variant="favorites"
+                text="Aucun favori. Appuie sur l'étoile d'un profil pour le garder ici. Personne ne sait que tu l'as mis en favori."
+              />
+            ) : (
+              <FlatList
+                data={favorites}
+                keyExtractor={(f) => f.user_id}
+                style={styles.pageList}
+                contentContainerStyle={styles.listContent}
+                ListHeaderComponent={
+                  <PageCaption text={`${favorites.length}/10 · privé, personne ne le sait`} />
+                }
+                {...LIST_PERF}
+                getItemLayout={undefined}
+                renderItem={({ item }) => (
+                  <FavoriteRow item={item} onOpen={setFavoriteDetail} onRemove={unfavoriteS} />
+                )}
+              />
+            )}
+          </View>
+        </Animated.ScrollView>
       </View>
 
       {/* Détail d'un profil qui m'a liké : like retour payant (gratuit tant

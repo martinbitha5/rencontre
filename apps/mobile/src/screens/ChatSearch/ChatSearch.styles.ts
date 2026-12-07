@@ -1,0 +1,45 @@
+import { StyleSheet } from 'react-native';
+import { colors, isDark } from '@/theme';
+
+export const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: { flex: 1, fontSize: 17, color: colors.text, paddingVertical: 6 },
+  cancel: { fontSize: 17, color: colors.primaryDeep },
+  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40, paddingBottom: 160 },
+  emptyText: { fontSize: 17, lineHeight: 24, textAlign: 'center', color: colors.textMuted },
+  section: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 6,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 9 },
+  rowPressed: { backgroundColor: colors.surface },
+  avatar: { width: 48, height: 48, borderRadius: 24 },
+  avatarFallback: { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  avatarLetter: { fontSize: 18, fontWeight: '700', color: colors.textMuted },
+  body: { flex: 1, minWidth: 0 },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: colors.primaryDeep },
+  time: { fontSize: 12, color: colors.textMuted },
+  preview: { marginTop: 2, fontSize: 15, color: colors.textMuted },
+  hl: {
+    color: colors.primaryDeep,
+    fontWeight: '700',
+    backgroundColor: isDark ? 'rgba(253,38,122,0.25)' : '#ffe1ea',
+  },
+});

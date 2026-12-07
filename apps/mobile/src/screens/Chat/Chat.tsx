@@ -73,9 +73,10 @@ import { setActiveChatMatchId } from '@/services/notifications';
 import { haptic } from '@/utils/haptics';
 import { prefetchVoice, voicePlayUri } from '@/utils/voiceCache';
 import { realtimeChannel, supabase } from '@/services/supabase';
-import { colors, keyboardAppearance, spacing } from '@/theme';
+import { colors, isDark, keyboardAppearance, spacing } from '@/theme';
 import {
   activeLabel,
+  ageFromBirthDate,
   timeAgo,
   type MatchSummary,
   type Message,
@@ -86,6 +87,9 @@ import { afterInteractions } from '@/utils/afterInteractions';
 import { styles } from './Chat.styles';
 import { safeBack } from '@/utils/safeBack';
 import { Photo } from '@/components/Photo';
+import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
+import { toggleFavorite, useFavoriteIds } from '@/utils/favoritesStore';
+import { prefetchPhotos } from '@/utils/preload';
 
 const REACTION_EMOJIS = ['❤️', '😂', '😍', '😮', '😢', '👍'];
 
@@ -201,8 +205,10 @@ function VoiceBubble({
   useEffect(() => {
     prefetchVoice(path);
   }, [path]);
-  const fg = mine ? '#ffffff' : colors.text;
-  const dim = mine ? 'rgba(255,255,255,0.45)' : 'rgba(127,110,125,0.45)';
+  // Bulle envoyée violet pastel, bulle reçue gris clair : le texte est
+  // sombre sur les deux, l'onde aussi.
+  const fg = colors.text;
+  const dim = mine ? (isDark ? 'rgba(255,255,255,0.35)' : 'rgba(36,38,42,0.28)') : 'rgba(127,110,125,0.45)';
 
   // La note vocale met la musique de la personne en pause le temps de
   // jouer, puis la lui rend : focus pris avant play(), rendu dès que la
@@ -595,24 +601,6 @@ function cornerStyle(mine: boolean, pos: GroupPos) {
       };
 }
 
-// Petite photo ronde de l'autre personne, posée au pied de sa grappe.
-function TinyAvatar({ path, name, size }: { path?: string; name?: string; size: number }) {
-  return path ? (
-    <Photo
-      path={path}
-      style={{ width: size, height: size, borderRadius: size / 2 }}
-      contentFit="cover"
-      cachePolicy="memory-disk"
-    />
-  ) : (
-    <View style={[styles.tinyFallback, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Text style={[styles.tinyFallbackText, { fontSize: size * 0.45 }]}>
-        {name?.[0]?.toUpperCase() ?? '?'}
-      </Text>
-    </View>
-  );
-}
-
 // Texte court d'un message cité : son texte, ou la nature du média.
 function quotePreview(m: Message): string {
   if (m.deleted_at) return 'Message supprimé';
@@ -688,7 +676,6 @@ const MessageRow = React.memo(function MessageRow({
   pos,
   msgReactions,
   status,
-  otherPhoto,
   otherName,
   onLongPress,
   onOpenImage,
@@ -696,8 +683,12 @@ const MessageRow = React.memo(function MessageRow({
   repliedMine,
   onReply,
   onOpenQuote,
+  onReport,
 }: {
   item: Message;
+  // Message reçu qui contient un numéro, un lien ou un réseau social : le
+  // lien discret « Signaler » s'affiche dessous (arnaques, sollicitations).
+  onReport?: () => void;
   mine: boolean;
   // Message cité par celui-ci (déjà chargé), et s'il est de moi.
   replied: Message | null;
@@ -710,7 +701,6 @@ const MessageRow = React.memo(function MessageRow({
   msgReactions: Reaction[];
   // État sous mon dernier message : envoi, envoyé, ou vu.
   status: 'pending' | 'sent' | 'seen' | null;
-  otherPhoto?: string;
   otherName?: string;
   onLongPress: (m: Message, rect: BubbleRect | null) => void;
   onOpenImage: (url: string) => void;
@@ -736,7 +726,6 @@ const MessageRow = React.memo(function MessageRow({
   const isMedia =
     !deleted && item.media_path && (item.kind === 'image' || item.kind === 'video');
   const bigEmoji = !deleted && item.kind === 'text' && isEmojiOnly(item.content);
-  const tail = pos === 'single' || pos === 'last';
   const grouped = pos === 'middle' || pos === 'last';
 
   const who = otherName ?? 'Ton match';
@@ -801,12 +790,6 @@ const MessageRow = React.memo(function MessageRow({
       {!!stamp && <Text style={styles.stamp}>{stamp}</Text>}
       <SwipeToReply onReply={() => !deleted && onReply(item)}>
         <View style={[styles.msgLine, mine ? styles.msgLineMine : styles.msgLineTheirs]}>
-          {/* Colonne avatar : la photo n'apparaît qu'au pied de la grappe. */}
-          {!mine && (
-            <View style={styles.avatarCol}>
-              {tail && <TinyAvatar path={otherPhoto} name={otherName} size={28} />}
-            </View>
-          )}
           <View style={mine ? styles.msgColMine : styles.msgColTheirs}>
             {quote}
             <Pressable
@@ -857,9 +840,22 @@ const MessageRow = React.memo(function MessageRow({
       </SwipeToReply>
       {/* Sous mon dernier message : la photo de l'autre quand c'est lu,
           sinon depuis quand c'est parti. */}
+      {onReport && (
+        <Pressable
+          onPress={onReport}
+          hitSlop={8}
+          style={styles.reportLink}
+          accessibilityRole="button"
+          accessibilityLabel="Signaler ce message"
+        >
+          <Ionicons name="flag" size={14} color={colors.textMuted} />
+          <Text style={styles.reportLinkText}>Signaler</Text>
+        </Pressable>
+      )}
       {status === 'seen' ? (
         <View style={styles.seenRow}>
-          <TinyAvatar path={otherPhoto} name={otherName} size={16} />
+          <Ionicons name="checkmark-done" size={16} color={colors.text} />
+          <Text style={styles.seenText}>Vu</Text>
         </View>
       ) : status ? (
         <Text style={styles.statusText}>
@@ -1101,13 +1097,26 @@ const ChatComposer = React.memo(function ChatComposer({
             ref={inputRef}
             keyboardAppearance={keyboardAppearance}
             style={styles.input}
-            placeholder="Message"
+            placeholder="Votre message…"
             placeholderTextColor={colors.textMuted}
             value={draft}
             onChangeText={setDraft}
             multiline
             maxLength={2000}
           />
+          {/* Emoji : ouvre le clavier, où se trouve le sélecteur d'emojis
+              du système (aucune palette maison à charger). */}
+          {!hasText && !editing && (
+            <Pressable
+              onPress={() => inputRef.current?.focus()}
+              pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
+              hitSlop={8}
+              style={({ pressed }) => [styles.inPillBtn, pressed && { opacity: 0.5 }]}
+              accessibilityLabel="Écrire un emoji"
+            >
+              <Ionicons name="happy-outline" size={24} color={colors.text} />
+            </Pressable>
+          )}
           {!hasText && !editing && (
             <Pressable
               onPress={onStartRecording}
@@ -1144,6 +1153,93 @@ const ChatComposer = React.memo(function ChatComposer({
             size={hasText ? 24 : 28}
             color={colors.accent}
           />
+        </Pressable>
+      </View>
+    </View>
+  );
+});
+
+// Coordonnées qui font sortir de l'app : numéro de téléphone (8 chiffres ou
+// plus, espaces et tirets permis), lien, ou pseudo @ de réseau social. Le
+// simple nom d'un réseau (« mon WhatsApp ») ne suffit pas : seule la
+// coordonnée elle-même porte le lien, comme sur la maquette. Un message
+// reçu qui en contient porte un lien « Signaler » discret : c'est le
+// terrain des arnaques et des sollicitations.
+const CONTACT_RE = /(\+?\d[\d\s.-]{7,}\d)|(https?:\/\/|www\.)|(^|\s)@[a-z0-9._]{3,}/i;
+
+function matchedAgo(iso: string | null): string | null {
+  if (!iso) return null;
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (days < 1) return 'Match aujourd’hui';
+  if (days === 1) return 'Match hier';
+  if (days < 30) return `Match il y a ${days} jours`;
+  const months = Math.floor(days / 30);
+  return months < 12 ? `Match il y a ${months} mois` : 'Match il y a plus d’un an';
+}
+
+// Carte du profil matché, tout en haut du fil : ses photos en cartes
+// verticales qui défilent, puis prénom, âge, ville et date du match. Toucher
+// la carte (ou la flèche) ouvre la fiche complète.
+const MatchProfileCard = React.memo(function MatchProfileCard({
+  profile,
+  matchedAt,
+  onOpen,
+}: {
+  profile: ViewableProfile;
+  matchedAt: string | null;
+  onOpen: () => void;
+}) {
+  const age = profile.birth_date ? ageFromBirthDate(profile.birth_date) : null;
+  const since = matchedAgo(matchedAt);
+  return (
+    <View style={styles.matchCard}>
+      <View style={styles.matchCardRow}>
+        <FlatList
+          horizontal
+          data={profile.photos}
+          keyExtractor={(p) => p.id}
+          showsHorizontalScrollIndicator={false}
+          style={styles.matchPhotos}
+          contentContainerStyle={styles.matchPhotosContent}
+          initialNumToRender={3}
+          renderItem={({ item }) => (
+            <Pressable onPress={onOpen} accessibilityLabel="Voir le profil">
+              <Photo
+                path={item.path}
+                variant="full"
+                style={styles.matchPhoto}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                transition={120}
+              />
+            </Pressable>
+          )}
+        />
+        <Pressable
+          onPress={onOpen}
+          style={({ pressed }) => [styles.matchInfo, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`Voir le profil de ${profile.display_name}`}
+        >
+          <View style={{ flex: 1 }}>
+            <View style={styles.matchNameLine}>
+              {profile.is_verified && <VerifiedBadge size={22} />}
+              <Text style={styles.matchName} numberOfLines={1}>
+                {profile.display_name}
+                {age !== null ? `, ${age}` : ''}
+              </Text>
+            </View>
+            {!!profile.city_name && (
+              <View style={styles.matchMetaLine}>
+                <Ionicons name="location" size={16} color={colors.text} />
+                <Text style={styles.matchCity} numberOfLines={1}>
+                  {profile.city_name}
+                </Text>
+              </View>
+            )}
+            {!!since && <Text style={styles.matchSince}>{since}</Text>}
+          </View>
+          <Ionicons name="chevron-forward" size={22} color={colors.textMuted} />
         </Pressable>
       </View>
     </View>
@@ -1290,6 +1386,8 @@ export default function Chat() {
   // les miens. `null` = on ne sait pas encore, on n'affiche rien plutôt que de
   // faire clignoter un composeur qui va disparaître.
   const [locked, setLocked] = useState<boolean | null>(null);
+  // Date du match, pour la carte de profil en tête de conversation.
+  const [matchedAt, setMatchedAt] = useState<string | null>(null);
   useEffect(() => {
     if (!matchId || !myId) return;
     let cancelled = false;
@@ -1297,6 +1395,7 @@ export default function Chat() {
       .then((state) => {
         if (cancelled) return;
         setLocked(state?.status === 'pending' && state.initiated_by === myId);
+        setMatchedAt(state?.created_at ?? null);
       })
       // Serveur injoignable : on verrouille. Entre laisser passer un message
       // gratuit et refuser un envoi légitime, c'est le refus qui se rattrape.
@@ -1341,16 +1440,29 @@ export default function Chat() {
   // Badge bleu de l'en-tête : le statut vérifié n'arrive pas par les params
   // de route, on le lit une seule fois depuis le profil de l'autre personne.
   const [otherVerified, setOtherVerified] = useState(false);
+  // Fiche complète de l'autre personne : badge de l'en-tête et carte de
+  // profil tout en haut du fil (photos, prénom, âge, ville).
+  const [peerProfile, setPeerProfile] = useState<ViewableProfile | null>(null);
   const verifiedFetched = useRef(false);
   useEffect(() => {
     if (verifiedFetched.current) return;
     const otherId = resolveOtherId();
     if (!otherId) return;
-    verifiedFetched.current = true;
-    // Purement cosmétique : ce fetch attend que le premier rendu soit posé.
+    // Ce fetch attend que le premier rendu soit posé. Le drapeau n'est levé
+    // qu'au départ réel de la requête : l'arrivée des messages relance cet
+    // effet, et son nettoyage annulait la tâche AVANT qu'elle ne parte, sans
+    // jamais la reprogrammer (badge et carte de profil absents).
     const task = afterInteractions(() => {
+      verifiedFetched.current = true;
       getProfileView(otherId)
-        .then((p) => setOtherVerified(!!p?.is_verified))
+        .then((p) => {
+          setOtherVerified(!!p?.is_verified);
+          if (p) {
+            setPeerProfile(p);
+            // Photos de la carte préchargées avant qu'on remonte le fil.
+            prefetchPhotos(p.photos.map((ph) => ph.path));
+          }
+        })
         .catch(() => {});
     });
     return () => task.cancel();
@@ -1743,6 +1855,7 @@ export default function Chat() {
     setMsgAction(m);
   }, []);
   const openImage = useCallback((url: string) => setFullImage(url), []);
+  const askReport = useCallback(() => setReporting(true), []);
   const startReply = useCallback((m: Message) => {
     // Une bulle encore en cours d'envoi n'a pas d'identifiant serveur.
     if (m.pending || m.id <= 0) return;
@@ -1921,51 +2034,50 @@ export default function Chat() {
     ]);
   };
 
+  // Menu « ••• » de l'en-tête : favori, fiche, rupture du match, signalement.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const favoriteIds = useFavoriteIds();
+  const menuOtherId = resolveOtherId();
+  const isFavorite = !!menuOtherId && favoriteIds.has(menuOtherId);
   const openMenu = () => {
-    Alert.alert(name ?? 'Options', undefined, [
-      {
-        text: 'Signaler le profil',
-        style: 'destructive',
-        onPress: () => setReporting(true),
-      },
-      {
-        text: 'Bloquer cette personne',
-        style: 'destructive',
-        // Bloquer ferme la conversation : on demande confirmation, un toucher
-        // de travers dans ce menu avait fait disparaître des conversations
-        // entières (07/12/2026).
-        onPress: () => {
-          Alert.alert(
-            `Bloquer ${name ?? 'cette personne'} ?`,
-            "Vous ne verrez plus vos profils respectifs et cette conversation sera fermée. Vous pourrez la retrouver en débloquant depuis « Gérer ta confidentialité ».",
-            [
-              { text: 'Annuler', style: 'cancel' },
-              {
-                text: 'Bloquer',
-                style: 'destructive',
-                onPress: async () => {
-                  const otherId = resolveOtherId();
-                  if (otherId) await blockUser(otherId).catch(() => {});
-                  else if (matchId) await unmatch(matchId).catch(() => {});
-                  safeBack(router);
-                },
-              },
-            ],
-          );
-        },
-      },
-      {
-        text: 'Supprimer le match',
-        style: 'destructive',
-        onPress: async () => {
-          if (!matchId) return;
-          await unmatch(matchId).catch(() => {});
-          safeBack(router);
-        },
-      },
-      { text: 'Annuler', style: 'cancel' },
-    ]);
+    haptic.tap();
+    setMenuOpen(true);
   };
+  // Supprimer le match ET bloquer ferme la conversation pour de bon : on
+  // demande confirmation, un toucher de travers dans ce menu avait fait
+  // disparaître des conversations entières (07/12/2026).
+  const confirmUnmatchAndBlock = () => {
+    Alert.alert(
+      `Supprimer le match avec ${name ?? 'cette personne'} ?`,
+      'Le match est supprimé et la personne bloquée : vous ne verrez plus vos profils respectifs et cette conversation sera fermée. Vous pourrez débloquer depuis « Gérer ta confidentialité ».',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer et bloquer',
+          style: 'destructive',
+          onPress: async () => {
+            const otherId = resolveOtherId();
+            if (matchId) await unmatch(matchId).catch(() => {});
+            if (otherId) await blockUser(otherId).catch(() => {});
+            safeBack(router);
+          },
+        },
+      ],
+    );
+  };
+  const menuActions: SheetAction[] = [
+    {
+      label: isFavorite ? 'Retirer des Favoris' : 'Ajouter aux Favoris',
+      onPress: () => {
+        const otherId = resolveOtherId();
+        if (otherId) toggleFavorite(otherId);
+      },
+    },
+    { label: 'Voir profil', onPress: openProfile },
+    { label: 'Supprimer le Match et bloquer', onPress: confirmUnmatchAndBlock },
+    // Le signalement bloque aussi la personne (voir submitReport).
+    { label: 'Bloquer et signaler', onPress: () => setReporting(true), destructive: true },
+  ];
 
   const submitReport = async (reason: string, details: string) => {
     setReporting(false);
@@ -1989,7 +2101,6 @@ export default function Chat() {
   // L'état détaillé (Distribué / Lu) ne s'écrit que sous mon dernier message :
   // les coches suffisent sur les précédents, l'écran reste léger.
   const lastMineId = [...messages].reverse().find((m) => m.sender_id === myId)?.id;
-  const lastId = messages[messages.length - 1]?.id;
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -2064,7 +2175,7 @@ export default function Chat() {
               accessibilityRole="button"
               accessibilityLabel="Options de la conversation"
             >
-              <Ionicons name="ellipsis-vertical" size={22} color={colors.text} />
+              <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
             </Pressable>
           ),
         }}
@@ -2112,11 +2223,20 @@ export default function Chat() {
             // Arrivé en haut de la conversation : page précédente.
             onEndReached={loadOlder}
             onEndReachedThreshold={0.3}
+            // Liste inversée : le pied est tout en HAUT du fil. Une fois le
+            // début de la conversation atteint, la carte du profil matché
+            // s'y pose, au-dessus de la date du premier message.
             ListFooterComponent={
               loadingOlder ? (
                 <View style={{ paddingVertical: 16 }}>
                   <ActivityIndicator color={colors.primary} />
                 </View>
+              ) : !hasOlder && peerProfile && messages.length > 0 ? (
+                <MatchProfileCard
+                  profile={peerProfile}
+                  matchedAt={matchedAt}
+                  onOpen={openProfile}
+                />
               ) : undefined
             }
             // Historique chargé par pages de 50 : des fenêtres de rendu
@@ -2163,7 +2283,7 @@ export default function Chat() {
               const replied = repliedIndex !== undefined ? messages[repliedIndex] : null;
               // L'état ne s'écrit que sous mon dernier message, s'il clôt le fil.
               const status =
-                mine && item.id === lastMineId && item.id === lastId
+                mine && item.id === lastMineId
                   ? item.pending
                     ? 'pending'
                     : item.read_at
@@ -2178,7 +2298,6 @@ export default function Chat() {
                   pos={pos}
                   msgReactions={reactions[item.id] ?? EMPTY_REACTIONS}
                   status={status}
-                  otherPhoto={photoPath || undefined}
                   otherName={name}
                   onLongPress={openMsgAction}
                   onOpenImage={openImage}
@@ -2186,6 +2305,11 @@ export default function Chat() {
                   repliedMine={!!replied && replied.sender_id === myId}
                   onReply={startReply}
                   onOpenQuote={openQuote}
+                  onReport={
+                    !mine && item.kind === 'text' && !item.deleted_at && CONTACT_RE.test(item.content)
+                      ? askReport
+                      : undefined
+                  }
                 />
               );
             }}
@@ -2269,6 +2393,8 @@ export default function Chat() {
           )}
         </View>
       </KeyboardAvoidingView>
+
+      <ActionSheet visible={menuOpen} actions={menuActions} onClose={() => setMenuOpen(false)} />
 
       <ReportModal
         visible={reporting}
