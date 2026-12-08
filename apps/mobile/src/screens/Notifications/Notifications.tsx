@@ -16,6 +16,7 @@ import { Photo } from '@/components/Photo';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { SortButton, SortSheet, type SortOption } from '@/components/SortSheet';
 import { LikesTeaserRow } from '@/components/LikesTeaserRow';
+import { VerifiedBadge } from '@/components/ui';
 import { colors } from '@/theme';
 import { cacheGet, cacheSet } from '@/utils/cache';
 import { haptic } from '@/utils/haptics';
@@ -41,16 +42,38 @@ const SORT_OPTIONS: SortOption<SortKey>[] = [
   { key: 'views', label: 'Visites de profil d’abord', icon: 'eye-outline' },
 ];
 
-const ICONS: Record<string, { icon: keyof typeof Ionicons.glyphMap; tone: 'rose' | 'green' | 'orange' | 'grey' }> = {
-  photo_removed: { icon: 'image', tone: 'orange' },
-  verification_approved: { icon: 'checkmark-circle', tone: 'green' },
-  verification_rejected: { icon: 'scan', tone: 'orange' },
-  warning: { icon: 'warning', tone: 'orange' },
-  account_restored: { icon: 'happy', tone: 'green' },
+// Icône de chaque message de l'équipe : le sujet (photo, compte,
+// signalement…) en grand, et quand il le faut un petit badge en coin qui dit
+// ce qui lui est arrivé (✕ retiré ou refusé, ✓ validé). La vérification
+// réussie montre le vrai badge bleu, celui qui s'affiche sur le profil.
+type Tone = 'rose' | 'green' | 'orange' | 'red' | 'blue' | 'grey';
+type IonName = keyof typeof Ionicons.glyphMap;
+interface NoticeLook {
+  icon: IonName | 'verified';
+  tone: Tone;
+  badge?: { icon: IonName; color: string };
+}
+const BADGE_RED = '#dc2626';
+const BADGE_GREEN = '#16a34a';
+const ICONS: Record<string, NoticeLook> = {
+  // Une photo retirée : la photo, barrée d'une croix.
+  photo_removed: { icon: 'image', tone: 'orange', badge: { icon: 'close-circle', color: BADGE_RED } },
+  // Le badge bleu, tel qu'il apparaît désormais sur le profil.
+  verification_approved: { icon: 'verified', tone: 'blue' },
+  // Le selfie de vérification, refusé.
+  verification_rejected: { icon: 'person-circle', tone: 'orange', badge: { icon: 'close-circle', color: BADGE_RED } },
+  // Un avertissement : le triangle, en rouge.
+  warning: { icon: 'warning', tone: 'red' },
+  // Le compte rouvert : le cadenas ouvert.
+  account_restored: { icon: 'lock-open', tone: 'green' },
+  // Mode Invisible : l'oeil barré quand il s'active, l'oeil ouvert quand le
+  // profil redevient visible.
   incognito_granted: { icon: 'eye-off', tone: 'rose' },
   incognito_revoked: { icon: 'eye', tone: 'grey' },
-  report_reviewed: { icon: 'shield-checkmark', tone: 'rose' },
+  // Un signalement traité : le drapeau du signalement, coché.
+  report_reviewed: { icon: 'flag', tone: 'rose', badge: { icon: 'checkmark-circle', color: BADGE_GREEN } },
 };
+const DEFAULT_LOOK: NoticeLook = { icon: 'notifications', tone: 'rose' };
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -219,7 +242,7 @@ export default function Notifications() {
         return <ViewRow v={item.v} favorite={favorites.has(item.v.user_id)} onOpen={setPreview} />;
       }
       const n = item.n;
-      const look = ICONS[n.type] ?? { icon: 'notifications', tone: 'rose' as const };
+      const look = ICONS[n.type] ?? DEFAULT_LOOK;
       return (
         <Pressable
           style={({ pressed }) => [styles.row, pressed && n.url && styles.rowPressed]}
@@ -231,7 +254,16 @@ export default function Notifications() {
           }}
         >
           <View style={[styles.icon, styles[`tone_${look.tone}`]]}>
-            <Ionicons name={look.icon} size={26} color={styles[`ink_${look.tone}`].color} />
+            {look.icon === 'verified' ? (
+              <VerifiedBadge size={32} />
+            ) : (
+              <Ionicons name={look.icon} size={28} color={styles[`ink_${look.tone}`].color} />
+            )}
+            {look.badge && (
+              <View style={styles.cornerBadge}>
+                <Ionicons name={look.badge.icon} size={20} color={look.badge.color} />
+              </View>
+            )}
             {item.unread && <View style={styles.redDot} />}
           </View>
           <View style={styles.body}>
