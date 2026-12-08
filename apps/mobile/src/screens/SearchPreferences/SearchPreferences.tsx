@@ -23,8 +23,8 @@ import {
   AGE_MIN,
   GOAL_OPTIONS,
   goalIcon,
-  LANGUAGE_OPTIONS,
-  RELIGION_OPTIONS,
+  languageOptionsFor,
+  religionOptionsFor,
 } from '@/profileOptions';
 import { countryName, useCitiesOf, useMyCities } from '@/utils/countries';
 import { takeCityChoice } from '@/utils/citySearchBridge';
@@ -194,6 +194,8 @@ export default function SearchPreferences() {
   const shownCity = [...citiesCD, ...citiesCG].find((c) => c.id === shownCityId) ?? null;
   const cityName = shownCity?.name ?? '…';
   const isOwnCity = shownCityId === ownCityId;
+  // Religions et langues proposées : celles du pays de la ville cherchée.
+  const searchCountry = shownCity?.country ?? country;
 
   // Recherche de ville : un écran à part (Chercher une ville). Le choix
   // revient ici à son retour, sans être encore enregistré.
@@ -485,7 +487,7 @@ export default function SearchPreferences() {
         {/* Religions */}
         <MultiChips
           title="Religion(s) souhaitée(s)"
-          options={RELIGION_OPTIONS.map((r) => ({ value: r, label: r }))}
+          options={religionOptionsFor(searchCountry, religions ?? []).map((r) => ({ value: r, label: r }))}
           values={religions}
           onChange={setReligions}
         />
@@ -493,7 +495,7 @@ export default function SearchPreferences() {
         {/* Langues : au moins une langue en commun (migration 101). */}
         <MultiChips
           title="Langue(s) parlée(s)"
-          options={LANGUAGE_OPTIONS.map((l) => ({ value: l, label: l }))}
+          options={languageOptionsFor(searchCountry, languages ?? []).map((l) => ({ value: l, label: l }))}
           values={languages}
           onChange={setLanguages}
         />

@@ -1,4 +1,5 @@
 import type { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import type { CountryCode } from '@/types';
 // Listes d'options des champs de profil détaillés + libellés d'affichage.
 
 export interface Option {
@@ -72,43 +73,81 @@ export const FREQUENCY_OPTIONS: Option[] = [
   { value: 'souvent', label: 'Souvent' },
 ];
 
-// Religions des deux Congos. Les libellés sont enregistrés tels quels en
-// base (profiles.religion, 40 caractères au plus) et comparés tels quels par
-// le filtre : ne jamais renommer une entrée existante, seulement en ajouter.
-// Matsouaniste (amicalisme d'André Matsoua) et Lassyste (Mission du prophète
-// Lassy) sont propres au Congo-Brazzaville ; Branhamiste et les Églises de
-// réveil sont très présents des deux côtés du fleuve.
-export const RELIGION_OPTIONS: string[] = [
-  'Chrétien(ne)',
-  'Catholique',
-  'Protestant(e)',
-  'Évangélique / Église de réveil',
-  'Kimbanguiste',
-  'Branhamiste',
-  'Témoin de Jéhovah',
-  'Matsouaniste',
-  'Lassyste',
-  'Musulman(e)',
-  'Sans religion',
-  'Autre',
-];
+// Religions et langues, par pays. La liste montrée dépend du pays de la
+// ville : la ville du profil à l'inscription et dans « Modifier le profil »,
+// la ville cherchée dans les filtres.
+//
+// Les libellés sont enregistrés tels quels en base (profiles.religion,
+// 40 caractères au plus ; profiles.languages) et comparés tels quels par les
+// filtres : ne jamais renommer une entrée existante, seulement en ajouter.
+//
+// Congo-Brazzaville : Matsouaniste (amicalisme d'André Matsoua) et Lassyste
+// (Mission du prophète Lassy) y sont propres ; le kituba (munukutuba) est
+// langue nationale avec le lingala ; lari, téké et mbochi y sont très parlés.
+const RELIGIONS_BY_COUNTRY: Record<CountryCode, string[]> = {
+  CD: [
+    'Chrétien(ne)',
+    'Catholique',
+    'Protestant(e)',
+    'Évangélique / Église de réveil',
+    'Kimbanguiste',
+    'Branhamiste',
+    'Témoin de Jéhovah',
+    'Musulman(e)',
+    'Sans religion',
+    'Autre',
+  ],
+  CG: [
+    'Chrétien(ne)',
+    'Catholique',
+    'Protestant(e)',
+    'Évangélique / Église de réveil',
+    'Matsouaniste',
+    'Lassyste',
+    'Kimbanguiste',
+    'Branhamiste',
+    'Témoin de Jéhovah',
+    'Musulman(e)',
+    'Sans religion',
+    'Autre',
+  ],
+};
 
-// Langues des deux Congos. Même règle : ajouter, ne jamais renommer. Le
-// Kituba (munukutuba) est la langue nationale du Congo-Brazzaville, avec le
-// lingala ; lari, téké et mbochi y sont très parlés. Un profil peut en
-// cocher 12 au plus (contrainte de la migration 101).
-export const LANGUAGE_OPTIONS: string[] = [
-  'Français',
-  'Lingala',
-  'Swahili',
-  'Tshiluba',
-  'Kikongo',
-  'Kituba (Munukutuba)',
-  'Lari',
-  'Téké',
-  'Mbochi',
-  'Anglais',
-];
+const LANGUAGES_BY_COUNTRY: Record<CountryCode, string[]> = {
+  CD: ['Français', 'Lingala', 'Swahili', 'Tshiluba', 'Kikongo', 'Anglais'],
+  CG: ['Français', 'Lingala', 'Kituba (Munukutuba)', 'Lari', 'Téké', 'Mbochi', 'Anglais'],
+};
+
+// Toutes les entrées des deux pays, sans doublon : liste de repli quand le
+// pays n'est pas encore connu.
+const union = (lists: string[][]) => [...new Set(lists.flat())];
+export const RELIGION_OPTIONS: string[] = union(Object.values(RELIGIONS_BY_COUNTRY));
+// Un profil peut cocher 12 langues au plus (contrainte de la migration 101).
+export const LANGUAGE_OPTIONS: string[] = union(Object.values(LANGUAGES_BY_COUNTRY));
+
+// Liste du pays, plus les choix déjà faits qui n'y figurent pas (venus de
+// l'autre pays, ou d'une ancienne liste) : on ne fait jamais disparaître une
+// réponse enregistrée, elle reste visible et décochable.
+function forCountry(
+  byCountry: Record<CountryCode, string[]>,
+  all: string[],
+  country: CountryCode | null | undefined,
+  selected: readonly (string | null | undefined)[] = [],
+): string[] {
+  const base = country ? byCountry[country] : all;
+  const extra = selected.filter((s): s is string => !!s && !base.includes(s));
+  return [...base, ...extra];
+}
+
+export const religionOptionsFor = (
+  country: CountryCode | null | undefined,
+  selected?: readonly (string | null | undefined)[],
+) => forCountry(RELIGIONS_BY_COUNTRY, RELIGION_OPTIONS, country, selected);
+
+export const languageOptionsFor = (
+  country: CountryCode | null | undefined,
+  selected?: readonly (string | null | undefined)[],
+) => forCountry(LANGUAGES_BY_COUNTRY, LANGUAGE_OPTIONS, country, selected);
 
 export const INTEREST_OPTIONS: string[] = [
   'Musique',

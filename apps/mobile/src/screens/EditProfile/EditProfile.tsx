@@ -35,11 +35,11 @@ import {
   HAS_CHILDREN_OPTIONS,
   INTEREST_OPTIONS,
   LANGUAGE_OPTIONS,
-  RELIGION_OPTIONS,
+  languageOptionsFor,
+  religionOptionsFor,
   WANTS_CHILDREN_OPTIONS,
   interestIcon,
   labelFor,
-  type Option,
 } from '@/profileOptions';
 import { BounceChip, GradientButton, HeightSlider, OptionCard } from '@/screens/Onboarding/OnboardingKit';
 import { BottomSheet } from '@/screens/Settings/BottomSheet';
@@ -93,8 +93,6 @@ const SHEET_TITLES: Record<Field, string> = {
   interests: "Centres d'intérêt",
 };
 
-const RELIGION_CHOICES: Option[] = RELIGION_OPTIONS.map((r) => ({ value: r, label: r }));
-
 export default function EditProfile() {
   const { profile, session, refreshProfile } = useAuth();
   const insets = useSafeAreaInsets();
@@ -103,7 +101,8 @@ export default function EditProfile() {
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const photoNotice = focus === 'photos' && !noticeDismissed;
   // Seules les villes de mon pays : on ne passe pas d'un pays à l'autre ici.
-  const { cities } = useMyCities();
+  // Le pays de ma ville décide aussi des religions et langues proposées.
+  const { cities, country } = useMyCities();
   const [photos, setPhotos] = useState<MyPhoto[]>([]);
   // Photo en cours d'envoi ou de remplacement : sa cellule montre un voile et
   // un indicateur, la grille reste manipulable pour le reste.
@@ -793,18 +792,18 @@ export default function EditProfile() {
                   />
                 ))}
               {editing === 'religion' &&
-                RELIGION_CHOICES.map((o) => (
+                religionOptionsFor(country, [profile.religion]).map((r) => (
                   <OptionCard
-                    key={o.value}
-                    label={o.label}
-                    selected={profile.religion === o.value}
-                    onPress={() => pick('religion', profile.religion, o.value)}
+                    key={r}
+                    label={r}
+                    selected={profile.religion === r}
+                    onPress={() => pick('religion', profile.religion, r)}
                   />
                 ))}
 
               {editing === 'languages' && (
                 <>
-                  {LANGUAGE_OPTIONS.map((l) => (
+                  {languageOptionsFor(country, draftList).map((l) => (
                     <OptionCard
                       key={l}
                       multi

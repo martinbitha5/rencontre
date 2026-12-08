@@ -52,8 +52,8 @@ import {
   HAS_CHILDREN_OPTIONS,
   INTEREST_OPTIONS,
   interestIcon,
-  LANGUAGE_OPTIONS,
-  RELIGION_OPTIONS,
+  languageOptionsFor,
+  religionOptionsFor,
   WANTS_CHILDREN_OPTIONS,
 } from '@/profileOptions';
 import { colors, keyboardAppearance, onLight } from '@/theme';
@@ -1057,7 +1057,7 @@ export default function Onboarding() {
 
               {step === 'religion' && (
                 <View style={styles.cardStack}>
-                  {RELIGION_OPTIONS.map((r) => (
+                  {religionOptionsFor(country, [religion]).map((r) => (
                     <OptionCard
                       key={r}
                       label={r}
@@ -1070,7 +1070,7 @@ export default function Onboarding() {
 
               {step === 'languages' && (
                 <View style={styles.cardStack}>
-                  {LANGUAGE_OPTIONS.map((l) => (
+                  {languageOptionsFor(country, languages).map((l) => (
                     <OptionCard
                       key={l}
                       multi
