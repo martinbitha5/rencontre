@@ -1,4 +1,4 @@
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { colors, isDark, radius, shadows, spacing } from '@/theme';
 
 export const styles = StyleSheet.create({
@@ -443,13 +443,31 @@ export const styles = StyleSheet.create({
     paddingLeft: 16,
     paddingRight: 6,
   },
+  // Texte (et « Votre message… ») centré dans la pilule de 42 px : une ligne
+  // de 20 px et 11 px de marge en haut comme en bas, sur les deux plateformes.
+  // Avant, Android n'avait que 8 px de chaque côté plus le blanc de police
+  // natif, et collait le texte en haut d'un champ multiligne : il paraissait
+  // décalé vers le bas ou le haut selon l'appareil.
   input: {
     flex: 1,
+    minHeight: 42,
     maxHeight: 120,
-    paddingTop: Platform.OS === 'ios' ? 11 : 8,
-    paddingBottom: Platform.OS === 'ios' ? 11 : 8,
+    paddingTop: 11,
+    paddingBottom: 11,
+    paddingHorizontal: 0,
     fontSize: 16,
+    lineHeight: 20,
     color: colors.text,
+    textAlignVertical: 'center',
+    includeFontPadding: false,
   },
   inPillBtn: { width: 34, height: 42, alignItems: 'center', justifyContent: 'center' },
+  // Palette d'emojis, bande défilante posée juste au-dessus du champ.
+  emojiBar: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  emojiBarContent: { paddingHorizontal: 8, paddingVertical: 6 },
+  emojiKey: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  emojiKeyText: { fontSize: 28 },
 });

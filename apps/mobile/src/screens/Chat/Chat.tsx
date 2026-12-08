@@ -17,13 +17,13 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Easing,
   FlatList,
   Keyboard,
   Modal,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   useWindowDimensions,
@@ -31,6 +31,7 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
+  FadeInDown,
   interpolate,
   runOnJS,
   useAnimatedStyle,
@@ -90,6 +91,13 @@ import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { toggleFavorite, useFavoriteIds } from '@/utils/favoritesStore';
 
 const REACTION_EMOJIS = ['❤️', '😂', '😍', '😮', '😢', '👍'];
+// Palette du bouton emoji du champ de saisie.
+const COMPOSER_EMOJIS = [
+  '😀', '😂', '🤣', '😊', '😍', '🥰', '😘', '😉', '😎', '🤩', '😜', '🤗',
+  '🙈', '😇', '🥺', '😢', '😭', '😅', '😏', '😳', '🤔', '😴', '😡', '🤭',
+  '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '💕', '💖', '💯', '🔥', '✨',
+  '🎉', '🌹', '💐', '👍', '👌', '👏', '🙏', '💪', '🤝', '👋', '😋', '🍾',
+];
 
 function formatSeconds(s: number): string {
   if (!Number.isFinite(s) || s < 0) return '0:00';
@@ -959,6 +967,12 @@ const ChatComposer = React.memo(function ChatComposer({
   onStartRecording: () => void;
 }) {
   const [draft, setDraft] = useState('');
+  // Palette d'emojis ouverte par le bouton sourire du champ de saisie.
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const insertEmoji = (e: string) => {
+    haptic.select();
+    setDraft((d) => (d.length + e.length > 2000 ? d : d + e));
+  };
   const hasText = !!draft.trim();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   // Balayer une bulle ouvre le clavier, prêt à répondre.
@@ -1075,6 +1089,28 @@ const ChatComposer = React.memo(function ChatComposer({
           </Pressable>
         </View>
       )}
+      {emojiOpen && (
+        <Reanimated.View entering={FadeInDown.duration(180)} style={styles.emojiBar}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="always"
+            contentContainerStyle={styles.emojiBarContent}
+          >
+            {COMPOSER_EMOJIS.map((e) => (
+              <Pressable
+                key={e}
+                onPress={() => insertEmoji(e)}
+                pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
+                style={({ pressed }) => [styles.emojiKey, pressed && { transform: [{ scale: 1.25 }] }]}
+                accessibilityLabel={`Ajouter ${e}`}
+              >
+                <Text style={styles.emojiKeyText}>{e}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </Reanimated.View>
+      )}
       <View style={styles.composer}>
         <Pressable
           style={({ pressed }) => [styles.iconBtn, (pressed || sendingMedia) && { opacity: 0.5 }]}
@@ -1102,19 +1138,24 @@ const ChatComposer = React.memo(function ChatComposer({
             multiline
             maxLength={2000}
           />
-          {/* Emoji : ouvre le clavier, où se trouve le sélecteur d'emojis
-              du système (aucune palette maison à charger). */}
-          {!hasText && !editing && (
-            <Pressable
-              onPress={() => inputRef.current?.focus()}
-              pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
-              hitSlop={8}
-              style={({ pressed }) => [styles.inPillBtn, pressed && { opacity: 0.5 }]}
-              accessibilityLabel="Écrire un emoji"
-            >
-              <Ionicons name="happy-outline" size={24} color={colors.text} />
-            </Pressable>
-          )}
+          {/* Emoji : ouvre (ou referme) la palette d'emojis au-dessus du
+              champ. Toucher un emoji l'ajoute au message. */}
+          <Pressable
+            onPress={() => {
+              haptic.tap();
+              setEmojiOpen((o) => !o);
+            }}
+            pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
+            hitSlop={8}
+            style={({ pressed }) => [styles.inPillBtn, pressed && { opacity: 0.5 }]}
+            accessibilityLabel={emojiOpen ? 'Fermer les emojis' : 'Ajouter un emoji'}
+          >
+            <Ionicons
+              name={emojiOpen ? 'happy' : 'happy-outline'}
+              size={24}
+              color={emojiOpen ? colors.accent : colors.text}
+            />
+          </Pressable>
           {!hasText && !editing && (
             <Pressable
               onPress={onStartRecording}
@@ -1247,6 +1288,13 @@ export default function Chat() {
   const [fullImage, setFullImage] = useState<string | null>(null);
   const [reactions, setReactions] = useState<Record<number, Reaction[]>>({});
   const [msgAction, setMsgAction] = useState<Message | null>(null);
+  // Confirmation en feuille (supprimer un message, supprimer le match) :
+  // remplace l'Alert native, sèche et sans animation.
+  const [confirm, setConfirm] = useState<{
+    title: string;
+    message?: string;
+    actions: SheetAction[];
+  } | null>(null);
   // Message auquel on répond : posé par un balayage, vidé à l'envoi.
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const replyToRef = useRef<Message | null>(null);
@@ -1590,7 +1638,7 @@ export default function Chat() {
         return true;
       } catch {
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
-        Alert.alert('Erreur', "Le message n'a pas pu être envoyé.");
+        showToast({ tone: 'error', text: "Le message n'a pas pu être envoyé." });
         return false;
       }
     },
@@ -1641,12 +1689,13 @@ export default function Chat() {
       const msg = await sendMediaMessage(matchId, uri, kind, mime);
       setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
     } catch {
-      Alert.alert(
-        'Erreur',
-        kind === 'video'
-          ? "La vidéo n'a pas pu être envoyée (60 s et 25 Mo maximum)."
-          : "La photo n'a pas pu être envoyée.",
-      );
+      showToast({
+        tone: 'error',
+        text:
+          kind === 'video'
+            ? "La vidéo n'a pas pu être envoyée (60 s et 25 Mo maximum)."
+            : "La photo n'a pas pu être envoyée.",
+      });
     } finally {
       setSendingMedia(false);
     }
@@ -1660,7 +1709,7 @@ export default function Chat() {
     stopAllPlayback();
     const perm = await AudioModule.requestRecordingPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Micro non autorisé', 'Autorise le micro pour envoyer des notes vocales.');
+      showToast({ tone: 'error', text: 'Micro non autorisé : autorise le micro pour envoyer des notes vocales.' });
       return;
     }
     try {
@@ -1673,7 +1722,7 @@ export default function Chat() {
       setRecording(true);
     } catch {
       await releaseAudioFocus();
-      Alert.alert('Erreur', "Impossible de démarrer l'enregistrement.");
+      showToast({ tone: 'error', text: "Impossible de démarrer l'enregistrement." });
     }
   }, [recorder]);
 
@@ -1710,7 +1759,7 @@ export default function Chat() {
     await releaseAudioFocus();
     voiceSending.current = false;
     if (!uri) {
-      Alert.alert('Erreur', "La note vocale n'a pas pu être envoyée.");
+      showToast({ tone: 'error', text: "La note vocale n'a pas pu être envoyée." });
       return;
     }
     const tempId = -(Date.now() * 100 + (tempSeq.current++ % 100));
@@ -1734,7 +1783,7 @@ export default function Chat() {
       });
     } catch {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
-      Alert.alert('Erreur', "La note vocale n'a pas pu être envoyée.");
+      showToast({ tone: 'error', text: "La note vocale n'a pas pu être envoyée." });
     }
   }, [matchId, myId, recorder, recordSecs]);
 
@@ -1750,7 +1799,7 @@ export default function Chat() {
     if (!otherId) return;
     const profile = await getProfileView(otherId).catch(() => null);
     if (profile) setProfileView(profile);
-    else Alert.alert('Profil indisponible', "Ce profil ne peut pas être affiché pour l'instant.");
+    else showToast({ tone: 'info', text: "Ce profil ne peut pas être affiché pour l'instant." });
   }, [resolveOtherId]);
 
   // Poignées stables passées aux bulles mémoïsées : leur identité ne doit
@@ -1812,7 +1861,7 @@ export default function Chat() {
             m.id === msg.id ? { ...m, content: msg.content, edited_at: msg.edited_at } : m,
           ),
         );
-        Alert.alert('Erreur', "Le message n'a pas pu être modifié.");
+        showToast({ tone: 'error', text: "Le message n'a pas pu être modifié." });
         return false;
       }
     },
@@ -1904,14 +1953,14 @@ export default function Chat() {
     const msg = msgAction;
     setMsgAction(null);
     if (!msg) return;
-    Alert.alert(
-      'Supprimer ce message ?',
-      'Il sera remplacé par « Message supprimé » pour vous deux.',
-      [
-      { text: 'Annuler', style: 'cancel' },
+    // Laisse le menu du message se refermer avant d'ouvrir la confirmation.
+    setTimeout(() => setConfirm({
+      title: 'Supprimer ce message ?',
+      message: 'Il sera remplacé par « Message supprimé » pour vous deux.',
+      actions: [
       {
-        text: 'Supprimer',
-        style: 'destructive',
+        label: 'Supprimer',
+        destructive: true,
         onPress: async () => {
           if (editing?.id === msg.id) setEditing(null);
           setMessages((prev) =>
@@ -1933,11 +1982,12 @@ export default function Chat() {
             await deleteMessage(msg.id);
           } catch {
             setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
-            Alert.alert('Erreur', "Le message n'a pas pu être supprimé.");
+            showToast({ tone: 'error', text: "Le message n'a pas pu être supprimé." });
           }
         },
       },
-    ]);
+    ],
+    }), 250);
   };
 
   // Menu « ••• » de l'en-tête : favori, fiche, rupture du match, signalement.
@@ -1953,14 +2003,14 @@ export default function Chat() {
   // demande confirmation, un toucher de travers dans ce menu avait fait
   // disparaître des conversations entières (07/12/2026).
   const confirmUnmatchAndBlock = () => {
-    Alert.alert(
-      `Supprimer le match avec ${name ?? 'cette personne'} ?`,
-      'Le match est supprimé et la personne bloquée : vous ne verrez plus vos profils respectifs et cette conversation sera fermée. Vous pourrez débloquer depuis « Gérer ta confidentialité ».',
-      [
-        { text: 'Annuler', style: 'cancel' },
+    setConfirm({
+      title: `Supprimer le match avec ${name ?? 'cette personne'} ?`,
+      message:
+        'Le match est supprimé et la personne bloquée : vous ne verrez plus vos profils respectifs et cette conversation sera fermée. Vous pourrez débloquer depuis « Gérer ta confidentialité ».',
+      actions: [
         {
-          text: 'Supprimer et bloquer',
-          style: 'destructive',
+          label: 'Supprimer et bloquer',
+          destructive: true,
           onPress: async () => {
             const otherId = resolveOtherId();
             if (matchId) await unmatch(matchId).catch(() => {});
@@ -1969,7 +2019,7 @@ export default function Chat() {
           },
         },
       ],
-    );
+    });
   };
   const menuActions: SheetAction[] = [
     {
@@ -1982,7 +2032,11 @@ export default function Chat() {
     { label: 'Voir profil', onPress: openProfile },
     { label: 'Supprimer le Match et bloquer', onPress: confirmUnmatchAndBlock },
     // Le signalement bloque aussi la personne (voir submitReport).
-    { label: 'Bloquer et signaler', onPress: () => setReporting(true), destructive: true },
+    {
+      label: 'Bloquer et signaler',
+      onPress: () => setReporting(true),
+      destructive: true,
+    },
   ];
 
   const submitReport = async (reason: string, details: string) => {
@@ -1994,13 +2048,14 @@ export default function Chat() {
       // s'est dit sans avoir à demander une capture d'écran.
       await reportUser(otherId, reason, details, matchId ?? null);
       await blockUser(otherId);
-      Alert.alert(
-        'Signalement envoyé',
-        'Notre équipe examine le dossier. Le profil est bloqué : vous ne vous verrez plus.',
-      );
+      showToast({
+        tone: 'success',
+        text: 'Signalement envoyé. Notre équipe examine le dossier. Le profil est bloqué : vous ne vous verrez plus.',
+        duration: 5000,
+      });
       safeBack(router);
     } catch {
-      Alert.alert('Erreur', 'Impossible de signaler ce profil.');
+      showToast({ tone: 'error', text: 'Impossible de signaler ce profil.' });
     }
   };
 
@@ -2292,6 +2347,14 @@ export default function Chat() {
       </KeyboardAvoidingView>
 
       <ActionSheet visible={menuOpen} actions={menuActions} onClose={() => setMenuOpen(false)} />
+      <ActionSheet
+        visible={confirm !== null}
+        title={confirm?.title}
+        message={confirm?.message}
+        actions={confirm?.actions ?? []}
+        cancelLabel="Annuler"
+        onClose={() => setConfirm(null)}
+      />
 
       <ReportModal
         visible={reporting}
