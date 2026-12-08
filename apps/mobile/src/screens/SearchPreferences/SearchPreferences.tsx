@@ -18,7 +18,14 @@ import { COIN_NAME_PLURAL, formatCoins } from '@/config/economy';
 import { PAYMENTS_ENABLED } from '@/config/features';
 import { useAuth } from '@/providers/auth';
 import { useWallet } from '@/providers/wallet';
-import { AGE_MAX, AGE_MIN, GOAL_OPTIONS, goalIcon, RELIGION_OPTIONS } from '@/profileOptions';
+import {
+  AGE_MAX,
+  AGE_MIN,
+  GOAL_OPTIONS,
+  goalIcon,
+  LANGUAGE_OPTIONS,
+  RELIGION_OPTIONS,
+} from '@/profileOptions';
 import { countryName, useCitiesOf, useMyCities } from '@/utils/countries';
 import { takeCityChoice } from '@/utils/citySearchBridge';
 import { colors, spacing } from '@/theme';
@@ -150,7 +157,7 @@ function MultiChips({
 }
 
 // Filtres de recherche, structure : ville + tout le pays, filtre DM,
-// âge, intentions, enfants, en ligne, religions, fumeurs.
+// âge, intentions, enfants, en ligne, religions, langues, fumeurs.
 export default function SearchPreferences() {
   const router = useRouter();
   const { profile, refreshProfile } = useAuth();
@@ -170,6 +177,7 @@ export default function SearchPreferences() {
   const [verifiedOnly, setVerifiedOnly] = useState(profile?.filter_verified_only ?? false);
   const [goals, setGoals] = useState<string[] | null>(profile?.filter_goals ?? null);
   const [religions, setReligions] = useState<string[] | null>(profile?.filter_religions ?? null);
+  const [languages, setLanguages] = useState<string[] | null>(profile?.filter_languages ?? null);
   const [hasChildren, setHasChildren] = useState<TriState>(profile?.filter_has_children ?? null);
   const [smoking, setSmoking] = useState<TriState>(profile?.filter_smoking ?? null);
   const [onlineOnly, setOnlineOnly] = useState(profile?.filter_online_only ?? false);
@@ -226,6 +234,7 @@ export default function SearchPreferences() {
     verifiedOnly !== (profile?.filter_verified_only ?? false) ||
     !sameArray(goals, profile?.filter_goals ?? null) ||
     !sameArray(religions, profile?.filter_religions ?? null) ||
+    !sameArray(languages, profile?.filter_languages ?? null) ||
     hasChildren !== (profile?.filter_has_children ?? null) ||
     smoking !== (profile?.filter_smoking ?? null) ||
     onlineOnly !== (profile?.filter_online_only ?? false);
@@ -251,6 +260,11 @@ export default function SearchPreferences() {
         other_congo_city_id: null,
         filter_verified_only: verifiedOnly,
         filter_religions: religions,
+        // Envoyé seulement s'il a changé : tant que la migration 101 n'est
+        // pas en base, enregistrer les autres filtres continue de marcher.
+        ...(!sameArray(languages, profile?.filter_languages ?? null)
+          ? { filter_languages: languages }
+          : {}),
         filter_has_children: hasChildren,
         filter_smoking: smoking,
       });
@@ -474,6 +488,14 @@ export default function SearchPreferences() {
           options={RELIGION_OPTIONS.map((r) => ({ value: r, label: r }))}
           values={religions}
           onChange={setReligions}
+        />
+
+        {/* Langues : au moins une langue en commun (migration 101). */}
+        <MultiChips
+          title="Langue(s) parlée(s)"
+          options={LANGUAGE_OPTIONS.map((l) => ({ value: l, label: l }))}
+          values={languages}
+          onChange={setLanguages}
         />
 
         {/* Fumeurs */}

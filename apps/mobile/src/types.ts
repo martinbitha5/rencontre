@@ -57,6 +57,9 @@ export interface Profile extends ProfileDetails {
   search_city_id?: number | null;
   filter_goals: string[] | null;
   filter_religions: string[] | null;
+  // Langues recherchées (migration 101). null = toutes. Absent sur un profil
+  // lu avant la migration.
+  filter_languages?: string[] | null;
   filter_has_children: 'oui' | 'non' | null;
   filter_smoking: 'oui' | 'non' | null;
   filter_online_only: boolean;

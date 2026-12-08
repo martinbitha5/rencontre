@@ -72,21 +72,41 @@ export const FREQUENCY_OPTIONS: Option[] = [
   { value: 'souvent', label: 'Souvent' },
 ];
 
+// Religions des deux Congos. Les libellés sont enregistrés tels quels en
+// base (profiles.religion, 40 caractères au plus) et comparés tels quels par
+// le filtre : ne jamais renommer une entrée existante, seulement en ajouter.
+// Matsouaniste (amicalisme d'André Matsoua) et Lassyste (Mission du prophète
+// Lassy) sont propres au Congo-Brazzaville ; Branhamiste et les Églises de
+// réveil sont très présents des deux côtés du fleuve.
 export const RELIGION_OPTIONS: string[] = [
   'Chrétien(ne)',
   'Catholique',
   'Protestant(e)',
+  'Évangélique / Église de réveil',
   'Kimbanguiste',
+  'Branhamiste',
+  'Témoin de Jéhovah',
+  'Matsouaniste',
+  'Lassyste',
   'Musulman(e)',
+  'Sans religion',
   'Autre',
 ];
 
+// Langues des deux Congos. Même règle : ajouter, ne jamais renommer. Le
+// Kituba (munukutuba) est la langue nationale du Congo-Brazzaville, avec le
+// lingala ; lari, téké et mbochi y sont très parlés. Un profil peut en
+// cocher 12 au plus (contrainte de la migration 101).
 export const LANGUAGE_OPTIONS: string[] = [
   'Français',
   'Lingala',
   'Swahili',
   'Tshiluba',
   'Kikongo',
+  'Kituba (Munukutuba)',
+  'Lari',
+  'Téké',
+  'Mbochi',
   'Anglais',
 ];
 
