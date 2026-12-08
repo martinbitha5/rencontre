@@ -38,7 +38,7 @@ import Analytics from '../components/Analytics.astro';
     <div class="hero-inner">
       <span class="kicker">Vie privée</span>
       <h1>Politique de confidentialité</h1>
-      <p class="updated">Version du 30 juillet 2026. Elle remplace toute version antérieure.</p>
+      <p class="updated">Version du 8 décembre 2026. Elle remplace toute version antérieure.</p>
     </div>
   </div>
 
@@ -99,6 +99,8 @@ import Analytics from '../components/Analytics.astro';
         <li><strong>Soirées</strong> : les soirées partenaires dans lesquelles vous êtes entré et la date d'entrée. Pendant la soirée, votre profil est visible des autres personnes présentes sur place, sauf si vous êtes en mode incognito.</li>
         <li><strong>Activité</strong> : date de création du compte, dernière connexion (elle sert à afficher « en ligne » ou « en ligne il y a X »), quotas quotidiens.</li>
         <li><strong>Technique</strong> : identifiant de notification de votre appareil, type d'appareil et version de l'application, journaux serveur (adresse IP, horodatage) conservés pour la sécurité.</li>
+        <li><strong>Mesure d'audience de l'application</strong> : les écrans ouverts et les grandes étapes du parcours (inscription terminée, like, match, message envoyé, entrée en soirée, signalement), ainsi que les rapports de plantage. Ces mesures sont rattachées à l'identifiant technique de votre compte, jamais à votre nom, votre e-mail ou votre numéro. Elles portent seulement votre genre, votre tranche d'âge (par exemple 25-34 ans), votre ville et votre pays, et si votre profil est vérifié. Elles ne contiennent <strong>jamais</strong> le texte de vos messages, vos photos, votre présentation, l'identité des membres avec qui vous échangez, votre orientation ni votre religion. Aucun enregistrement de votre écran n'est fait.</li>
+        <li><strong>Mesure d'audience du site</strong> : les pages consultées sur zola-rdc.com, le temps de chargement, et les clics vers l'App Store et Google Play. Cette mesure est anonyme, sans cookie et sans rien enregistrer dans votre navigateur. Elle n'est pas active sur la page de paiement ni sur l'espace réservé à l'équipe.</li>
       </ul>
 
       <h3>Ce que nous ne collectons pas</h3>
@@ -118,7 +120,7 @@ import Analytics from '../components/Analytics.astro';
         <li><strong>Vérifier un profil</strong>, à votre demande : comparer le selfie que vous envoyez à vos photos de profil pour attribuer ou refuser le badge de vérification. Cet examen est fait par une personne de notre équipe, jamais par une machine seule. Base : votre demande, et notre intérêt légitime à limiter les faux profils.</li>
         <li><strong>Protéger la communauté</strong> : traiter les signalements, détecter les faux profils et les arnaques, appliquer les blocages, empêcher le retour d'un membre banni. Base : notre intérêt légitime à maintenir un service sûr, et le respect de nos obligations légales.</li>
         <li><strong>Assurer le support</strong> : répondre à vos demandes, enquêter sur un incident. Base : exécution du contrat et intérêt légitime.</li>
-        <li><strong>Améliorer Zola</strong> : comprendre quelles fonctions sont utilisées, corriger ce qui casse. Nous travaillons sur des données agrégées autant que possible. Base : intérêt légitime.</li>
+        <li><strong>Améliorer Zola</strong> : comprendre quelles fonctions sont utilisées, où les nouveaux membres abandonnent l'inscription, corriger ce qui plante. Nous lisons ces mesures sous forme de chiffres agrégés (combien d'inscriptions, combien de matchs), pas en suivant une personne en particulier. Base : intérêt légitime. Vous pouvez vous y opposer à tout moment (voir la section 9).</li>
         <li><strong>Vous notifier</strong> : nouveaux messages, nouveaux matchs. Base : votre consentement, donné lors de l'autorisation système, révocable à tout moment.</li>
         <li><strong>Respecter la loi</strong> : répondre à une réquisition, signaler un contenu illicite. Base : obligation légale.</li>
       </ul>
@@ -143,7 +145,8 @@ import Analytics from '../components/Analytics.astro';
       <p>Nous ne vendons pas vos données et nous ne les transmettons à aucun annonceur. Nous faisons appel à un petit nombre de prestataires techniques, tenus par contrat de ne traiter les données que pour notre compte :</p>
       <ul>
         <li><strong>Supabase</strong> : hébergement de la base de données, de l'authentification et des fichiers, dans l'Union européenne.</li>
-        <li><strong>Vercel</strong> : hébergement du site web zola.</li>
+        <li><strong>Hostinger</strong> : hébergement du site web zola-rdc.com.</li>
+        <li><strong>PostHog</strong> : mesure d'audience de l'application et du site, et rapports de plantage, hébergés dans l'Union européenne. Les adresses IP n'y sont pas conservées. PostHog ne reçoit ni vos messages, ni vos photos, ni votre nom, ni votre e-mail.</li>
         <li><strong>Expo, Apple et Google</strong> : acheminement des notifications vers votre appareil. Seuls l'identifiant de notification et le contenu de l'alerte transitent.</li>
         <li><strong>Interswitch</strong>, via son service de paiement MultiPay : traitement des paiements effectués depuis l'application en République démocratique du Congo. Nous lui transmettons le montant, votre numéro de téléphone et votre adresse e-mail. Il nous renvoie l'état de la transaction, jamais vos coordonnées bancaires.</li>
         <li><strong>Apple et Google</strong> : traitement des achats et gestion des abonnements effectués via l'App Store et Google Play. Ils nous transmettent l'état de votre abonnement, jamais vos coordonnées bancaires.</li>
@@ -166,6 +169,7 @@ import Analytics from '../components/Analytics.astro';
         <li><strong>Compte inactif</strong> : après 24 mois sans connexion, nous pouvons supprimer le compte, après vous en avoir informé par e-mail.</li>
         <li><strong>Signalements et sanctions</strong> : les éléments liés à un signalement grave, à un bannissement ou à une fraude sont conservés au-delà de la suppression du compte, pendant la durée nécessaire pour protéger les autres membres et répondre à nos obligations légales.</li>
         <li><strong>Journaux techniques</strong> : conservés jusqu'à 12 mois.</li>
+        <li><strong>Mesure d'audience</strong> : conservée jusqu'à 12 mois. À la suppression de votre compte, les mesures de l'application ne sont plus rattachées à aucun profil existant.</li>
         <li><strong>Liste d'attente du site</strong> : votre adresse est supprimée après l'envoi de l'annonce de sortie, et à tout moment sur simple demande à <a href="mailto:support@zola-rdc.com">support@zola-rdc.com</a>.</li>
         <li><strong>Facturation</strong> : les traces des paiements (date, montant, référence de transaction) sont conservées pour la durée légale applicable en matière comptable, y compris après la suppression du compte. Les justificatifs des achats effectués sur les stores sont en outre conservés par Apple et Google selon leurs propres durées.</li>
       </ul>
@@ -195,6 +199,7 @@ import Analytics from '../components/Analytics.astro';
         <li>Retirer un profil de votre historique des profils passés.</li>
         <li>Supprimer définitivement votre compte : Profil, puis Paramètres, puis Supprimer mon compte.</li>
       </ul>
+      <p>Pour ne plus faire partie de la mesure d'audience de l'application, écrivez-nous : nous excluons votre compte et effaçons les mesures déjà enregistrées.</p>
       <p>Sur demande, vous disposez également des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité, ainsi que du droit de retirer votre consentement. Écrivez à <a href="mailto:support@zola-rdc.com">support@zola-rdc.com</a> : nous répondons sous un mois. Nous pouvons demander un élément de vérification pour nous assurer que la demande vient bien de vous, et refuser une demande manifestement infondée ou qui porterait atteinte aux droits d'un autre membre.</p>
       <p>Si notre réponse ne vous satisfait pas, vous pouvez saisir l'autorité de protection des données compétente. Au Royaume-Uni, où est établie la société, il s'agit de l'Information Commissioner's Office (ico.org.uk).</p>
     </section>
@@ -206,7 +211,7 @@ import Analytics from '../components/Analytics.astro';
 
     <section id="cookies">
       <h2>11. Cookies et stockage local</h2>
-      <p>Le site zola est un site statique : il ne dépose aucun cookie publicitaire et n'intègre aucun traqueur tiers. Les pages du blog gardent brièvement les articles en mémoire dans votre navigateur pour éviter de les recharger, et l'espace de rédaction réservé à l'équipe utilise un jeton de session. Rien de tout cela ne sert à vous profiler.</p>
+      <p>Le site zola est un site statique : il ne dépose aucun cookie, ni publicitaire ni de mesure d'audience, et n'intègre aucun traqueur publicitaire. La mesure d'audience décrite plus haut fonctionne sans cookie et sans rien écrire dans votre navigateur : elle ne permet pas de vous reconnaître d'un jour à l'autre, ni d'un site à l'autre. Les pages du blog gardent brièvement les articles en mémoire dans votre navigateur pour éviter de les recharger, et l'espace de rédaction réservé à l'équipe utilise un jeton de session. Rien de tout cela ne sert à vous profiler.</p>
       <p>Une seule page fait exception : la page de paiement, ouverte uniquement quand vous validez un achat. Elle charge le module sécurisé de notre prestataire de paiement, qui peut déposer ses propres cookies techniques, nécessaires au bon déroulement de la transaction. Cette page n'est pas accessible depuis la navigation du site et ne sert à rien d'autre.</p>
       <p>L'application mobile stocke sur votre appareil votre session de connexion, quelques préférences d'affichage, et, si vous l'avez activé, votre code secret à quatre chiffres, rangé dans le coffre-fort sécurisé du système et jamais transmis à nos serveurs.</p>
     </section>
