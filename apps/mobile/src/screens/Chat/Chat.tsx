@@ -76,7 +76,6 @@ import { realtimeChannel, supabase } from '@/services/supabase';
 import { colors, isDark, keyboardAppearance, spacing } from '@/theme';
 import {
   activeLabel,
-  ageFromBirthDate,
   timeAgo,
   type MatchSummary,
   type Message,
@@ -89,7 +88,6 @@ import { safeBack } from '@/utils/safeBack';
 import { Photo } from '@/components/Photo';
 import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { toggleFavorite, useFavoriteIds } from '@/utils/favoritesStore';
-import { prefetchPhotos } from '@/utils/preload';
 
 const REACTION_EMOJIS = ['❤️', '😂', '😍', '😮', '😢', '👍'];
 
@@ -1167,85 +1165,6 @@ const ChatComposer = React.memo(function ChatComposer({
 // terrain des arnaques et des sollicitations.
 const CONTACT_RE = /(\+?\d[\d\s.-]{7,}\d)|(https?:\/\/|www\.)|(^|\s)@[a-z0-9._]{3,}/i;
 
-function matchedAgo(iso: string | null): string | null {
-  if (!iso) return null;
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  if (days < 1) return 'Match aujourd’hui';
-  if (days === 1) return 'Match hier';
-  if (days < 30) return `Match il y a ${days} jours`;
-  const months = Math.floor(days / 30);
-  return months < 12 ? `Match il y a ${months} mois` : 'Match il y a plus d’un an';
-}
-
-// Carte du profil matché, tout en haut du fil : ses photos en cartes
-// verticales qui défilent, puis prénom, âge, ville et date du match. Toucher
-// la carte (ou la flèche) ouvre la fiche complète.
-const MatchProfileCard = React.memo(function MatchProfileCard({
-  profile,
-  matchedAt,
-  onOpen,
-}: {
-  profile: ViewableProfile;
-  matchedAt: string | null;
-  onOpen: () => void;
-}) {
-  const age = profile.birth_date ? ageFromBirthDate(profile.birth_date) : null;
-  const since = matchedAgo(matchedAt);
-  return (
-    <View style={styles.matchCard}>
-      <View style={styles.matchCardRow}>
-        <FlatList
-          horizontal
-          data={profile.photos}
-          keyExtractor={(p) => p.id}
-          showsHorizontalScrollIndicator={false}
-          style={styles.matchPhotos}
-          contentContainerStyle={styles.matchPhotosContent}
-          initialNumToRender={3}
-          renderItem={({ item }) => (
-            <Pressable onPress={onOpen} accessibilityLabel="Voir le profil">
-              <Photo
-                path={item.path}
-                variant="full"
-                style={styles.matchPhoto}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={120}
-              />
-            </Pressable>
-          )}
-        />
-        <Pressable
-          onPress={onOpen}
-          style={({ pressed }) => [styles.matchInfo, pressed && { opacity: 0.6 }]}
-          accessibilityRole="button"
-          accessibilityLabel={`Voir le profil de ${profile.display_name}`}
-        >
-          <View style={{ flex: 1 }}>
-            <View style={styles.matchNameLine}>
-              {profile.is_verified && <VerifiedBadge size={22} />}
-              <Text style={styles.matchName} numberOfLines={1}>
-                {profile.display_name}
-                {age !== null ? `, ${age}` : ''}
-              </Text>
-            </View>
-            {!!profile.city_name && (
-              <View style={styles.matchMetaLine}>
-                <Ionicons name="location" size={16} color={colors.text} />
-                <Text style={styles.matchCity} numberOfLines={1}>
-                  {profile.city_name}
-                </Text>
-              </View>
-            )}
-            {!!since && <Text style={styles.matchSince}>{since}</Text>}
-          </View>
-          <Ionicons name="chevron-forward" size={22} color={colors.textMuted} />
-        </Pressable>
-      </View>
-    </View>
-  );
-});
-
 export default function Chat() {
   const params = useLocalSearchParams<{
     matchId: string;
@@ -1386,8 +1305,6 @@ export default function Chat() {
   // les miens. `null` = on ne sait pas encore, on n'affiche rien plutôt que de
   // faire clignoter un composeur qui va disparaître.
   const [locked, setLocked] = useState<boolean | null>(null);
-  // Date du match, pour la carte de profil en tête de conversation.
-  const [matchedAt, setMatchedAt] = useState<string | null>(null);
   useEffect(() => {
     if (!matchId || !myId) return;
     let cancelled = false;
@@ -1395,7 +1312,6 @@ export default function Chat() {
       .then((state) => {
         if (cancelled) return;
         setLocked(state?.status === 'pending' && state.initiated_by === myId);
-        setMatchedAt(state?.created_at ?? null);
       })
       // Serveur injoignable : on verrouille. Entre laisser passer un message
       // gratuit et refuser un envoi légitime, c'est le refus qui se rattrape.
@@ -1440,9 +1356,6 @@ export default function Chat() {
   // Badge bleu de l'en-tête : le statut vérifié n'arrive pas par les params
   // de route, on le lit une seule fois depuis le profil de l'autre personne.
   const [otherVerified, setOtherVerified] = useState(false);
-  // Fiche complète de l'autre personne : badge de l'en-tête et carte de
-  // profil tout en haut du fil (photos, prénom, âge, ville).
-  const [peerProfile, setPeerProfile] = useState<ViewableProfile | null>(null);
   const verifiedFetched = useRef(false);
   useEffect(() => {
     if (verifiedFetched.current) return;
@@ -1451,18 +1364,11 @@ export default function Chat() {
     // Ce fetch attend que le premier rendu soit posé. Le drapeau n'est levé
     // qu'au départ réel de la requête : l'arrivée des messages relance cet
     // effet, et son nettoyage annulait la tâche AVANT qu'elle ne parte, sans
-    // jamais la reprogrammer (badge et carte de profil absents).
+    // jamais la reprogrammer (badge absent).
     const task = afterInteractions(() => {
       verifiedFetched.current = true;
       getProfileView(otherId)
-        .then((p) => {
-          setOtherVerified(!!p?.is_verified);
-          if (p) {
-            setPeerProfile(p);
-            // Photos de la carte préchargées avant qu'on remonte le fil.
-            prefetchPhotos(p.photos.map((ph) => ph.path));
-          }
-        })
+        .then((p) => setOtherVerified(!!p?.is_verified))
         .catch(() => {});
     });
     return () => task.cancel();
@@ -2223,20 +2129,11 @@ export default function Chat() {
             // Arrivé en haut de la conversation : page précédente.
             onEndReached={loadOlder}
             onEndReachedThreshold={0.3}
-            // Liste inversée : le pied est tout en HAUT du fil. Une fois le
-            // début de la conversation atteint, la carte du profil matché
-            // s'y pose, au-dessus de la date du premier message.
             ListFooterComponent={
               loadingOlder ? (
                 <View style={{ paddingVertical: 16 }}>
                   <ActivityIndicator color={colors.primary} />
                 </View>
-              ) : !hasOlder && peerProfile && messages.length > 0 ? (
-                <MatchProfileCard
-                  profile={peerProfile}
-                  matchedAt={matchedAt}
-                  onOpen={openProfile}
-                />
               ) : undefined
             }
             // Historique chargé par pages de 50 : des fenêtres de rendu

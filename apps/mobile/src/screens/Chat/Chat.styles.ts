@@ -366,31 +366,6 @@ export const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
 
-  // ---- Carte du profil matché (tout en haut du fil) ----
-  matchCard: {
-    paddingTop: 8,
-    paddingBottom: 18,
-    marginBottom: 8,
-    marginHorizontal: -10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  matchCardRow: { flexDirection: 'row', alignItems: 'center' },
-  matchPhotos: { flexGrow: 0, maxWidth: '42%' },
-  matchPhotosContent: { paddingLeft: 12, gap: 8 },
-  matchPhoto: { width: 110, height: 150, borderRadius: 14, backgroundColor: colors.surface },
-  matchInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 16,
-    paddingRight: 12,
-  },
-  matchNameLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  matchName: { flexShrink: 1, fontSize: 24, fontWeight: '800', color: colors.primaryDeep },
-  matchMetaLine: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
-  matchCity: { fontSize: 16, color: colors.text },
-  matchSince: { fontSize: 15, color: colors.textMuted, marginTop: 8 },
   statusText: {
     alignSelf: 'flex-end',
     fontSize: 11,
