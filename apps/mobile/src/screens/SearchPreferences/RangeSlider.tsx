@@ -22,6 +22,11 @@ import { colors, radius } from '@/theme';
 const THUMB_W = 46;
 const THUMB_H = 30;
 const TRACK_H = 6;
+// Écart minimal entre les deux poignées, en pixels : une largeur de poignée.
+// Elles se touchent bord à bord mais ne se chevauchent jamais. Avant, la
+// poignée haute pouvait recouvrir la basse ; une fois l'une sur l'autre, on
+// ne pouvait plus saisir que celle du dessus et le curseur restait bloqué.
+const GAP = THUMB_W;
 
 export function RangeSlider({
   min,
@@ -57,8 +62,21 @@ export function RangeSlider({
     const u = Math.max(width - THUMB_W, 1);
     setUsable(u);
     // Pose les poignées sur les valeurs courantes, une fois la largeur connue.
-    lowX.set(((initialLow - min) / span) * u);
-    highX.set(((initialHigh - min) / span) * u);
+    let lo = ((initialLow - min) / span) * u;
+    let hi = ((initialHigh - min) / span) * u;
+    // Une fourchette enregistrée trop serrée poserait les poignées l'une sur
+    // l'autre : on les écarte (vers la droite d'abord, sinon vers la gauche).
+    if (hi - lo < GAP) {
+      hi = Math.min(lo + GAP, u);
+      lo = Math.max(hi - GAP, 0);
+      const newLow = Math.round(min + (lo / u) * span);
+      const newHigh = Math.round(min + (hi / u) * span);
+      lastLow.set(newLow);
+      lastHigh.set(newHigh);
+      onChange(newLow, newHigh);
+    }
+    lowX.set(lo);
+    highX.set(hi);
   };
 
   // Intention du geste, déclarée explicitement sur les deux poignées.
@@ -86,7 +104,11 @@ export function RangeSlider({
       lowStart.set(lowX.value);
     })
     .onUpdate((e) => {
-      const next = Math.min(Math.max(lowStart.value + e.translationX, 0), highX.value);
+      // S'arrête contre la poignée haute, sans passer dessous.
+      const next = Math.min(
+        Math.max(lowStart.value + e.translationX, 0),
+        Math.max(highX.value - GAP, 0),
+      );
       lowX.set(next);
       const val = Math.round(min + (next / Math.max(usable, 1)) * span);
       if (val !== lastLow.value) {
@@ -102,7 +124,11 @@ export function RangeSlider({
       highStart.set(highX.value);
     })
     .onUpdate((e) => {
-      const next = Math.max(Math.min(highStart.value + e.translationX, usable), lowX.value);
+      // S'arrête contre la poignée basse, sans passer dessus.
+      const next = Math.max(
+        Math.min(highStart.value + e.translationX, usable),
+        Math.min(lowX.value + GAP, usable),
+      );
       highX.set(next);
       const val = Math.round(min + (next / Math.max(usable, 1)) * span);
       if (val !== lastHigh.value) {
