@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { HeaderBackButton, ScreenHeader } from '@/components/ui';
@@ -18,6 +18,11 @@ import {
   updateSearchFilters,
   type BlockedUser,
 } from '@/services/api';
+import {
+  getAnalyticsEnabled,
+  isAnalyticsAvailable,
+  setAnalyticsEnabled,
+} from '@/services/analytics';
 import { colors } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { styles } from './Privacy.styles';
@@ -27,12 +32,33 @@ import { Photo } from '@/components/Photo';
 // t'écrire, au même endroit, avec des réglages qui agissent vraiment.
 //   - Ta visibilité : le mode Invisible, et le filtre des messages directs.
 //   - Personnes bloquées : la liste, et le déblocage (migration 065).
-//   - Tes données : la politique, une copie de tes données, la suppression.
+//   - Tes données : les statistiques d'utilisation (PostHog, choix gardé sur
+//     le téléphone), la politique, une copie de tes données, la suppression.
 export default function Privacy() {
   const router = useRouter();
   const { profile, refreshProfile } = useAuth();
   const [blocks, setBlocks] = useState<BlockedUser[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [analyticsOn, setAnalyticsOn] = useState(true);
+
+  useEffect(() => {
+    getAnalyticsEnabled().then(setAnalyticsOn).catch(() => {});
+  }, []);
+
+  const toggleAnalytics = async (value: boolean) => {
+    if (busy) return;
+    setBusy('analytics');
+    setAnalyticsOn(value);
+    try {
+      await setAnalyticsEnabled(value);
+      haptic.tap();
+    } catch {
+      setAnalyticsOn(!value);
+      Alert.alert('Erreur', "Impossible d'enregistrer ce réglage pour l'instant.");
+    } finally {
+      setBusy(null);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -235,6 +261,19 @@ export default function Privacy() {
 
         <Text style={styles.sectionTitle}>Tes données</Text>
         <View style={styles.card}>
+          {isAnalyticsAvailable() && (
+            <>
+              <ToggleRow
+                icon="stats-chart"
+                title="Statistiques d'utilisation"
+                text="Aide-nous à améliorer Zola avec des chiffres anonymes. Jamais tes messages ni tes photos."
+                value={analyticsOn}
+                busy={busy === 'analytics'}
+                onChange={toggleAnalytics}
+              />
+              <View style={styles.divider} />
+            </>
+          )}
           <LinkRow
             icon="document-text"
             title="Politique de confidentialité"

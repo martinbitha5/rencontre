@@ -174,3 +174,35 @@ export function resetAnalytics(): void {
     // sans effet
   }
 }
+
+// ---------- Choix du membre (Profil → Confidentialité) ----------
+//
+// « Statistiques d'utilisation » : un interrupteur, allumé par défaut. Éteint,
+// le SDK n'envoie plus rien (écrans, événements, plantages). Le choix est
+// enregistré par PostHog sur le téléphone et survit au redémarrage de l'app ;
+// il vaut pour ce téléphone, pas pour le compte. Les mesures déjà envoyées
+// restent dans PostHog : leur effacement se demande au support.
+
+export function isAnalyticsAvailable(): boolean {
+  return client !== null;
+}
+
+export async function getAnalyticsEnabled(): Promise<boolean> {
+  if (!client) return false;
+  try {
+    await client.ready();
+    return !client.optedOut;
+  } catch {
+    return true;
+  }
+}
+
+export async function setAnalyticsEnabled(enabled: boolean): Promise<void> {
+  if (!client) return;
+  if (enabled) {
+    await client.optIn();
+  } else {
+    // Envoyer le refus lui-même n'aurait aucun sens : on coupe, sans trace.
+    await client.optOut();
+  }
+}
