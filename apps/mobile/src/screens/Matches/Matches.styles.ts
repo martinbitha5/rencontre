@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, isDark, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 import { ALERT_RED } from '@/components/LikesTeaserRow';
 
@@ -64,18 +64,11 @@ export const styles = StyleSheet.create({
   },
   stripContent: { paddingHorizontal: 14, gap: 10 },
   stripItem: { width: STRIP + 8, alignItems: 'center' },
-  stripEmptyRow: { flexDirection: 'row', gap: 10, marginLeft: 10 },
   stripAvatar: { width: STRIP, height: STRIP, borderRadius: STRIP / 2 },
   stripPlaceholder: {
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  // Emplacement libre : un rond à peine dessiné.
-  stripEmpty: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: isDark ? 'rgba(255,255,255,0.08)' : '#f1f2f5',
   },
   likesRing: {
     padding: 3,

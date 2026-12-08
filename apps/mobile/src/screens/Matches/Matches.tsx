@@ -59,10 +59,6 @@ type Row =
   | { kind: 'match'; m: MatchSummary; at: string }
   | { kind: 'team'; team: TeamInbox; at: string };
 
-// Nombre minimal de ronds dans la bande : les emplacements vides disent
-// « d'autres matchs viendront ici », comme sur la maquette.
-const MIN_STRIP_SLOTS = 5;
-
 function Avatar({ path, name, style }: { path: string | null; name: string; style: object }) {
   return path ? (
     <Photo path={path} style={style} contentFit="cover" cachePolicy="memory-disk" recyclingKey={path} />
@@ -452,7 +448,6 @@ export default function Matches() {
     );
   }
 
-  const emptySlots = Math.max(0, MIN_STRIP_SLOTS - 1 - freshMatches.length);
   const strip = (
     <>
       <Text style={styles.sectionTitle}>Likes et Matchs</Text>
@@ -491,17 +486,6 @@ export default function Matches() {
             </View>
             <Text style={styles.stripLabel}>Likes</Text>
           </Pressable>
-        }
-        ListFooterComponent={
-          emptySlots > 0 ? (
-            <View style={styles.stripEmptyRow}>
-              {Array.from({ length: emptySlots }, (_, i) => (
-                <View key={i} style={styles.stripItem}>
-                  <View style={[styles.stripAvatar, styles.stripEmpty]} />
-                </View>
-              ))}
-            </View>
-          ) : undefined
         }
         renderItem={({ item }) => (
           <Pressable
