@@ -45,6 +45,7 @@
 | Photos | **Supabase Storage** (bucket `photos`) | Upload direct depuis l'app, CDN inclus |
 | Paiement | **RevenueCat** + Apple IAP / Google Play Billing | Obligatoire : les stores imposent l'IAP pour du contenu numérique (pas de mobile money possible dans l'app pour un abonnement) |
 | Push | **Expo Push Notifications** | Gratuit, simple (nouveau match, nouveau message) |
+| Mesure d'audience | **PostHog** (région UE, projet 390252) | Entonnoirs, rétention, plantages. Voir §8 pour les règles de confidentialité |
 | Landing | **HTML/CSS statique** sur **Vercel** | 1 page, la solution la plus simple et la plus rapide qui existe |
 
 ---
@@ -294,3 +295,9 @@ RLS : un compte banni ne peut plus écrire, même dans une conversation déjà o
 - Clé `anon`/publishable seule dans l'app — jamais la `service_role`.
 - Limite de likes, unicité des swipes/matchs, majorité (18+) : imposées par le schéma, pas par le client.
 - Blocage bidirectionnel filtré dans le feed, le chat et les matchs.
+- Mesure d'audience (PostHog, `apps/mobile/src/services/analytics.ts`, depuis le 08/12/2026) :
+  seul l'UUID du compte est envoyé, avec des propriétés neutres (genre, tranche d'âge, ville,
+  pays, vérifié). Jamais de contenu (messages, photos, bio, nom, e-mail, téléphone), jamais
+  l'identifiant d'une autre personne, ni orientation ni religion. Pas d'enregistrement de
+  sessions, pas de capture des touchers ni de la console. Les événements autorisés sont listés
+  dans le type `AnalyticsEvents` : un événement absent de ce type ne peut pas partir.

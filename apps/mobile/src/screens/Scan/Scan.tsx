@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { KeyboardAvoidingView } from '@/components/keyboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { track, type EventPaymentOutcome } from '@/services/analytics';
 import { scanEvent } from '@/services/api';
 import { OperatorLogo, PackIcon, type OperatorBrandId } from '@/components/brand';
 import { Button, ErrorText, HeaderBackButton, ScreenHeader } from '@/components/ui';
@@ -103,7 +104,12 @@ export default function Scan() {
         });
         // Pas d'écran intermédiaire : la page de paiement s'ouvre aussitôt.
         // L'écran avec le bouton ne sert plus qu'à réessayer après un échec.
-        void payEntry(result.event_id, result.name);
+        void payEntry(
+          result.event_id,
+          result.name,
+          result.price_cdf,
+          result.currency === 'XAF' ? 'XAF' : 'CDF',
+        );
         return;
       }
       // Déjà sur la liste, ou entrée libre : rien à payer.
@@ -119,7 +125,12 @@ export default function Scan() {
   // la base), paiement sur la page sécurisée pawaPay (Mobile
   // Money), puis verdict redemandé au serveur. L'accès n'est jamais accordé
   // ici : c'est pawapay-return qui l'inscrit, après vérification.
-  async function payEntry(eventId: string, name: string) {
+  async function payEntry(eventId: string, name: string, price: number, currency: string) {
+    // Mesure du tunnel (services/analytics) : montant et devise de l'entrée,
+    // jamais le numéro ni l'opérateur saisis sur la page de paiement.
+    const finished = (outcome: EventPaymentOutcome) =>
+      track('event_payment_finished', { outcome, price, currency });
+    track('event_payment_started', { price, currency });
     setPayError(null);
     setPaying(true);
     setPushed(false);
@@ -132,6 +143,7 @@ export default function Scan() {
       itemId: eventId,
     });
     if (result.status === 'unavailable') {
+      finished('unavailable');
       setPaying(false);
       setPayError(
         "Le paiement en ligne sera activé très bientôt. Adresse-toi à l'organisateur pour entrer.",
@@ -139,6 +151,7 @@ export default function Scan() {
       return;
     }
     if (result.status === 'error') {
+      finished('error');
       setPaying(false);
       setPayError(result.message);
       return;
@@ -177,6 +190,7 @@ export default function Scan() {
         "Tu es revenu sans terminer le paiement. Aucun montant n'a été débité, tu peux réessayer.",
       );
       const late = await waitForPaymentSettlement(result.reference, 5);
+      finished(late === 'success' ? 'success' : 'dismissed');
       if (late === 'success') {
         setPayError(null);
         setOutcome({ kind: 'granted', name, already: false, paid: true });
@@ -190,6 +204,11 @@ export default function Scan() {
       result.checkoutUrl ? 30 : 45,
     );
     setWaiting(false);
+    finished(
+      settlement === 'success' || settlement === 'cancelled' || settlement === 'failed'
+        ? settlement
+        : 'pending',
+    );
 
     if (settlement === 'success') {
       setOutcome({ kind: 'granted', name, already: false, paid: true });
@@ -383,7 +402,9 @@ export default function Scan() {
               <View style={styles.paymentFooter}>
                 <Button
                   title={payError ? 'Réessayer le paiement' : `Payer ${formatPrice(outcome.priceCdf, outcome.currency)}`}
-                  onPress={() => void payEntry(outcome.eventId, outcome.name)}
+                  onPress={() =>
+                    void payEntry(outcome.eventId, outcome.name, outcome.priceCdf, outcome.currency)
+                  }
                   loading={paying}
                 />
                 <Button title="Annuler" variant="ghost" onPress={closeOutcome} />

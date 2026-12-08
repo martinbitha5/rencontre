@@ -24,6 +24,7 @@ import { restAudioSession } from '@/utils/audioSession';
 import { protectScreen } from '@/utils/screenProtection';
 import { bootThemePreference, watchSystemTheme } from '@/utils/themePreference';
 import { WalletProvider } from '@/providers/wallet';
+import { AnalyticsTracker } from '@/components/AnalyticsTracker';
 import { AppLoading } from '@/components/AppLoading';
 import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native';
@@ -318,6 +319,8 @@ export default function RootLayout() {
               </Gate>
             </LockGate>
             <VerifiedAnnouncer />
+            {/* Mesure d'audience, sans affichage (services/analytics). */}
+            <AnalyticsTracker />
             <LiveSync />
             <TopToastHost />
             {!introDone && (

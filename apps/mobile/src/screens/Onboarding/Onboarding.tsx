@@ -63,6 +63,7 @@ import { onIntroDone } from '@/utils/introState';
 import type { InputHandle } from '@/utils/useFocusWhenShown';
 import { Photo } from '@/components/Photo';
 import { CityAutocomplete } from '@/components/CityAutocomplete';
+import { track } from '@/services/analytics';
 
 // Ce qu'on dit quand la position ne permet pas (encore) de choisir sa ville.
 function placeMessage(place: DetectedPlace, chosen: CountryCode | null): string | null {
@@ -548,6 +549,7 @@ export default function Onboarding() {
         interests,
         is_onboarded: true,
       });
+      track('onboarding_completed', { photos: photos.length, has_bio: bio.trim().length > 0 });
       // Le profil est enregistré : place à la célébration. refreshProfile ne
       // part qu'au « Découvrir » de la page de bienvenue, sinon la garde de
       // navigation nous arracherait l'écran des mains.

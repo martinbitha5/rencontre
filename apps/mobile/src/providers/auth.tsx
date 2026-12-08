@@ -12,6 +12,7 @@ import React, {
 } from 'react';
 import * as Device from 'expo-device';
 import { AppState, Platform } from 'react-native';
+import { track } from '@/services/analytics';
 import { supabase } from '@/services/supabase';
 import type { Profile } from '@/types';
 import { cacheGet, cacheSet } from '@/utils/cache';
@@ -342,7 +343,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         status = undefined;
       }
     }
-    if (status === 'sent') return 'sent' as const;
+    if (status === 'sent') {
+      track('auth_code_requested', { flow: createUser ? 'signup' : 'login' });
+      return 'sent' as const;
+    }
     if (status === 'not_found') return 'not_found' as const;
     if (status === 'too_soon') return 'Un code vient de partir. Attends une minute avant d’en demander un autre.';
     if (status === 'too_many') return 'Trop de demandes. Réessaie dans une heure.';
@@ -369,6 +373,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
       if (res.type === 'success') {
         await createSessionFromUrl(res.url);
+        track('auth_oauth_completed', { provider });
         return null;
       }
       return 'Connexion annulée';

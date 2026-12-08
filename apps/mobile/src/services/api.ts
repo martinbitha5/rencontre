@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { supabase } from '@/services/supabase';
 import { notifyBadgesStale } from '@/utils/badgeEvents';
+import { track, type LikeSource } from '@/services/analytics';
 import type {
   Badges,
   City,
@@ -49,6 +50,17 @@ async function requireUserId(): Promise<string> {
   const id = data.session?.user?.id;
   if (!id) throw new Error('Session expirée. Reconnecte-toi.');
   return id;
+}
+
+// ---------- Mesure (voir services/analytics) ----------
+
+// Issue d'un like, quel que soit l'endroit d'où il part. Jamais l'identifiant
+// de la personne visée : on compte, on ne trace pas qui like qui.
+function trackLikeOutcome(source: LikeSource, result: { status: string; limit?: number }): void {
+  if (result.status === 'match') track('match_created', { source });
+  else if (result.status === 'limit_reached') {
+    track('like_limit_reached', { source, limit: result.limit ?? 0 });
+  }
 }
 
 // ---------- Profil ----------
@@ -346,7 +358,10 @@ export async function sendSwipe(targetId: string, liked: boolean): Promise<Swipe
     p_liked: liked,
   });
   if (error) throw error;
-  return data as SwipeResult;
+  const result = data as SwipeResult;
+  track('profile_swiped', { source: 'discover', liked, outcome: result.status });
+  if (liked) trackLikeOutcome('discover', result);
+  return result;
 }
 
 export async function getLikers(): Promise<Liker[]> {
@@ -365,7 +380,10 @@ export async function getPassedProfiles(): Promise<PassedProfile[]> {
 export async function likeFromHistory(targetId: string): Promise<HistoryLikeResult> {
   const { data, error } = await supabase.rpc('like_from_history', { p_target: targetId });
   if (error) throw error;
-  return data as HistoryLikeResult;
+  const result = data as HistoryLikeResult;
+  track('history_liked', { source: 'history', outcome: result.status });
+  trackLikeOutcome('history', result);
+  return result;
 }
 
 // Retirer une entrée de l'historique (le profil ne revient pas dans le feed).
@@ -411,8 +429,21 @@ export async function testerCheckin(): Promise<TesterProgress> {
 // portail web, et c'est multipay-return qui pose l'accès. Ré-entrée gratuite.
 export async function scanEvent(token: string): Promise<ScanEventResult> {
   const { data, error } = await supabase.rpc('scan_event', { p_token: token });
-  if (error) throw error;
-  return data as ScanEventResult;
+  if (error) {
+    track('event_scanned', { outcome: 'error' });
+    throw error;
+  }
+  const result = data as ScanEventResult;
+  if (result.status === 'invalid') track('event_scanned', { outcome: 'invalid' });
+  else {
+    track('event_scanned', {
+      outcome:
+        result.status === 'payment_required' ? 'payment_required' : result.already ? 'already' : 'free',
+      price: result.price_cdf,
+      currency: result.currency ?? 'CDF',
+    });
+  }
+  return result;
 }
 
 export async function getMyEvents(): Promise<EventSummary[]> {
@@ -447,7 +478,10 @@ export async function sendEventSwipe(
     p_liked: liked,
   });
   if (error) throw error;
-  return data as SwipeResult;
+  const result = data as SwipeResult;
+  track('profile_swiped', { source: 'event', liked, outcome: result.status });
+  if (liked) trackLikeOutcome('event', result);
+  return result;
 }
 
 // Historique de la soirée : les profils recalés ce soir, tant qu'elle dure.
@@ -467,7 +501,10 @@ export async function likeFromEventHistory(
     p_target: targetId,
   });
   if (error) throw error;
-  return data as HistoryLikeResult;
+  const result = data as HistoryLikeResult;
+  track('history_liked', { source: 'event_history', outcome: result.status });
+  trackLikeOutcome('event_history', result);
+  return result;
 }
 
 // Vrai quand le serveur signale que la soirée est finie ou qu'on n'en fait
@@ -488,7 +525,9 @@ export async function getFavorites(): Promise<FavoriteProfile[]> {
 export async function addFavorite(targetId: string): Promise<FavoriteResult> {
   const { data, error } = await supabase.rpc('add_favorite', { p_target: targetId });
   if (error) throw error;
-  return data as FavoriteResult;
+  const result = data as FavoriteResult;
+  if (result.status === 'ok') track('favorite_added');
+  return result;
 }
 
 export async function removeFavorite(targetId: string): Promise<void> {
@@ -560,7 +599,10 @@ export async function redeemReferralCode(code: string): Promise<RedeemReferralRe
 export async function likeBack(targetId: string): Promise<LikeBackResult> {
   const { data, error } = await supabase.rpc('like_back', { p_target: targetId });
   if (error) throw error;
-  return data as LikeBackResult;
+  const result = data as LikeBackResult;
+  track('like_back_sent', { outcome: result.status });
+  if (result.status === 'match') track('match_created', { source: 'like_back' });
+  return result;
 }
 
 // Premier message sans match : c'est l'expéditeur qui paie (quota gratuit d'abord).
@@ -573,7 +615,14 @@ export async function sendDirectMessage(
     p_content: content,
   });
   if (error) throw error;
-  return data as DirectMessageResult;
+  const result = data as DirectMessageResult;
+  if (result.status === 'sent') {
+    track('direct_message_sent', {
+      charged: result.charged,
+      existing_match: !!result.already_matched,
+    });
+  }
+  return result;
 }
 
 // ---------- Matchs / chat ----------
@@ -724,6 +773,7 @@ export async function sendMessage(
     .select('*')
     .single();
   if (error) throw error;
+  track('message_sent', { kind: 'text', is_reply: !!(replyToId && replyToId > 0) });
   return data as Message;
 }
 
@@ -778,6 +828,7 @@ export async function sendAudioMessage(
     .select('*')
     .single();
   if (error) throw error;
+  track('message_sent', { kind: 'audio', is_reply: false });
   return data as Message;
 }
 
@@ -823,6 +874,7 @@ export async function sendMediaMessage(
     .select('*')
     .single();
   if (error) throw error;
+  track('message_sent', { kind, is_reply: false });
   return data as Message;
 }
 
@@ -965,6 +1017,7 @@ export async function markMessagesRead(matchId: string): Promise<void> {
 export async function unmatch(matchId: string): Promise<void> {
   const { error } = await supabase.rpc('unmatch', { p_match_id: matchId });
   if (error) throw error;
+  track('match_unmatched');
   notifyBadgesStale();
 }
 
@@ -973,6 +1026,7 @@ export async function unmatch(matchId: string): Promise<void> {
 export async function blockUser(targetId: string): Promise<void> {
   const { error } = await supabase.rpc('block_user', { p_target: targetId });
   if (error) throw error;
+  track('user_blocked');
 }
 
 // Le signalement part toujours de l'application : l'équipe ne fait que lire et
@@ -1014,6 +1068,8 @@ export async function reportUser(
     match_id: matchId ?? null,
   });
   if (error) throw error;
+  // Le motif est une catégorie fixe ; les détails saisis ne partent jamais.
+  track('user_reported', { reason, from_chat: !!matchId });
 }
 
 // Écrire à l'équipe sans quitter l'app (migration 088). Le message arrive dans
@@ -1035,6 +1091,7 @@ export async function submitAppFeedback(
     p_message: message.trim().slice(0, 4000),
   });
   if (error) throw error;
+  if (data === 'ok') track('app_feedback_sent', { topic });
   return data as FeedbackResult;
 }
 
@@ -1072,11 +1129,15 @@ export async function submitVerification(base64: string): Promise<void> {
     await supabase.storage.from('verifications').remove([path]);
     throw error;
   }
+  track('verification_submitted');
 }
 
 export async function deleteMyAccount(): Promise<void> {
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;
+  // Dernier événement du compte ; l'identité est oubliée à la déconnexion
+  // qui suit (AnalyticsTracker).
+  track('account_deleted');
   await supabase.auth.signOut();
 }
 
