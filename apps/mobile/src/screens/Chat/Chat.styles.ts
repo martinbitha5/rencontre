@@ -69,6 +69,8 @@ export const styles = StyleSheet.create({
   headerPresence: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
   onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
   headerPresenceText: { fontSize: 12.5, color: colors.textMuted, maxWidth: 200 },
+  // « Écrit… » dans l'en-tête, à la couleur de la marque.
+  headerTyping: { color: colors.accent, fontWeight: '600' },
   emptyText: {
     textAlign: 'center',
     color: colors.textMuted,
@@ -308,6 +310,22 @@ export const styles = StyleSheet.create({
   bubbleMine: { backgroundColor: isDark ? '#4a3c6e' : '#e6dcfa' },
   // Bulle reçue pleine, sans contour : un gris rosé en clair, un voile en sombre.
   bubbleTheirs: { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : '#f2f2f4' },
+  // Bulle « écrit… » : trois points dans une bulle reçue arrondie.
+  typingRow: { marginTop: 6, marginBottom: 4 },
+  typingBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  typingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.textMuted,
+  },
   bubblePending: { opacity: 0.7 },
   bubbleText: { fontSize: 16, lineHeight: 21, color: colors.text },
   bubbleTextMine: { color: colors.text },

@@ -466,6 +466,74 @@ function MessageActionMenu({
 // vignette avec un bouton lecture, rien n'est téléchargé. Le lecteur n'est
 // créé qu'au toucher, et la vidéo démarre aussitôt. Avant, chaque vidéo
 // d'une conversation commençait à se charger dès qu'elle apparaissait.
+// Bulle « écrit… » façon iMessage : trois points qui montent et s'éclairent
+// l'un après l'autre, dans une bulle reçue. Animation native (useNativeDriver),
+// elle tourne même si le JS est occupé.
+function TypingDot({ delay }: { delay: number }) {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.timing(v, {
+          toValue: 1,
+          duration: 300,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(v, {
+          toValue: 0,
+          duration: 300,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.delay(600 - delay),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v, delay]);
+  return (
+    <Animated.View
+      style={[
+        styles.typingDot,
+        {
+          opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
+          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }) }],
+        },
+      ]}
+    />
+  );
+}
+
+function TypingBubble() {
+  const [fade] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.spring(fade, { toValue: 1, useNativeDriver: true, friction: 7, tension: 90 }).start();
+  }, [fade]);
+  return (
+    <Animated.View
+      style={[
+        styles.msgLine,
+        styles.msgLineTheirs,
+        styles.typingRow,
+        {
+          opacity: fade,
+          transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
+        },
+      ]}
+      accessibilityLabel="En train d'écrire"
+      accessibilityLiveRegion="polite"
+    >
+      <View style={[styles.bubble, styles.bubbleTheirs, styles.typingBubble]}>
+        <TypingDot delay={0} />
+        <TypingDot delay={150} />
+        <TypingDot delay={300} />
+      </View>
+    </Animated.View>
+  );
+}
+
 function LazyVideoBubble({ path }: { path: string }) {
   const [started, setStarted] = useState(false);
   if (started) return <VideoBubble path={path} />;
@@ -951,7 +1019,10 @@ const ChatComposer = React.memo(function ChatComposer({
   editing,
   onSubmitEdit,
   onCancelEdit,
+  onTyping,
 }: {
+  // Prévient l'autre que je tape (true) ou que j'ai arrêté (false).
+  onTyping: (typing: boolean) => void;
   // Message en cours de modification : son texte remplit le champ, l'envoi
   // remplace le message au lieu d'en créer un nouveau.
   editing: Message | null;
@@ -969,12 +1040,51 @@ const ChatComposer = React.memo(function ChatComposer({
   const [draft, setDraft] = useState('');
   // Palette d'emojis ouverte par le bouton sourire du champ de saisie.
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const insertEmoji = (e: string) => {
-    haptic.select();
-    setDraft((d) => (d.length + e.length > 2000 ? d : d + e));
-  };
   const hasText = !!draft.trim();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  // « Je tape » : un signal toutes les 2,5 s au plus pendant la frappe,
+  // « j'arrête » après 3,5 s sans frappe, champ vidé ou message envoyé.
+  // Corriger un message déjà envoyé ne compte pas comme écrire.
+  const typingSentAt = useRef(0);
+  const typingStop = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopTyping = useCallback(() => {
+    if (typingStop.current) clearTimeout(typingStop.current);
+    typingStop.current = null;
+    if (typingSentAt.current) {
+      typingSentAt.current = 0;
+      onTyping(false);
+    }
+  }, [onTyping]);
+  const noteTyping = useCallback(
+    (text: string) => {
+      if (editing) return;
+      if (!text.trim()) {
+        stopTyping();
+        return;
+      }
+      const now = Date.now();
+      if (now - typingSentAt.current > 2500) {
+        typingSentAt.current = now;
+        onTyping(true);
+      }
+      if (typingStop.current) clearTimeout(typingStop.current);
+      typingStop.current = setTimeout(stopTyping, 3500);
+    },
+    [editing, onTyping, stopTyping],
+  );
+  // Quitter la conversation en pleine frappe : l'autre ne reste pas sur
+  // « écrit… ».
+  useEffect(() => stopTyping, [stopTyping]);
+  const onChangeDraft = (text: string) => {
+    setDraft(text);
+    noteTyping(text);
+  };
+  const insertEmoji = (e: string) => {
+    haptic.select();
+    if (draft.length + e.length > 2000) return;
+    onChangeDraft(draft + e);
+  };
   // Balayer une bulle ouvre le clavier, prêt à répondre.
   useEffect(() => {
     if (replyTo) inputRef.current?.focus();
@@ -1025,6 +1135,7 @@ const ChatComposer = React.memo(function ChatComposer({
     // partait deux fois (constaté en base le 02/12/2026).
     inputRef.current?.clear();
     setDraft('');
+    stopTyping();
     const ok = await onSendText(content);
     // Échec d'envoi : le texte revient dans le champ, sauf si on a déjà
     // recommencé à écrire autre chose.
@@ -1134,7 +1245,7 @@ const ChatComposer = React.memo(function ChatComposer({
             placeholder="Votre message…"
             placeholderTextColor={colors.textMuted}
             value={draft}
-            onChangeText={setDraft}
+            onChangeText={onChangeDraft}
             multiline
             maxLength={2000}
           />
@@ -1477,6 +1588,53 @@ export default function Chat() {
     applyReactionRef.current = applyReaction;
   }, [myId, applyReaction]);
 
+  // « En train d'écrire », comme iMessage : pendant que l'autre tape, une
+  // bulle aux trois points s'anime en bas du fil et l'en-tête l'annonce.
+  //
+  // Diffusion Realtime (broadcast), rien n'est écrit en base. Le canal porte
+  // un nom FIXE, commun aux deux téléphones : `realtimeChannel` ajoute un
+  // suffixe propre à chaque appareil, il ne sert donc pas ici.
+  //
+  // Celui qui tape renvoie « je tape » toutes les 2,5 s, puis « j'arrête »
+  // après 3,5 s sans frappe ou à l'envoi. Sans nouvelle pendant 6 s, la bulle
+  // s'efface d'elle-même (réseau coupé, app fermée en pleine frappe).
+  const [otherTyping, setOtherTyping] = useState(false);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  useEffect(() => {
+    if (!matchId) return;
+    const ch = supabase
+      .channel(`typing:${matchId}`, { config: { broadcast: { self: false } } })
+      .on('broadcast', { event: 'typing' }, ({ payload }) => {
+        const p = payload as { user_id?: string; typing?: boolean };
+        if (!p.user_id || p.user_id === myIdRef.current) return;
+        if (typingTimer.current) clearTimeout(typingTimer.current);
+        if (p.typing) {
+          setOtherTyping(true);
+          markOtherActive();
+          typingTimer.current = setTimeout(() => setOtherTyping(false), 6000);
+        } else {
+          setOtherTyping(false);
+        }
+      })
+      .subscribe();
+    typingChannelRef.current = ch;
+    return () => {
+      typingChannelRef.current = null;
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      setOtherTyping(false);
+      supabase.removeChannel(ch);
+    };
+  }, [matchId, markOtherActive]);
+  const sendTyping = useCallback((typing: boolean) => {
+    const ch = typingChannelRef.current;
+    const me = myIdRef.current;
+    if (!ch || !me) return;
+    ch.send({ type: 'broadcast', event: 'typing', payload: { user_id: me, typing } }).catch(
+      () => {},
+    );
+  }, []);
+
   useEffect(() => {
     if (!matchId) return;
     // Historique connu affiché immédiatement, le réseau corrige ensuite.
@@ -1522,6 +1680,8 @@ export default function Chat() {
           setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
           if (msg.sender_id !== myIdRef.current) {
             markOtherActive();
+            // Son message est arrivé : il ne tape plus.
+            setOtherTyping(false);
             // Petit retour au creux de la main quand un message tombe.
             haptic.message();
             markMessagesRead(matchId);
@@ -2118,14 +2278,20 @@ export default function Chat() {
                 <Text style={styles.headerName} numberOfLines={1}>
                   {name ?? 'Discussion'}
                 </Text>
-                {presence && (
+                {otherTyping ? (
+                  <View style={styles.headerPresence}>
+                    <Text style={[styles.headerPresenceText, styles.headerTyping]} numberOfLines={1}>
+                      Écrit…
+                    </Text>
+                  </View>
+                ) : presence ? (
                   <View style={styles.headerPresence}>
                     {presence === 'En ligne' && <View style={styles.onlineDot} />}
                     <Text style={styles.headerPresenceText} numberOfLines={1}>
                       {presence}
                     </Text>
                   </View>
-                )}
+                ) : null}
               </View>
             </Pressable>
           ),
@@ -2184,6 +2350,9 @@ export default function Chat() {
             // Arrivé en haut de la conversation : page précédente.
             onEndReached={loadOlder}
             onEndReachedThreshold={0.3}
+            // Liste inversée : l'en-tête est tout en BAS du fil, sous le
+            // dernier message. La bulle « écrit… » s'y pose.
+            ListHeaderComponent={otherTyping ? <TypingBubble /> : undefined}
             ListFooterComponent={
               loadingOlder ? (
                 <View style={{ paddingVertical: 16 }}>
@@ -2341,6 +2510,7 @@ export default function Chat() {
               editing={editing}
               onSubmitEdit={submitEdit}
               onCancelEdit={cancelEdit}
+              onTyping={sendTyping}
             />
           )}
         </View>
