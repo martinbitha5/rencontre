@@ -1,4 +1,5 @@
 ---
+import Analytics from '../components/Analytics.astro';
 // Le bandeau de chiffres affiche un vrai compteur (voir src/lib/counter.js).
 import { fetchCounter, counterLabel, formatCount } from '../lib/counter.js';
 import { storeNote } from '../lib/stores.js';
@@ -361,6 +362,7 @@ for (let attempt = 1; ; attempt++) {
       .foot-grid ul a { display: inline-block; padding: 8px 0; }
     }
   </style>
+  <Analytics />
 </head>
 <body>
   <header class="site-head">

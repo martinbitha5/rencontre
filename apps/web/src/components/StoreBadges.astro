@@ -9,7 +9,7 @@ const AndroidTag = Tag(STORES.android);
 const ext = { target: '_blank', rel: 'noopener' };
 ---
 <div class="stores">
-  <IosTag class:list={['store-badge', { 'is-soon': !STORES.ios }]}
+  <IosTag data-store="ios" class:list={['store-badge', { 'is-soon': !STORES.ios }]}
     {...(STORES.ios ? { href: STORES.ios, ...ext } : {})}
     aria-label={STORES.ios ? "Télécharger Zola sur l'App Store" : "Zola sur l'App Store, bientôt disponible"}>
     <svg viewBox="0 0 24 24" fill="#fff" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -17,7 +17,7 @@ const ext = { target: '_blank', rel: 'noopener' };
     </svg>
     <span class="txt"><span class="small">Télécharger sur</span><span class="big">App Store</span></span>
   </IosTag>
-  <AndroidTag class:list={['store-badge', { 'is-soon': !STORES.android }]}
+  <AndroidTag data-store="android" class:list={['store-badge', { 'is-soon': !STORES.android }]}
     {...(STORES.android ? { href: STORES.android, ...ext } : {})}
     aria-label={STORES.android ? 'Télécharger Zola sur Google Play' : 'Zola sur Google Play, bientôt disponible'}>
     <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

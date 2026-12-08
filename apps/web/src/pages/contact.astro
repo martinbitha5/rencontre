@@ -1,4 +1,5 @@
 ---
+import Analytics from '../components/Analytics.astro';
 import { SUPABASE_URL, SUPABASE_KEY } from '../lib/supabase-public.js';
 ---
 <!DOCTYPE html>
@@ -108,6 +109,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from '../lib/supabase-public.js';
       .topics { grid-template-columns: 1fr; }
     }
   </style>
+  <Analytics />
 </head>
 <body>
   <nav class="topbar">

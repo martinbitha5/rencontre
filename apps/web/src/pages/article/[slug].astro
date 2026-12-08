@@ -1,4 +1,5 @@
 ---
+import Analytics from '../../components/Analytics.astro';
 // Une page HTML par article, écrite à la construction : titre, texte,
 // couverture réduite, balises de partage et données pour Google sont déjà
 // dans la page. Les aperçus WhatsApp et Facebook montrent enfin la vraie
@@ -125,6 +126,7 @@ const jsonLd = JSON.stringify({
       .content h2 { font-size: 1.22rem; margin: 28px 0 12px; }
     }
   </style>
+  <Analytics />
 </head>
 <body>
   <nav class="topbar">
