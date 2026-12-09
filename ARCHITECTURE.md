@@ -223,21 +223,24 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 
   **Endpoint de confirmation en LIVE.** `newwebpay.interswitchng.com` renvoie la page HTML du portail sur la route `gettransaction.json`, pas du JSON : c'est `webpay.interswitchng.com` qui répond, et sans authentification. D'où `MULTIPAY_REQUERY_URL` posé explicitement plutôt que laissé à la liste de repli, qui gaspillait un aller-retour en erreur à chaque sondage — jusqu'à trente par paiement.
 
-  **Plafond par transaction de l'accepteur.** Interswitch refuse au-delà d'un certain montant, et son refus s'affiche « Incorrect Transaction : some of the payment details entered appear to be incorrect », un message qui accuse les coordonnées bancaires alors que seul le montant est en cause. Mesuré le 2026-07-31 en rejouant `POST /collections/w/pay` sur le marchand sandbox `MX228251`, montant seul variable : 490 000 CDF passe, 500 000 CDF renvoie `responseCode Z1`, bascule vers 496 000 CDF. Sans garde-fou, un prix trop élevé ne se découvre qu'à l'entrée, par le client, devant la porte. Le backoffice avertit donc au moment de la saisie (`MAX_ENTRY_CDF` dans `apps/web/src/scripts/admin.js`) et laisse trancher plutôt que de bloquer : ce plafond est une mesure sur un marchand de démonstration, pas une règle du produit, et il est **à reconfirmer auprès de MultiPay le jour où les identifiants marchand LIVE sont posés**.
+  **Plafond par transaction de l'accepteur.** Interswitch refuse au-delà d'un certain montant, et son refus s'affiche « Incorrect Transaction : some of the payment details entered appear to be incorrect », un message qui accuse les coordonnées bancaires alors que seul le montant est en cause. Mesuré le 2026-07-31 en rejouant `POST /collections/w/pay` sur le marchand sandbox `MX228251`, montant seul variable : 490 000 CDF passe, 500 000 CDF renvoie `responseCode Z1`, bascule vers 496 000 CDF. Sans garde-fou, un prix trop élevé ne se découvre qu'à l'entrée, par le client, devant la porte. Le backoffice avertit donc au moment de la saisie (`MAX_ENTRY` dans `apps/web/src/admin/events.jsx`) et laisse trancher plutôt que de bloquer : ce plafond est une mesure sur un marchand de démonstration, pas une règle du produit, et il est **à reconfirmer auprès de MultiPay le jour où les identifiants marchand LIVE sont posés**.
 - **Il n'y a pas d'abonnement « Zola+ »**. Les deux seules choses qui se vendent sont les pièces et l'Incognito. `entitlements.is_premium` subsiste en base mais plus rien ne l'écrit ni ne le lit : rebrancher une fonctionnalité dessus sans lui redonner une source d'écriture donnerait un droit que personne ne peut obtenir.
 - RevenueCat gérera les deux stores et poussera l'état d'abonnement vers `entitlements` via webhook. La vérité vient toujours du serveur.
 
-## 7. Backoffice (apps/web/src/pages/admin.astro)
+## 7. Backoffice (apps/web/src/routes/admin.tsx)
 
-Page statique servie par Hostinger, protégée par `noindex`. Depuis le 22/11/2026 le
-site est construit par Astro : le code (`src/scripts/admin.js`) et ses librairies
-(`@supabase/supabase-js`, `qrcode`) sont regroupés en un seul fichier compressé dans
-`/_astro/`, au lieu de sept allers-retours vers esm.sh à chaque ouverture.
+Page statique servie par Hostinger (`admin.html`), protégée par `noindex`. Depuis le
+09/12/2026 le site et le backoffice sont construits par TanStack Start (React) : la
+route `src/routes/admin.tsx` monte l'application `src/admin/` (cadre et navigation
+dans `Admin.jsx`, outils et état partagé dans `core.jsx`, pages dans `pages.jsx`,
+`events.jsx`, `blog.jsx`, `messages.jsx`, `mail.jsx`, actions de modération dans
+`actions.jsx`). Le code et ses librairies sont regroupés et compressés dans
+`/assets/`. Le style (`public/admin.css`) et le balisage sont restés les mêmes.
 
 Organisation (refonte du 22/11/2026) : le menu suit le travail, pas la technique
 (Pilotage, Modération, Communauté, Contenu, Contacts, Équipe et réglages). L'en-tête
 porte le fil d'Ariane, une recherche liée à la page ouverte (table `SEARCH` dans
-`admin.js` : Utilisateurs et Signalements interrogent la base, les autres pages filtrent
+`src/admin/search.jsx` : Utilisateurs et Signalements interrogent la base, les autres pages filtrent
 ce qui est affiché, rien sur le tableau de bord), une pastille rouge « urgent »
 dès qu'un dossier « mineur suspecté » attend (visible depuis toutes les pages) et le
 menu du compte. Le tableau de bord commence par les files de travail (sécurité des
@@ -245,7 +248,7 @@ enfants, signalements, vérifications, photos, courrier), puis la communauté et
 liste d'attente ; la carte Économie en est retirée tant que le paiement est en pause,
 la page Économie reste dans le menu.
 
-Affiche de soirée (22/11/2026, `src/scripts/event-poster.js`) : dans la fiche d'une
+Affiche de soirée (22/11/2026, `src/lib/event-poster.js`) : dans la fiche d'une
 soirée, le code QR n'est plus une image nue. L'admin génère une affiche 1240 x 1754 px
 (format A, nette en A5) aux couleurs du site : logo, accroche, nom de l'endroit en
 grand, ligne d'info (prix, horaires), puis le code QR en bas sur une carte blanche avec
@@ -290,8 +293,8 @@ RLS : un compte banni ne peut plus écrire, même dans une conversation déjà o
 
 ### Espace partenaire (`/partenaires`, migration 103, 09/12/2026)
 
-« Devenir partenaire » sur l'accueil ouvre `apps/web/src/pages/partenaires.astro`
-(logique dans `src/scripts/partner.js`). Un bar, un restaurant ou une marque y crée
+« Devenir partenaire » sur l'accueil ouvre `apps/web/src/routes/partenaires.tsx`
+(écrans React dans `src/partner/`). Un bar, un restaurant ou une marque y crée
 un compte (e-mail + mot de passe, code de confirmation reçu par e-mail, mot de passe
 oublié par lien), dépose un dossier (`public.partners`), puis attend la validation
 de l'équipe dans le backoffice, page **Partenaires**. Validé, il voit ses soirées

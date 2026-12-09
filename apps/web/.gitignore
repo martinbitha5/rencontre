@@ -1,5 +1,5 @@
-.vercel
-.env*
-node_modules/
-dist/
-.astro/
+node_modules
+dist
+.tanstack
+src/generated
+public/blog-img

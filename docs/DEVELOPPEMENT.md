@@ -6,7 +6,7 @@ App de rencontre pour la RDC — « le Tinder de la RDC ». Nom provisoire : **Z
 
 ```
 apps/mobile     → App iOS + Android (Expo / React Native / TypeScript)
-apps/web        → Site public + blog + backoffice (Astro, déposé sur Hostinger)
+apps/web        → Site public + blog + backoffice (TanStack Start, déposé sur Hostinger)
 supabase/       → Migrations SQL (déjà appliquées au projet Supabase)
 ARCHITECTURE.md → Architecture système complète
 ```
@@ -28,27 +28,30 @@ elle refuse les projets anonymes.
 
 Configuration : copie `.env.example` en `.env` (les clés du projet Supabase y sont déjà pour le dev).
 
-## Site public (apps/web, Astro)
+## Site public (apps/web, TanStack Start)
 
-Le site est construit avec [Astro](https://astro.build) et reste 100 % statique.
-Les pages gardent leur HTML et leur CSS d'origine (`src/pages/*.astro`, blocs
-`is:inline`) : le design ne change pas, seule la construction accélère le site.
+Le site, l'espace partenaire et le backoffice sont construits avec
+[TanStack Start](https://tanstack.com/start) (React) et restent 100 % statiques :
+chaque page est pré-rendue en HTML à la construction. Le style et les images
+n'ont pas changé lors du passage depuis Astro (09/12/2026).
 
 ```bash
 cd apps/web
 npm install
 npm run dev        # http://localhost:4173, rechargement à chaud
-npm run build      # produit dist/ : c'est ce dossier qu'on dépose sur Hostinger
-npm run preview    # sert dist/ pour vérifier avant le dépôt
+npm run build      # produit dist/client/ : c'est ce dossier qu'on dépose sur Hostinger
+npm run preview    # sert la construction pour vérifier avant le dépôt
 ```
 
-- `src/pages/` : une page par fichier (`faq.astro` donne `faq.html`).
+- `src/routes/` : une page par fichier (`faq.tsx` donne `faq.html`). La liste des
+  pages pré-rendues est dans `src/lib/prerender-pages.ts`.
 - `public/` : fichiers servis tels quels (`theme.css`, `admin.css`, images,
   polices, `.htaccess`, pages de paiement en sommeil).
-- `src/lib/blog.js` : lecture des articles dans Supabase pendant la construction.
-- `src/scripts/` : scripts regroupés et compressés par Astro (admin, blog).
-- **Aperçu du backoffice sans connexion** : `npm run dev`, puis `http://localhost:4321/admin?apercu`.
-  Données fictives (`src/scripts/admin-preview.js`), utiles pour travailler la mise en page.
+- `scripts/prepare-blog.mjs` : lecture des articles dans Supabase avant la construction
+  (`src/generated/posts.json`, couvertures dans `public/blog-img/`).
+- `src/admin/` : le backoffice ; `src/partner/` : l'espace partenaire.
+- **Aperçu du backoffice sans connexion** : `npm run dev`, puis `http://localhost:4173/admin?apercu`.
+  Données fictives (`src/admin/preview.js`), utiles pour travailler la mise en page.
   Ce mode n'existe qu'en développement : il est retiré de la version construite.
 
 **Compteur de l'accueil** : le premier chiffre du bandeau compte les inscrits de la
@@ -59,7 +62,7 @@ passer aux comptes créés puis reconstruire :
 update public.site_settings set value = 'members', updated_at = now() where key = 'counter_mode';
 ```
 
-**À chaque article publié**, relancer `npm run build` et redéposer `dist/`.
+**À chaque article publié**, relancer `npm run build` et redéposer `dist/client/`.
 Entre-temps l'article est déjà visible : le blog vérifie Supabase en arrière-plan
 et la page de secours `article.html?slug=...` l'affiche en direct.
 

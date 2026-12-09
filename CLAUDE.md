@@ -119,10 +119,10 @@ Serveur :
 | `supabase/migrations/052_free_mode.sql` | **la désactivation côté base** |
 | `supabase/rollback/052_free_mode_rollback.sql` | **le retour arrière**, hors de `migrations/` pour ne jamais être appliqué par `db push` |
 
-Portail web (`apps/web/public/` depuis le passage à Astro du 22/11/2026) :
+Portail web (`apps/web/public/`, site construit par TanStack Start depuis le 09/12/2026, par Astro du 22/11/2026 au 09/12/2026) :
 `payer.html`, `paiement-retour.html`, et `inline-checkout.js` à la racine du dépôt — laissés en ligne, plus rien ne pointe dessus depuis
 l'app. `index.html`, `faq.html` et `conseils.html` (sources dans
-`apps/web/src/pages/*.astro`) ont été alignés sur la
+`apps/web/src/routes/*.tsx`) ont été alignés sur la
 gratuité le 15/09/2026 (aucun tarif affiché ; le bloc « Gratuit au lancement »
 de l'accueil a été retiré le 22/11/2026) : à la
 réactivation, y remettre la grille de `config/economy.ts`.
@@ -257,7 +257,7 @@ Edge n'a été supprimé ni modifié dans sa logique.
    tentative de paiement, unique par utilisateur).
 - La migration `059_revenuecat_purchases.sql` et la fonction Edge
    `revenuecat-webhook` (crédit IAP idempotent).
-- Les pages `apps/web/public/payer.html` et `paiement-retour.html` (servies telles quelles par Astro).
+- Les pages `apps/web/public/payer.html` et `paiement-retour.html` (servies telles quelles par la construction TanStack Start).
 
 ### 14. Dépendances à conserver
 
