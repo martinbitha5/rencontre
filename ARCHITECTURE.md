@@ -288,6 +288,27 @@ fonctionne pour son propriétaire mais sort des surfaces de découverte), suspen
 matchs actifs, supprime les sessions Auth et bloque l'insertion de messages par la policy
 RLS : un compte banni ne peut plus écrire, même dans une conversation déjà ouverte.
 
+### Espace partenaire (`/partenaires`, migration 103, 09/12/2026)
+
+« Devenir partenaire » sur l'accueil ouvre `apps/web/src/pages/partenaires.astro`
+(logique dans `src/scripts/partner.js`). Un bar, un restaurant ou une marque y crée
+un compte (e-mail + mot de passe, code de confirmation reçu par e-mail, mot de passe
+oublié par lien), dépose un dossier (`public.partners`), puis attend la validation
+de l'équipe dans le backoffice, page **Partenaires**. Validé, il voit ses soirées
+(`events.partner_id`), télécharge l'affiche et le QR (`event-poster.js`), suit les
+entrées, likes, matchs et profils vérifiés de chacune, et demande de nouvelles
+soirées (`public.partner_event_requests`, 5 en attente au plus). L'équipe crée la
+soirée depuis la demande (`admin_handle_partner_request`) ou rattache une soirée
+existante depuis sa fiche (`admin_set_event_partner`).
+
+Règles : tout passe par des RPC `partner_*` et `admin_*` (aucune policy RLS sur ces
+tables) ; un partenaire ne voit que des chiffres agrégés, jamais l'identité des
+participants ; valider, refuser ou suspendre est réservé au rôle `admin` et
+journalisé. Un compte partenaire reçoit aussi un profil vide via `handle_new_user`
+(non onboardé, donc absent des fils). Pré-requis Supabase Auth : l'adresse
+`https://zola-rdc.com/partenaires` doit figurer dans les Redirect URLs pour que les
+liens de confirmation et de mot de passe oublié reviennent sur la page.
+
 ## 8. Sécurité — résumé
 
 - RLS sur 100 % des tables, deny par défaut.
