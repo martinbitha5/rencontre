@@ -39,6 +39,8 @@ const fmtDate = (iso) => new Date(iso).toLocaleString('fr-FR', {
 
 function show(id) {
   for (const v of VIEWS) $(v).classList.toggle('hidden', v !== id);
+  // Page d'accueil des visiteurs : carte plein écran, sans le bandeau titre.
+  document.body.classList.toggle('auth-mode', id === 'view-auth');
 }
 
 function say(form, text, kind) {
@@ -101,6 +103,46 @@ $('btn-forgot').addEventListener('click', () => {
   authForm('f-forgot');
 });
 $('btn-back-login').addEventListener('click', () => authForm('f-login'));
+for (const b of document.querySelectorAll('[data-go]')) {
+  b.addEventListener('click', () => authForm(b.dataset.go));
+}
+
+// Œil : afficher ou masquer le mot de passe du champ voisin.
+for (const eye of document.querySelectorAll('.eye')) {
+  eye.addEventListener('click', () => {
+    const input = eye.parentElement.querySelector('input');
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    eye.classList.toggle('on', visible);
+    eye.setAttribute('aria-label', visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+  });
+}
+
+// Jauge de solidité du mot de passe à l'inscription (indicative).
+{
+  const input = $('f-signup').elements.password;
+  const bar = $('f-signup').querySelector('.meter i');
+  const hint = $('pw-hint');
+  input.addEventListener('input', () => {
+    const p = input.value;
+    let score = 0;
+    if (p.length >= 8) score++;
+    if (p.length >= 12) score++;
+    if (/[a-z]/i.test(p) && /\d/.test(p)) score++;
+    if (/[^a-z0-9]/i.test(p) || (/[a-z]/.test(p) && /[A-Z]/.test(p))) score++;
+    const levels = [
+      ['0%', 'var(--danger)', '8 caractères au moins, mêlez lettres et chiffres.'],
+      ['25%', 'var(--danger)', 'Trop faible.'],
+      ['50%', 'var(--warn)', 'Correct.'],
+      ['75%', 'var(--ok)', 'Solide.'],
+      ['100%', 'var(--ok)', 'Très solide.'],
+    ];
+    const [w, c, t] = p ? levels[p.length < 8 ? 1 : Math.max(score, 1)] : levels[0];
+    bar.style.width = w;
+    bar.style.background = c;
+    hint.textContent = p && p.length < 8 ? `Encore ${8 - p.length} caractère${8 - p.length > 1 ? 's' : ''}.` : t;
+  });
+}
 
 let pendingEmail = '';
 

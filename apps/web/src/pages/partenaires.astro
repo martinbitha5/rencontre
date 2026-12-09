@@ -103,6 +103,74 @@ import Analytics from '../components/Analytics.astro';
     .req .t .admin-note { color: var(--text); font-size: .86rem; margin-top: 4px; }
     .empty { color: var(--muted); font-size: .94rem; padding: 6px 0; }
     .topbar .who { font-size: .84rem; color: var(--muted); margin-left: auto; margin-right: 12px; }
+
+    /* ---------- Inscription / connexion ---------- */
+    body.auth-mode .hero { display: none; }
+    body.auth-mode main { max-width: 1080px; padding-top: 36px; }
+    .auth {
+      display: grid; grid-template-columns: 1fr 1fr; min-height: 640px;
+      background: #fff; border: 1px solid var(--line); border-radius: 28px; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(16, 17, 19, .08);
+    }
+    .auth-side { position: relative; color: #fff; display: flex; align-items: flex-end; background: var(--dark); }
+    .auth-side img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .auth-side::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(16,17,19,.15) 0%, rgba(16,17,19,.55) 45%, rgba(16,17,19,.92) 100%);
+    }
+    .auth-side-in { position: relative; z-index: 1; padding: 40px 38px; }
+    .auth-side .kicker.light { color: #fff; background: rgba(255,255,255,.16); border-color: transparent; }
+    .auth-side h1 { color: #fff; font-size: clamp(1.6rem, 3vw, 2.15rem); line-height: 1.2; margin: 14px 0 10px; font-weight: 800; }
+    .auth-side p { color: rgba(255,255,255,.82); font-size: .95rem; line-height: 1.55; margin: 0 0 20px; }
+    .auth-perks { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+    .auth-perks li { display: flex; gap: 12px; align-items: flex-start; font-size: .9rem; line-height: 1.45; color: rgba(255,255,255,.85); }
+    .auth-perks li b { color: #fff; }
+    .auth-perks li::before, .auth-perks li::marker { content: none; display: none; }
+    .auth-perks li { padding-left: 0; margin: 0; }
+    .auth-perks i {
+      flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; background: var(--flame);
+      display: inline-flex; align-items: center; justify-content: center; margin-top: 1px;
+    }
+    .auth-perks i svg { width: 12px; height: 12px; }
+    .auth-card { padding: 40px 44px; display: flex; flex-direction: column; justify-content: center; }
+    .auth-card form { margin: 0; }
+    .auth-title { font-size: 1.5rem !important; font-weight: 800; color: var(--heading); margin: 0 0 6px !important; border: 0 !important; padding: 0 !important; line-height: 1.25; }
+    .auth-card .sub { color: var(--muted); font-size: .94rem; margin: 0 0 22px; line-height: 1.5; }
+    .btn.full { width: 100%; margin-top: 6px; }
+    .pw { position: relative; display: block; }
+    .pw input { padding-right: 46px !important; }
+    .eye {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%); margin-top: 3px;
+      width: 36px; height: 36px; border: 0; background: transparent; color: var(--faint);
+      border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .eye:hover, .eye.on { color: var(--accent); }
+    .eye svg { width: 19px; height: 19px; }
+    .meter { display: block; height: 4px; background: var(--bg-soft); border-radius: 4px; margin-top: 8px; overflow: hidden; }
+    .meter i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--danger); transition: width .2s ease, background .2s ease; }
+    .row-label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .link.small { font-size: .8rem; }
+    .switch { text-align: center; font-size: .9rem; color: var(--muted); margin: 18px 0 0; }
+    .auth-card .legal-note { text-align: center; }
+    .help-line { text-align: center; font-size: .8rem; color: var(--faint); margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--line); }
+    .mail-ico {
+      width: 52px; height: 52px; border-radius: 16px; background: var(--accent-soft); color: var(--accent);
+      display: flex; align-items: center; justify-content: center; margin-bottom: 16px;
+    }
+    .mail-ico svg { width: 26px; height: 26px; }
+    @media (max-width: 900px) {
+      .auth { grid-template-columns: 1fr; min-height: 0; }
+      .auth-side { min-height: 300px; }
+      .auth-side-in { padding: 28px 24px; }
+      .auth-perks { display: none; }
+      .auth-card { padding: 30px 22px 26px; }
+    }
+    @media (max-width: 640px) {
+      body.auth-mode main { padding: 0 0 40px; }
+      .auth { border-radius: 0; border-left: 0; border-right: 0; box-shadow: none; }
+      .auth-side { min-height: 230px; }
+      .auth-side p { display: none; }
+    }
     @media (max-width: 720px) {
       .perks { grid-template-columns: 1fr; }
       .kpis { grid-template-columns: repeat(2, 1fr); }
@@ -139,77 +207,87 @@ import Analytics from '../components/Analytics.astro';
 
     <!-- Inscription / connexion -->
     <section class="hidden" id="view-auth">
-      <div class="perks">
-        <div class="perk"><b>Une affiche, un QR code</b><span>Vous la posez à l'entrée, vos invités la scannent avec l'app Zola.</span></div>
-        <div class="perk"><b>Des gens qui se parlent</b><span>Sur place, Zola montre les personnes présentes dans la salle.</span></div>
-        <div class="perk"><b>Vos chiffres</b><span>Entrées, likes et matchs de chaque soirée, heure par heure.</span></div>
-      </div>
+      <div class="auth">
+        <aside class="auth-side">
+          <img src="/img/scene-soiree-928.webp" srcset="/img/scene-soiree-560.webp 560w, /img/scene-soiree-928.webp 928w"
+            sizes="(max-width: 900px) 100vw, 460px" width="928" height="1160" decoding="async" alt="">
+          <div class="auth-side-in">
+            <span class="kicker light">Espace partenaire</span>
+            <h1 id="auth-side-title">Vos soirées, pleines de rencontres.</h1>
+            <p>Bars, restaurants, salles et marques de Kinshasa à Brazzaville organisent leurs soirées avec Zola.</p>
+            <ul class="auth-perks">
+              <li><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></i><span><b>Une affiche, un QR code.</b> Posée à l'entrée, vos invités la scannent avec l'app.</span></li>
+              <li><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></i><span><b>Des gens qui se parlent.</b> Sur place, Zola montre qui est dans la salle.</span></li>
+              <li><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></i><span><b>Vos chiffres en direct.</b> Entrées, likes et matchs, heure par heure.</span></li>
+            </ul>
+          </div>
+        </aside>
 
-      <div class="box">
-        <div class="tabs" role="tablist">
-          <button type="button" role="tab" id="tab-signup" class="on">Créer un compte</button>
-          <button type="button" role="tab" id="tab-login">Se connecter</button>
-        </div>
+        <div class="auth-card">
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" id="tab-signup" class="on">Créer un compte</button>
+            <button type="button" role="tab" id="tab-login">Se connecter</button>
+          </div>
 
-        <form id="f-signup" novalidate>
-          <label class="field">Adresse e-mail professionnelle
-            <input type="email" name="email" autocomplete="email" required maxlength="254">
-          </label>
-          <div class="grid2">
+          <form id="f-signup" novalidate>
+            <h2 class="auth-title">Créez votre compte partenaire</h2>
+            <p class="sub">Gratuit. Votre dossier est ensuite validé par l'équipe Zola sous 48 h ouvrées.</p>
+            <label class="field">Adresse e-mail professionnelle
+              <input type="email" name="email" autocomplete="email" required maxlength="254" placeholder="contact@votrelieu.com">
+            </label>
             <label class="field">Mot de passe
-              <input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72">
-              <small class="help">8 caractères au moins.</small>
+              <span class="pw"><input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="8 caractères au moins"><button class="eye" type="button" aria-label="Afficher le mot de passe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+              <span class="meter" aria-hidden="true"><i></i></span>
+              <small class="help" id="pw-hint">8 caractères au moins, mêlez lettres et chiffres.</small>
             </label>
             <label class="field">Confirmer le mot de passe
-              <input type="password" name="password2" autocomplete="new-password" required minlength="8" maxlength="72">
+              <span class="pw"><input type="password" name="password2" autocomplete="new-password" required minlength="8" maxlength="72"><button class="eye" type="button" aria-label="Afficher le mot de passe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
             </label>
-          </div>
-          <div class="foot">
-            <button class="btn lg" type="submit">Créer mon compte</button>
-          </div>
-          <p class="msg" role="status" aria-live="polite"></p>
-          <p class="legal-note">En créant un compte, vous acceptez les <a href="/conditions">conditions d'utilisation</a>. Vos données servent à gérer votre partenariat, voir la <a href="/confidentialite">politique de confidentialité</a>.</p>
-        </form>
+            <button class="btn lg full" type="submit">Créer mon compte</button>
+            <p class="msg" role="status" aria-live="polite"></p>
+            <p class="switch">Déjà partenaire ? <button class="link" type="button" data-go="f-login">Se connecter</button></p>
+            <p class="legal-note">En créant un compte, vous acceptez les <a href="/conditions">conditions d'utilisation</a>. Vos données servent à gérer votre partenariat, voir la <a href="/confidentialite">politique de confidentialité</a>.</p>
+          </form>
 
-        <form id="f-code" class="hidden" novalidate>
-          <h2>Confirmez votre adresse</h2>
-          <p class="sub">Un e-mail vient de partir vers <b id="code-email"></b>. Saisissez le code à 6 chiffres qu'il contient, ou touchez son bouton « Confirmer mon adresse ».</p>
-          <label class="field">Code reçu par e-mail
-            <input class="code-input" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
-          </label>
-          <div class="foot">
-            <button class="btn lg" type="submit">Valider</button>
-            <button class="link" type="button" id="btn-resend">Renvoyer le code</button>
-          </div>
-          <p class="msg" role="status" aria-live="polite"></p>
-        </form>
+          <form id="f-code" class="hidden" novalidate>
+            <div class="mail-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 7l10 7 10-7"/></svg></div>
+            <h2 class="auth-title">Confirmez votre adresse</h2>
+            <p class="sub">Un e-mail vient de partir vers <b id="code-email"></b>. Saisissez le code à 6 chiffres qu'il contient, ou touchez son bouton « Confirmer mon adresse ».</p>
+            <label class="field">Code reçu par e-mail
+              <input class="code-input" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="000000">
+            </label>
+            <button class="btn lg full" type="submit">Valider</button>
+            <p class="msg" role="status" aria-live="polite"></p>
+            <p class="switch">Rien reçu ? Regardez dans les indésirables, ou <button class="link" type="button" id="btn-resend">renvoyez le code</button>.</p>
+          </form>
 
-        <form id="f-login" class="hidden" novalidate>
-          <label class="field">Adresse e-mail
-            <input type="email" name="email" autocomplete="username" required maxlength="254">
-          </label>
-          <label class="field">Mot de passe
-            <input type="password" name="password" autocomplete="current-password" required maxlength="72">
-          </label>
-          <div class="foot">
-            <button class="btn lg" type="submit">Se connecter</button>
-            <button class="link" type="button" id="btn-forgot">Mot de passe oublié ?</button>
-          </div>
-          <p class="msg" role="status" aria-live="polite"></p>
-        </form>
+          <form id="f-login" class="hidden" novalidate>
+            <h2 class="auth-title">Bon retour parmi nous</h2>
+            <p class="sub">Connectez-vous pour suivre vos soirées et leurs chiffres.</p>
+            <label class="field">Adresse e-mail
+              <input type="email" name="email" autocomplete="username" required maxlength="254" placeholder="contact@votrelieu.com">
+            </label>
+            <label class="field"><span class="row-label">Mot de passe <button class="link small" type="button" id="btn-forgot">Mot de passe oublié ?</button></span>
+              <span class="pw"><input type="password" name="password" autocomplete="current-password" required maxlength="72"><button class="eye" type="button" aria-label="Afficher le mot de passe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+            </label>
+            <button class="btn lg full" type="submit">Se connecter</button>
+            <p class="msg" role="status" aria-live="polite"></p>
+            <p class="switch">Pas encore partenaire ? <button class="link" type="button" data-go="f-signup">Créer un compte</button></p>
+          </form>
 
-        <form id="f-forgot" class="hidden" novalidate>
-          <h2>Mot de passe oublié</h2>
-          <p class="sub">Indiquez l'adresse de votre compte. Vous recevrez un lien pour choisir un nouveau mot de passe, valable 10 minutes.</p>
-          <label class="field">Adresse e-mail
-            <input type="email" name="email" autocomplete="username" required maxlength="254">
-          </label>
-          <div class="foot">
-            <button class="btn lg" type="submit">Recevoir le lien</button>
-            <button class="link" type="button" id="btn-back-login">Retour à la connexion</button>
-          </div>
-          <p class="msg" role="status" aria-live="polite"></p>
-        </form>
+          <form id="f-forgot" class="hidden" novalidate>
+            <h2 class="auth-title">Mot de passe oublié</h2>
+            <p class="sub">Indiquez l'adresse de votre compte. Vous recevrez un lien pour choisir un nouveau mot de passe, valable 10 minutes.</p>
+            <label class="field">Adresse e-mail
+              <input type="email" name="email" autocomplete="username" required maxlength="254">
+            </label>
+            <button class="btn lg full" type="submit">Recevoir le lien</button>
+            <p class="msg" role="status" aria-live="polite"></p>
+            <p class="switch"><button class="link" type="button" id="btn-back-login">Retour à la connexion</button></p>
+          </form>
+
+          <p class="help-line">Une question ? <a href="mailto:partenaires@zola-rdc.com">partenaires@zola-rdc.com</a></p>
+        </div>
       </div>
     </section>
 
