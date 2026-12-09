@@ -19,6 +19,7 @@ import { Route as ConseilsRouteImport } from './routes/conseils'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
+import { Route as PartenairesRouteImport } from './routes/partenaires'
 import { Route as SecuriteEnfantsRouteImport } from './routes/securite-enfants'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ArticleSlugRouteImport } from './routes/article_.$slug'
@@ -73,6 +74,11 @@ const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
   path: '/mentions-legales',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PartenairesRoute = PartenairesRouteImport.update({
+  id: '/partenaires',
+  path: '/partenaires',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SecuriteEnfantsRoute = SecuriteEnfantsRouteImport.update({
   id: '/securite-enfants',
   path: '/securite-enfants',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/partenaires': typeof PartenairesRoute
   '/securite-enfants': typeof SecuriteEnfantsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/article/$slug': typeof ArticleSlugRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/partenaires': typeof PartenairesRoute
   '/securite-enfants': typeof SecuriteEnfantsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/article/$slug': typeof ArticleSlugRoute
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/partenaires': typeof PartenairesRoute
   '/securite-enfants': typeof SecuriteEnfantsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/article_/$slug': typeof ArticleSlugRoute
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/mentions-legales'
+    | '/partenaires'
     | '/securite-enfants'
     | '/sitemap.xml'
     | '/article/$slug'
@@ -163,6 +173,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/mentions-legales'
+    | '/partenaires'
     | '/securite-enfants'
     | '/sitemap.xml'
     | '/article/$slug'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/mentions-legales'
+    | '/partenaires'
     | '/securite-enfants'
     | '/sitemap.xml'
     | '/article_/$slug'
@@ -194,6 +206,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   FaqRoute: typeof FaqRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
+  PartenairesRoute: typeof PartenairesRoute
   SecuriteEnfantsRoute: typeof SecuriteEnfantsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ArticleSlugRoute: typeof ArticleSlugRoute
@@ -271,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MentionsLegalesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/partenaires': {
+      id: '/partenaires'
+      path: '/partenaires'
+      fullPath: '/partenaires'
+      preLoaderRoute: typeof PartenairesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/securite-enfants': {
       id: '/securite-enfants'
       path: '/securite-enfants'
@@ -306,6 +326,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   FaqRoute: FaqRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
+  PartenairesRoute: PartenairesRoute,
   SecuriteEnfantsRoute: SecuriteEnfantsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ArticleSlugRoute: ArticleSlugRoute,

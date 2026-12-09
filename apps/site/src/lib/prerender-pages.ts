@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 
 const FIXED = [
+  '/partenaires',
   '/', '/blog', '/article', '/faq', '/conseils', '/contact', '/conditions', '/confidentialite',
   '/securite-enfants', '/mentions-legales', '/404',
 ];
