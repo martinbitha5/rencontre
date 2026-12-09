@@ -293,7 +293,7 @@ function Page() {
               <p className="about">{storeNote()}</p>
             </div>
           </div>
-          <div className="foot-bottom">© 2026 Goblaire Ltd. Tous droits réservés.</div>
+          <div className="foot-bottom">© 2026 GOBLAIRE group. Tous droits réservés.</div>
         </div>
       </footer>
       <Analytics />

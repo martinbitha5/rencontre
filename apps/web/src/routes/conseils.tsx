@@ -168,7 +168,7 @@ function Page() {
       </main>
       <footer>
         <nav className="foot-nav"><a href="/blog">Blog</a> <a href="/faq">F.A.Q</a> <a href="/conditions">Conditions générales</a> <a href="/confidentialite">Confidentialité</a> <a href="/conseils">Conseils et sécurité</a> <a href="/securite-enfants">Sécurité des enfants</a> <a href="/mentions-legales">Mentions légales</a> <a href="/contact">Contact</a></nav>
-        <p className="foot-copy">© 2026 Goblaire Ltd. Tous droits réservés.</p>
+        <p className="foot-copy">© 2026 GOBLAIRE group. Tous droits réservés.</p>
       </footer>
       <Analytics />
     </>
