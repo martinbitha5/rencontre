@@ -110,7 +110,7 @@ function Page() {
         </section>
         <section id="autorites">
           <h2>6. Signalement aux autorités</h2>
-          <p>Tout contenu d'abus sexuel sur mineur identifié sur Zola est signalé aux autorités compétentes, conformément à nos obligations légales. Selon la situation, cela inclut les services de police et de justice du Royaume-Uni, où la société est établie, les autorités de la République démocratique du Congo, où le service est proposé, et les organismes internationaux de signalement de ce type de contenus.</p>
+          <p>Tout contenu d'abus sexuel sur mineur identifié sur Zola est signalé aux autorités compétentes, conformément à nos obligations légales. Selon la situation, cela inclut les autorités de la République démocratique du Congo, où la société est établie et où le service est proposé, et les organismes internationaux de signalement de ce type de contenus.</p>
           <p>Nous répondons aux réquisitions judiciaires régulières et coopérons avec les enquêtes en cours. Nous ne prévenons pas la personne visée lorsque cela risquerait de nuire à l'enquête ou à la sécurité de la victime.</p>
         </section>
         <section id="referent">
@@ -118,7 +118,7 @@ function Page() {
           <div className="cards">
             <div className="card">
               <h2>Point de contact</h2>
-              <p><strong>Martin Bitha</strong>, directeur de Goblaire Ltd, responsable de la sécurité et de la conformité pour Zola.</p>
+              <p><strong>Martin Bitha</strong>, pour GOBLAIRE GROUP SAS, responsable de la sécurité et de la conformité pour Zola.</p>
               <p>Pour tout signalement urgent ou toute question relative à cette politique, y compris de la part des autorités et des organismes de protection de l'enfance, une seule adresse.</p>
               <a className="mail" href="mailto:securite@zola-rdc.com">securite@zola-rdc.com</a>
               <p style={{ marginTop: "12px" }}>Ces messages sont traités en priorité, avant tout autre signalement.</p>
@@ -133,7 +133,7 @@ function Page() {
       </main>
       <footer>
         <nav className="foot-nav"><a href="/blog">Blog</a> <a href="/faq">F.A.Q</a> <a href="/conditions">Conditions générales</a> <a href="/confidentialite">Confidentialité</a> <a href="/conseils">Conseils et sécurité</a> <a href="/securite-enfants">Sécurité des enfants</a> <a href="/mentions-legales">Mentions légales</a> <a href="/contact">Contact</a></nav>
-        <p className="foot-copy">© 2026 GOBLAIRE group. Tous droits réservés.</p>
+        <p className="foot-copy">© 2026 GOBLAIRE GROUP SAS. Tous droits réservés.</p>
       </footer>
       <Analytics />
     </>

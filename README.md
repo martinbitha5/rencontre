@@ -91,7 +91,7 @@ Le code est organisé en trois parties, l'application mobile, le site public et 
 ---
 
 <p align="center">
-  Zola est un service de Goblaire Ltd.<br><br>
+  Zola est un service de GOBLAIRE GROUP SAS.<br><br>
   Imaginé et fondé par<br>
   <strong>MARTIN BITHA MOPONDA</strong><br>
   Fondateur de Zola

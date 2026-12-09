@@ -69,7 +69,7 @@ function Page() {
         </nav>
         <section id="responsable">
           <h2>1. Qui est responsable</h2>
-          <p>Le responsable du traitement est <strong>Goblaire Ltd</strong>, société immatriculée en Angleterre et au pays de Galles sous le numéro 16239328, siège social au 20 Wenlock Road, Londres N1 7GU, Angleterre.</p>
+          <p>Le responsable du traitement est <strong>GOBLAIRE GROUP SAS</strong> (sigle GG), société par actions simplifiée établie en République démocratique du Congo, siège social au 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, République démocratique du Congo.</p>
           <p>Pour toute question sur vos données : <a href="mailto:support@zola-rdc.com">support@zola-rdc.com</a>, en précisant « Données personnelles » en objet.</p>
         </section>
         <section id="collecte">
@@ -190,7 +190,7 @@ function Page() {
           </ul>
           <p>Pour ne plus faire partie de la mesure d'audience de l'application, coupez « Statistiques d'utilisation » dans Profil, puis Confidentialité : plus rien n'est envoyé depuis ce téléphone. Le réglage vaut pour le téléphone sur lequel vous le faites. Pour effacer aussi les mesures déjà enregistrées, écrivez-nous.</p>
           <p>Sur demande, vous disposez également des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité, ainsi que du droit de retirer votre consentement. Écrivez à <a href="mailto:support@zola-rdc.com">support@zola-rdc.com</a> : nous répondons sous un mois. Nous pouvons demander un élément de vérification pour nous assurer que la demande vient bien de vous, et refuser une demande manifestement infondée ou qui porterait atteinte aux droits d'un autre membre.</p>
-          <p>Si notre réponse ne vous satisfait pas, vous pouvez saisir l'autorité de protection des données compétente. Au Royaume-Uni, où est établie la société, il s'agit de l'Information Commissioner's Office (ico.org.uk).</p>
+          <p>Si notre réponse ne vous satisfait pas, vous pouvez saisir l'autorité de protection des données compétente. Il s'agit de celle du pays où vous résidez.</p>
         </section>
         <section id="notifications">
           <h2>10. Notifications</h2>
@@ -212,12 +212,12 @@ function Page() {
         </section>
         <section id="contact">
           <h2>14. Nous contacter</h2>
-          <p>Pour toute question, demande ou réclamation relative à vos données : <a href="mailto:support@zola-rdc.com">support@zola-rdc.com</a>, ou par courrier à Goblaire Ltd, 20 Wenlock Road, Londres N1 7GU, Angleterre. La <a href="/contact">page contact</a> récapitule les différents canaux.</p>
+          <p>Pour toute question, demande ou réclamation relative à vos données : <a href="mailto:support@zola-rdc.com">support@zola-rdc.com</a>, ou par courrier à GOBLAIRE GROUP SAS, 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, RDC. La <a href="/contact">page contact</a> récapitule les différents canaux.</p>
         </section>
       </main>
       <footer>
         <nav className="foot-nav"><a href="/blog">Blog</a> <a href="/faq">F.A.Q</a> <a href="/conditions">Conditions générales</a> <a href="/confidentialite">Confidentialité</a> <a href="/conseils">Conseils et sécurité</a> <a href="/securite-enfants">Sécurité des enfants</a> <a href="/mentions-legales">Mentions légales</a> <a href="/contact">Contact</a></nav>
-        <p className="foot-copy">© 2026 GOBLAIRE group. Tous droits réservés.</p>
+        <p className="foot-copy">© 2026 GOBLAIRE GROUP SAS. Tous droits réservés.</p>
       </footer>
       <Analytics />
     </>

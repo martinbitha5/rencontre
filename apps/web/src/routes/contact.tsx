@@ -31,7 +31,7 @@ export const Route = createFileRoute('/contact')({
     ],
     styles: [{ children: css0 }],
     scripts: [
-      { type: "application/ld+json", children: "{\n    \"@context\": \"https://schema.org\",\n    \"@type\": \"ContactPage\",\n    \"url\": \"https://zola-rdc.com/contact\",\n    \"name\": \"Contacter l'équipe Zola\",\n    \"inLanguage\": \"fr\",\n    \"about\": {\n      \"@type\": \"Organization\",\n      \"@id\": \"https://zola-rdc.com/#organization\",\n      \"name\": \"Zola\",\n      \"legalName\": \"Goblaire Ltd\",\n      \"url\": \"https://zola-rdc.com/\",\n      \"contactPoint\": [\n        { \"@type\": \"ContactPoint\", \"contactType\": \"customer support\", \"email\": \"support@zola-rdc.com\", \"availableLanguage\": \"fr\", \"areaServed\": [\"CD\", \"CG\"] },\n        { \"@type\": \"ContactPoint\", \"contactType\": \"sales\", \"email\": \"partenaires@zola-rdc.com\", \"availableLanguage\": \"fr\", \"areaServed\": [\"CD\", \"CG\"] },\n        { \"@type\": \"ContactPoint\", \"contactType\": \"emergency\", \"name\": \"Sécurité des enfants\", \"email\": \"securite@zola-rdc.com\", \"availableLanguage\": \"fr\" },\n        { \"@type\": \"ContactPoint\", \"contactType\": \"public relations\", \"email\": \"contact@zola-rdc.com\", \"availableLanguage\": \"fr\" }\n      ]\n    }\n  }" },
+      { type: "application/ld+json", children: "{\n    \"@context\": \"https://schema.org\",\n    \"@type\": \"ContactPage\",\n    \"url\": \"https://zola-rdc.com/contact\",\n    \"name\": \"Contacter l'équipe Zola\",\n    \"inLanguage\": \"fr\",\n    \"about\": {\n      \"@type\": \"Organization\",\n      \"@id\": \"https://zola-rdc.com/#organization\",\n      \"name\": \"Zola\",\n      \"legalName\": \"GOBLAIRE GROUP SAS\",\n      \"url\": \"https://zola-rdc.com/\",\n      \"contactPoint\": [\n        { \"@type\": \"ContactPoint\", \"contactType\": \"customer support\", \"email\": \"support@zola-rdc.com\", \"availableLanguage\": \"fr\", \"areaServed\": [\"CD\", \"CG\"] },\n        { \"@type\": \"ContactPoint\", \"contactType\": \"sales\", \"email\": \"partenaires@zola-rdc.com\", \"availableLanguage\": \"fr\", \"areaServed\": [\"CD\", \"CG\"] },\n        { \"@type\": \"ContactPoint\", \"contactType\": \"emergency\", \"name\": \"Sécurité des enfants\", \"email\": \"securite@zola-rdc.com\", \"availableLanguage\": \"fr\" },\n        { \"@type\": \"ContactPoint\", \"contactType\": \"public relations\", \"email\": \"contact@zola-rdc.com\", \"availableLanguage\": \"fr\" }\n      ]\n    }\n  }" },
     ],
   }),
   component: Page,
@@ -267,7 +267,7 @@ function Page() {
             <p>Vous pensez qu'un mineur est sur Zola, ou qu'un membre s'en prend à un enfant ? Écrivez à l'adresse ci-dessous. Ces messages passent avant tout le reste, ils sont lus par le responsable sécurité en personne, et le compte visé est suspendu le temps de vérifier.</p>
             <p>Décrivez ce que vous avez vu, avec le prénom et la ville du profil si vous les avez. Ne joignez aucune image, la description suffit. Les autorités et les organismes de protection de l'enfance peuvent utiliser cette même adresse.</p>
             <a className="mail" href="mailto:securite@zola-rdc.com">securite@zola-rdc.com</a>
-            <p style={{ marginTop: "12px" }}>Le référent est Martin Bitha, responsable sécurité et conformité de Goblaire Ltd. La procédure complète est sur la page <a href="/securite-enfants">sécurité des enfants</a>.</p>
+            <p style={{ marginTop: "12px" }}>Le référent est Martin Bitha, responsable sécurité et conformité de GOBLAIRE GROUP SAS. La procédure complète est sur la page <a href="/securite-enfants">sécurité des enfants</a>.</p>
           </div>
           <div className="card">
             <h2>Données personnelles</h2>
@@ -275,14 +275,14 @@ function Page() {
           </div>
           <div className="card">
             <h2>Éditeur du service</h2>
-            <p>Zola est un service de Goblaire Ltd, société immatriculée en Angleterre et au pays de Galles sous le numéro 16239328. Détail sur la page <a href="/mentions-legales">mentions légales</a>.</p>
-            <address className="addr">Goblaire Ltd<br /> 20 Wenlock Road<br /> Londres N1 7GU<br /> Angleterre</address>
+            <p>Zola est un service de GOBLAIRE GROUP SAS, société établie en République démocratique du Congo. Détail sur la page <a href="/mentions-legales">mentions légales</a>.</p>
+            <address className="addr">GOBLAIRE GROUP SAS<br /> 11ᵉ niveau, immeuble Equity BCDC<br /> 15 boulevard du 30 Juin<br /> Kinshasa, RDC</address>
           </div>
         </div>
       </main>
       <footer>
         <nav className="foot-nav"><a href="/blog">Blog</a> <a href="/faq">F.A.Q</a> <a href="/conditions">Conditions générales</a> <a href="/confidentialite">Confidentialité</a> <a href="/conseils">Conseils et sécurité</a> <a href="/securite-enfants">Sécurité des enfants</a> <a href="/mentions-legales">Mentions légales</a> <a href="/contact">Contact</a></nav>
-        <p className="foot-copy">© 2026 GOBLAIRE group. Tous droits réservés.</p>
+        <p className="foot-copy">© 2026 GOBLAIRE GROUP SAS. Tous droits réservés.</p>
       </footer>
       <Analytics />
     </>

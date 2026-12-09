@@ -56,7 +56,7 @@ function replyHtml(body: string, quoted: { from: string; date: string; text: str
   </td></tr>
 </table>
 <div style="max-width:580px;margin:14px auto 0;font-size:11px;line-height:1.5;color:#979eaf;text-align:center;">
-  Zola est un service de Goblaire Ltd, 20 Wenlock Road, Londres N1 7GU, Angleterre.
+  Zola est un service de GOBLAIRE GROUP SAS, 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, RDC.
 </div>
 </td></tr></table>
 </body></html>`;

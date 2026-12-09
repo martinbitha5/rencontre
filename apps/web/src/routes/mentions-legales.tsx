@@ -40,7 +40,7 @@ function Page() {
         <div className="hero-inner">
           <span className="kicker">Informations légales</span>
           <h1>Mentions légales</h1>
-          <p className="updated">À jour au 30 juillet 2026.</p>
+          <p className="updated">À jour au 9 décembre 2026.</p>
         </div>
       </div>
       <main>
@@ -51,34 +51,22 @@ function Page() {
             <tbody>
               <tr>
                 <th>Dénomination sociale</th>
-                <td>Goblaire Ltd</td>
+                <td>GOBLAIRE GROUP SAS</td>
+              </tr>
+              <tr>
+                <th>Sigle</th>
+                <td>GG</td>
               </tr>
               <tr>
                 <th>Forme juridique</th>
-                <td>Private company limited by shares, société de droit anglais</td>
-              </tr>
-              <tr>
-                <th>Numéro d'immatriculation</th>
-                <td>16239328</td>
-              </tr>
-              <tr>
-                <th>Registre</th>
-                <td>Companies House, Angleterre et pays de Galles</td>
-              </tr>
-              <tr>
-                <th>Date de constitution</th>
-                <td>10 février 2025</td>
+                <td>Société par actions simplifiée (SAS), établie en République démocratique du Congo</td>
               </tr>
               <tr>
                 <th>Siège social</th>
-                <td>20 Wenlock Road, Londres N1 7GU, Angleterre</td>
+                <td>11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, République démocratique du Congo</td>
               </tr>
               <tr>
-                <th>Capital social</th>
-                <td>1 GBP</td>
-              </tr>
-              <tr>
-                <th>Directeur</th>
+                <th>Directeur de la publication</th>
                 <td>Martin Bitha</td>
               </tr>
               <tr>
@@ -98,7 +86,7 @@ function Page() {
         </section>
         <section id="publication">
           <h2>Directeur de la publication</h2>
-          <p>Martin Bitha, en qualité de directeur de Goblaire Ltd. Il assure également la fonction de responsable de la sécurité et de la conformité, notamment pour les questions relevant de la <a href="/securite-enfants">protection des mineurs</a>.</p>
+          <p>Martin Bitha, pour GOBLAIRE GROUP SAS. Il assure également la fonction de responsable de la sécurité et de la conformité, notamment pour les questions relevant de la <a href="/securite-enfants">protection des mineurs</a>.</p>
         </section>
         <section id="hebergement">
           <h2>Hébergement</h2>
@@ -112,12 +100,12 @@ function Page() {
           <h2>Distribution de l'application</h2>
           <p>L'application est distribuée par l'App Store d'Apple et par Google Play. Les achats effectués via ces plateformes sont facturés par elles, selon leurs conditions et dans leur devise.</p>
           <h2>Paiements</h2>
-          <p>Les paiements effectués depuis l'application en République démocratique du Congo, par Mobile Money ou par carte, sont traités par <strong>Interswitch</strong>, via son service de paiement MultiPay. Goblaire Ltd n'a accès à aucune coordonnée bancaire des utilisateurs.</p>
+          <p>Les paiements effectués depuis l'application en République démocratique du Congo, par Mobile Money ou par carte, sont traités par <strong>Interswitch</strong>, via son service de paiement MultiPay. GOBLAIRE GROUP SAS n'a accès à aucune coordonnée bancaire des utilisateurs.</p>
           <p>Les conditions applicables aux achats, les moyens de paiement acceptés et la politique de remboursement figurent à l'article 8 et à l'article 9 des <a href="/conditions">conditions générales</a>.</p>
         </section>
         <section id="propriete">
           <h2>Propriété intellectuelle</h2>
-          <p>Le nom Zola, le logo, l'identité visuelle, les textes du site et de l'application, l'interface et le code source sont la propriété de Goblaire Ltd et sont protégés par le droit de la propriété intellectuelle.</p>
+          <p>Le nom Zola, le logo, l'identité visuelle, les textes du site et de l'application, l'interface et le code source sont la propriété de GOBLAIRE GROUP SAS et sont protégés par le droit de la propriété intellectuelle.</p>
           <p>Toute reproduction, adaptation, extraction ou réutilisation, totale ou partielle, sans autorisation écrite préalable, est interdite. Les contenus publiés par les membres restent leur propriété, dans les conditions prévues à l'article 6 des <a href="/conditions">conditions générales</a>.</p>
         </section>
         <section id="signalement">
@@ -137,7 +125,7 @@ function Page() {
       </main>
       <footer>
         <nav className="foot-nav"><a href="/blog">Blog</a> <a href="/faq">F.A.Q</a> <a href="/conditions">Conditions générales</a> <a href="/confidentialite">Confidentialité</a> <a href="/conseils">Conseils et sécurité</a> <a href="/securite-enfants">Sécurité des enfants</a> <a href="/mentions-legales">Mentions légales</a> <a href="/contact">Contact</a></nav>
-        <p className="foot-copy">© 2026 GOBLAIRE group. Tous droits réservés.</p>
+        <p className="foot-copy">© 2026 GOBLAIRE GROUP SAS. Tous droits réservés.</p>
       </footer>
       <Analytics />
     </>

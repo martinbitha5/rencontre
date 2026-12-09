@@ -79,7 +79,7 @@ function inviteHtml(): string {
 <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="max-width:560px;width:100%;">
   <tr><td style="padding:20px 12px 0;text-align:center;font-size:12px;line-height:1.6;color:#979eaf;">
     Tu reçois ce mail parce que tu t'es inscrit sur la liste d'attente de Zola. Pour ne plus rien recevoir, écris à <a href="mailto:support@zola-rdc.com?subject=retrait" style="color:#979eaf;">support@zola-rdc.com</a>.<br>
-    Zola est un service de Goblaire Ltd, 20 Wenlock Road, Londres N1 7GU, Angleterre.<br>
+    Zola est un service de GOBLAIRE GROUP SAS, 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, RDC.<br>
     <a href="${SITE_URL}" style="color:#979eaf;">zola-rdc.com</a> · <a href="${SITE_URL}/confidentialite" style="color:#979eaf;">Confidentialité</a>
   </td></tr>
 </table>
@@ -114,7 +114,7 @@ function inviteText(): string {
     "L'équipe Zola",
     '',
     "Pour ne plus rien recevoir, écris à support@zola-rdc.com.",
-    'Zola est un service de Goblaire Ltd, 20 Wenlock Road, Londres N1 7GU, Angleterre.',
+    'Zola est un service de GOBLAIRE GROUP SAS, 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, RDC.',
     SITE_URL,
   ].join('\n');
 }

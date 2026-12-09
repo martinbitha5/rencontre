@@ -91,7 +91,7 @@ function welcomeHtml(platform: string | null): string {
 </table>
 <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="max-width:560px;width:100%;">
   <tr><td style="padding:20px 12px 0;text-align:center;font-size:12px;line-height:1.6;color:#979eaf;">
-    Zola est un service de Goblaire Ltd, 20 Wenlock Road, Londres N1 7GU, Angleterre.<br>
+    Zola est un service de GOBLAIRE GROUP SAS, 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, RDC.<br>
     <a href="${SITE_URL}" style="color:#979eaf;">zola-rdc.com</a> · <a href="${SITE_URL}/confidentialite" style="color:#979eaf;">Confidentialité</a>
   </td></tr>
 </table>
@@ -114,7 +114,7 @@ function welcomeText(platform: string | null): string {
     'À très vite,',
     "L'équipe Zola",
     '',
-    'Zola est un service de Goblaire Ltd, 20 Wenlock Road, Londres N1 7GU, Angleterre.',
+    'Zola est un service de GOBLAIRE GROUP SAS, 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, RDC.',
     SITE_URL,
   ].join('\n');
 }

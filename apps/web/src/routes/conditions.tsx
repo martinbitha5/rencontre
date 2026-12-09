@@ -17,7 +17,7 @@ export const Route = createFileRoute('/conditions')({
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "description", content: "Les conditions générales d'utilisation du service de rencontre Zola, édité par Goblaire Ltd." },
+      { name: "description", content: "Les conditions générales d'utilisation du service de rencontre Zola, édité par GOBLAIRE GROUP SAS." },
       { name: "theme-color", content: "#ffffff" },
     ],
     links: [
@@ -40,12 +40,12 @@ function Page() {
         <div className="hero-inner">
           <span className="kicker">Les règles du jeu</span>
           <h1>Conditions générales d'utilisation</h1>
-          <p className="updated">Version du 30 juillet 2026. Elles remplacent toute version antérieure.</p>
+          <p className="updated">Version du 9 décembre 2026. Elles remplacent toute version antérieure.</p>
         </div>
       </div>
       <main>
         <section>
-          <p>Zola est une application de rencontre destinée aux personnes majeures vivant en République démocratique du Congo. Les conditions ci-dessous forment le contrat entre vous et Goblaire Ltd. En créant un compte, vous les acceptez dans leur intégralité. Si un point ne vous convient pas, n'ouvrez pas de compte.</p>
+          <p>Zola est une application de rencontre destinée aux personnes majeures vivant en République démocratique du Congo. Les conditions ci-dessous forment le contrat entre vous et GOBLAIRE GROUP SAS. En créant un compte, vous les acceptez dans leur intégralité. Si un point ne vous convient pas, n'ouvrez pas de compte.</p>
           <p>Nous avons écrit ce texte pour qu'il soit lisible. Là où le vocabulaire juridique est nécessaire, nous l'avons gardé, mais rien n'y est caché.</p>
         </section>
         <nav className="toc">
@@ -80,9 +80,9 @@ function Page() {
         </section>
         <section id="editeur">
           <h2>2. Qui édite Zola</h2>
-          <p>Zola est édité et exploité par <strong>Goblaire Ltd</strong>, société de droit anglais immatriculée en Angleterre et au pays de Galles sous le numéro 16239328, dont le siège social est situé au 20 Wenlock Road, Londres N1 7GU, Angleterre.</p>
+          <p>Zola est édité et exploité par <strong>GOBLAIRE GROUP SAS</strong> (sigle GG), société par actions simplifiée établie en République démocratique du Congo, dont le siège social est situé au 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, République démocratique du Congo.</p>
           <p>Contact : <a href="mailto:support@zola-rdc.com">support@zola-rdc.com</a>. Le détail figure sur la page <a href="/mentions-legales">mentions légales</a>.</p>
-          <p>Dans ce document, « nous » désigne Goblaire Ltd et « vous » désigne l'utilisateur de l'application.</p>
+          <p>Dans ce document, « nous » désigne GOBLAIRE GROUP SAS et « vous » désigne l'utilisateur de l'application.</p>
         </section>
         <section id="acces">
           <h2>3. Qui peut utiliser Zola</h2>
@@ -207,7 +207,7 @@ function Page() {
         </section>
         <section id="responsabilite">
           <h2>14. Limitation de responsabilité</h2>
-          <p>Dans la limite permise par la loi, Goblaire Ltd, ses dirigeants, ses employés et ses prestataires ne sont pas responsables des dommages indirects liés à l'utilisation ou à l'impossibilité d'utiliser Zola, notamment la perte de données, le manque à gagner ou le préjudice d'image.</p>
+          <p>Dans la limite permise par la loi, GOBLAIRE GROUP SAS, ses dirigeants, ses employés et ses prestataires ne sont pas responsables des dommages indirects liés à l'utilisation ou à l'impossibilité d'utiliser Zola, notamment la perte de données, le manque à gagner ou le préjudice d'image.</p>
           <p>Rien dans ces conditions n'exclut notre responsabilité en cas de faute lourde, de dol, de dommage corporel, ni dans les cas où la loi interdit une telle exclusion.</p>
         </section>
         <section id="indemnisation">
@@ -216,7 +216,7 @@ function Page() {
         </section>
         <section id="pi">
           <h2>16. Propriété intellectuelle</h2>
-          <p>Le nom Zola, le logo, l'interface, les textes du site et de l'application ainsi que le code sont la propriété de Goblaire Ltd. Vous disposez d'un droit d'usage personnel de l'application, rien de plus : pas de copie, pas de modification, pas de rétro-ingénierie, pas de réutilisation commerciale.</p>
+          <p>Le nom Zola, le logo, l'interface, les textes du site et de l'application ainsi que le code sont la propriété de GOBLAIRE GROUP SAS. Vous disposez d'un droit d'usage personnel de l'application, rien de plus : pas de copie, pas de modification, pas de rétro-ingénierie, pas de réutilisation commerciale.</p>
         </section>
         <section id="mineurs">
           <h2>17. Protection des mineurs</h2>
@@ -240,7 +240,7 @@ function Page() {
       </main>
       <footer>
         <nav className="foot-nav"><a href="/blog">Blog</a> <a href="/faq">F.A.Q</a> <a href="/conditions">Conditions générales</a> <a href="/confidentialite">Confidentialité</a> <a href="/conseils">Conseils et sécurité</a> <a href="/securite-enfants">Sécurité des enfants</a> <a href="/mentions-legales">Mentions légales</a> <a href="/contact">Contact</a></nav>
-        <p className="foot-copy">© 2026 GOBLAIRE group. Tous droits réservés.</p>
+        <p className="foot-copy">© 2026 GOBLAIRE GROUP SAS. Tous droits réservés.</p>
       </footer>
       <Analytics />
     </>
