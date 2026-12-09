@@ -1,0 +1,57 @@
+    /* ---------- Formulaire de contact ---------- */
+    .cf-wrap {
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg);
+      padding: 28px; margin-bottom: 40px; scroll-margin-top: 84px;
+      box-shadow: 0 14px 34px rgba(253, 38, 122, .06);
+    }
+    .cf-title, .direct-title { border: 0; padding: 0; font-size: 1.25rem; font-weight: 800; margin-bottom: 16px; }
+    .direct-title { font-size: 1.05rem; margin-bottom: 14px; }
+    .topics { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .topics legend { font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+    .topic { position: relative; cursor: pointer; display: block; }
+    .topic input { position: absolute; opacity: 0; pointer-events: none; }
+    .topic span {
+      display: block; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px;
+      line-height: 1.35; transition: border-color .12s ease, background .12s ease;
+    }
+    .topic b { display: block; font-size: .95rem; color: var(--heading); }
+    .topic small { display: block; font-size: .8rem; color: var(--muted); margin-top: 2px; }
+    .topic:hover span { border-color: var(--faint); }
+    .topic input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+    .topic input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .cf-rest { margin-top: 22px; }
+    .cf-rest[hidden] { display: none; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 16px; }
+    .field { display: block; font-size: .86rem; font-weight: 700; color: var(--heading); margin-bottom: 14px; line-height: 1.4; }
+    .field .opt { font-weight: 500; color: var(--faint); }
+    .field input, .field select, .field textarea {
+      display: block; width: 100%; margin-top: 6px; font: inherit; font-weight: 500; font-size: 16px;
+      color: var(--text); background: #fff; border: 1.5px solid var(--line); border-radius: 12px;
+      padding: 11px 14px; line-height: 1.4;
+    }
+    .field textarea { resize: vertical; min-height: 140px; }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--accent); }
+    .field.bad input, .field.bad select, .field.bad textarea { border-color: var(--danger); }
+    .field .help { display: block; font-weight: 500; font-size: .78rem; color: var(--muted); margin-top: 5px; }
+    .cf-note { margin: 0 0 18px; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .cf-foot { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 6px; }
+    .cf-msg { margin: 0; font-size: .9rem; font-weight: 600; color: var(--muted); }
+    .cf-msg.ok { color: var(--ok); }
+    .cf-msg.err { color: var(--danger); }
+    .cf-legal { font-size: .78rem; color: var(--muted); margin: 14px 0 0; }
+    .cf.sent .cf-rest > :not(.cf-foot) { display: none; }
+    .cf.sent .topics { display: none; }
+    .cf.sent #cf-btn { display: none; }
+    @media (max-width: 640px) {
+      .cf-wrap { padding: 20px 16px; border-radius: 20px; }
+      .topics { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .topic span { padding: 10px 12px; }
+      .topic b { font-size: .86rem; }
+      .topic small { font-size: .74rem; }
+      .grid2 { grid-template-columns: 1fr; }
+      .cf-foot .btn { width: 100%; }
+    }
+    @media (max-width: 360px) {
+      .topics { grid-template-columns: 1fr; }
+    }
