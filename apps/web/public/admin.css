@@ -754,11 +754,17 @@ body.nav-open .nav-backdrop { display: block; }
   .page-head:not(:has(.ph-sub)) { display: none; }
   .page-head .ph-meta { display: none; }
   .page { padding: 14px 14px 70px; }
-  .queues { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .queues > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .queue { padding: 14px 14px 12px; }
-  .queue .q-value { font-size: 1.5rem; }
-  .queue .q-icon { width: 30px; height: 30px; }
+  /* Files de travail : une ligne par file, icône, intitulé, nombre à droite. */
+  .queues { grid-template-columns: 1fr; gap: 8px; }
+  .queue {
+    grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto;
+    align-items: center; column-gap: 12px; padding: 12px 14px;
+  }
+  .queue .q-icon { grid-column: 1; grid-row: 1 / span 2; width: 36px; height: 36px; }
+  .queue .q-label { grid-column: 2; grid-row: 1; font-weight: 600; color: var(--heading); }
+  .queue .q-sub { grid-column: 2; grid-row: 2; margin: 1px 0 0; padding: 0; border: 0; }
+  .queue .q-sub::before { display: none; }
+  .queue .q-value { grid-column: 3; grid-row: 1 / span 2; font-size: 1.5rem; margin: 0; }
   .tb-urgent { height: 32px; padding: 0 10px; font-size: .74rem; }
   .drawer-body { padding: 16px 14px 60px; }
   .drawer-head { padding: 14px 14px; }
@@ -767,9 +773,8 @@ body.nav-open .nav-backdrop { display: block; }
   .grid.k4 { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .stat .value { font-size: 1.45rem; }
   .stat .s-icon { display: none; }
-  .chips { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip { flex: 0 0 auto; }
+  .chips { display: flex; flex-wrap: wrap; }
+  .chip { flex: 1 0 auto; }
 }
 
 /* Les tableaux deviennent des cartes empilées : sur 375 px de large, un
@@ -796,33 +801,32 @@ body.nav-open .nav-backdrop { display: block; }
      carte dans la carte. */
   .card .table-wrap tr {
     border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
-    box-shadow: none; margin: 0; padding: 12px 0;
+    box-shadow: none; margin: 0; padding: 14px 0;
   }
   .card .table-wrap tbody tr:last-child { border-bottom: 0; padding-bottom: 0; }
   .card .table-wrap tbody tr:first-child { padding-top: 0; }
-  /* Libellé à gauche, contenu à droite. Une grille plutôt qu'une ligne
-     flexible : quand une cellule porte plusieurs éléments (nom, e-mail,
-     identifiant), ils s'empilent dans la colonne de droite au lieu de
-     déborder de la carte. */
+  /* Chaque ligne devient une fiche compacte : la personne (avatar et nom)
+     en tête sur toute la largeur, puis les autres colonnes deux par deux,
+     libellé au-dessus de la valeur. */
+  tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; }
   td {
-    border: none; padding: 5px 0; font-size: .85rem;
-    display: grid; grid-template-columns: 88px minmax(0, 1fr);
-    column-gap: 10px; align-items: center;
-    overflow-wrap: anywhere;
+    border: none; padding: 0; font-size: .85rem;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    min-width: 0; overflow-wrap: anywhere;
   }
-  td > * { grid-column: 2; min-width: 0; justify-self: start; max-width: 100%; }
-  td > * + * { margin-top: 3px; }
+  td > * { max-width: 100%; min-width: 0; }
   td:empty { display: none; }
   td::before {
     content: attr(data-l);
-    grid-column: 1; grid-row: 1 / span 6; align-self: start;
-    padding-top: 2px;
-    font-size: .68rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
-    color: var(--faint);
+    font-size: .66rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--faint); line-height: 1.3;
   }
-  td:not([data-l]) { grid-template-columns: minmax(0, 1fr); }
-  td:not([data-l]) > * { grid-column: 1; }
-  td:not([data-l])::before { display: none; }
+  td:not([data-l])::before, td:has(> .who-cell)::before { display: none; }
+  td:not([data-l]), td:has(> .who-cell), td:has(.btn-row), td:has(> .btn) { grid-column: 1 / -1; }
+  td:has(> .who-cell) { order: -1; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+  td:has(> .who-cell) .who-cell { width: 100%; }
+  td:has(> .who-cell) .avatar { width: 40px; height: 40px; flex-basis: 40px; }
+  td:has(> .who-cell) .nm { font-size: .92rem; }
   .btn-row .btn { flex: 1 1 auto; justify-content: center; }
   .msg { max-width: 90%; }
   /* Volets et fenêtres : moins de marge, plus de place pour le contenu. */
@@ -1031,7 +1035,8 @@ body.nav-open .nav-backdrop { display: block; }
   .mx.reading .mx-reader { display: flex; flex: 1; }
   .mx-back { display: inline-flex; }
   .mx-toolbar { padding: 8px 10px; }
-  .mx-toolbar-actions { overflow-x: auto; flex-wrap: nowrap; }
+  .mx-toolbar { align-items: flex-start; }
+  .mx-toolbar-actions { flex-wrap: wrap; }
   .mx-toolbar-actions .btn { flex: 0 0 auto; }
   .mx-reader-scroll { padding: 14px 14px 32px; }
   .mx-subject h1 { font-size: 1.12rem; }
