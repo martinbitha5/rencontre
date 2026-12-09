@@ -48,13 +48,15 @@ export const ECONOMY_DEFAULTS = {
   filter_dm_cost: 16000,
 };
 
-// Likes offerts par jour aux comptes NON vérifiés. Un compte vérifié like sans
-// limite : la contrainte n'est pas une offre à vendre, c'est ce qui pousse à
-// faire vérifier son profil, donc à réduire les faux profils. Ce n'est pas un
-// coût en pièces, d'où sa place hors de ECONOMY_DEFAULTS. La valeur qui fait
-// foi est côté serveur (economy_config.free_daily_likes, migration 033) ;
-// celle-ci n'est qu'un repli tant que get_wallet() n'a pas répondu.
-export const DEFAULT_DAILY_LIKES = 30;
+// Likes par jour (migration 102, 09/12/2026) : 25 pour un compte NON vérifié,
+// 100 pour un compte vérifié. La limite n'est pas une offre à vendre : c'est ce
+// qui pousse à faire vérifier son profil (moins de faux profils) et ce qui
+// garde sa valeur à un like. Ce n'est pas un coût en pièces, d'où sa place hors
+// de ECONOMY_DEFAULTS. Les valeurs qui font foi sont côté serveur
+// (economy_config.free_daily_likes et verified_daily_likes) ; celles-ci ne
+// sont qu'un repli tant que get_wallet() n'a pas répondu.
+export const DEFAULT_DAILY_LIKES = 25;
+export const DEFAULT_VERIFIED_DAILY_LIKES = 100;
 
 // Packs affichés sur l'écran de recharge. Deux rails de paiement :
 // - international : IAP des stores (RevenueCat, à brancher), prix en USD ;

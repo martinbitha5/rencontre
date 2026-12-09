@@ -156,7 +156,7 @@ backoffice ne crée rien : il lit, décide, et laisse une trace.
 Points de conception importants :
 - **`matches (user_a < user_b)`** : la paire est stockée ordonnée + contrainte unique → impossible d'avoir un match en double, et une seule ligne à chercher.
 - **Le match est créé par la fonction `swipe()`**, atomiquement, dans la même transaction que le like. Pas de race condition possible.
-- **Limite de likes quotidienne** (30/jour pour les gratuits) vérifiée dans `swipe()` côté serveur — impossible à contourner depuis le client.
+- **Limite de likes quotidienne** (25/jour non vérifié, 100/jour vérifié, migration 102) vérifiée côté serveur dans `swipe()`, `like_from_history()` et `event_swipe()` — impossible à contourner depuis le client.
 - **Âge ≥ 18 ans** : contrainte SQL sur `birth_date`, en plus de la validation dans l'app.
 - **Modération** : `is_banned` sur le profil (exclu du feed instantanément), `reports` consultable depuis le dashboard Supabase au début.
 
@@ -168,7 +168,7 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 |---|---|---|
 | `POST /auth/v1/signup`, `/token`, OAuth Google/Apple | Auth | Géré par Supabase Auth |
 | `rpc/get_discovery_feed` | RPC | Candidats : même ville, préférences croisées, jamais swipés, non bloqués, non bannis |
-| `rpc/swipe(target_id, liked)` | RPC | Enregistre le swipe, applique le quota de likes (illimité si profil vérifié), crée le match si mutuel → retourne `match_id` |
+| `rpc/swipe(target_id, liked)` | RPC | Enregistre le swipe, applique le quota de likes (25 ou 100 par jour selon la vérification, une réponse à un like ne compte pas), crée le match si mutuel → retourne `match_id` |
 | `rpc/get_my_matches` | RPC | Matchs actifs + dernier message + compteur non-lus |
 | `rpc/get_likers` | RPC | Qui m'a liké — profils en clair, ouvert à tous (le paywall est le like retour) |
 | `rpc/like_back(target_id)` | RPC | Liker en retour depuis "J'aime" — débite des coins, crée le match |
@@ -191,8 +191,8 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 
 ## 6. Monétisation
 
-- **Gratuit** : chat illimité avec ses matchs, 5 DM offerts (au total), et les likes — illimités pour un compte vérifié, 30/jour sinon.
-- **Le like illimité s'obtient par la vérification, pas par l'argent** (migration 033). Un compte vérifié like sans limite ; un compte non vérifié consomme un quota quotidien (`economy_config.free_daily_likes`, 30). C'est le seul levier produit qui paie deux fois : la contrainte pousse vers la vérification, donc vers moins de faux profils, alors qu'un quota levé contre paiement laissait les faux profils intacts et faisait payer les vrais. `like_quota()` est le seul endroit qui tranche, et `swipe()`, `like_from_history()` et `get_wallet()` l'appellent : l'app ne peut pas afficher un quota différent de celui qui est appliqué. `is_verified` n'est écrit que par `admin_review_verification()`, donc la règle ne se contourne pas depuis le client.
+- **Gratuit** : chat illimité avec ses matchs, 5 DM offerts (au total), et les likes — 100/jour pour un compte vérifié, 25/jour sinon.
+- **La liberté de liker s'obtient par la vérification, pas par l'argent** (migration 033, limites revues par la 102 le 09/12/2026). Un compte non vérifié a 25 likes par jour (`economy_config.free_daily_likes`), un compte vérifié 100 (`economy_config.verified_daily_likes` ; 0 = illimité). Liker quelqu'un qui nous a déjà liké n'est ni bloqué ni décompté (`like_is_response()`), les likes en soirée comptent dans le même quota, et le compteur repart à minuit heure de Kinshasa. Une limite même pour les vérifiés garde sa valeur à un like : personne ne peut liker tout le monde. C'est le seul levier produit qui paie deux fois : la contrainte pousse vers la vérification, donc vers moins de faux profils, alors qu'un quota levé contre paiement laissait les faux profils intacts et faisait payer les vrais. `like_quota()` est le seul endroit qui tranche, et `swipe()`, `like_from_history()` et `get_wallet()` l'appellent : l'app ne peut pas afficher un quota différent de celui qui est appliqué. `is_verified` n'est écrit que par `admin_review_verification()`, donc la règle ne se contourne pas depuis le client.
 - **Économie de pièces** (nom d'affichage "pièce" — simple solde en base, aucune blockchain) :
   - Échelle calée sur le marché local : un DM coûte 200 pièces, comme chez le concurrent de référence. Migration 027 (×40 sur tous les coûts et soldes) : comparer un tarif Zola à un tarif concurrent se fait toujours à coût d'action égal, jamais au prix affiché du pack.
   - Liker en retour depuis "J'aime" : 400 pièces. Les profils qui m'ont liké sont visibles en clair mais retirés du feed Découvrir — la conversation passe obligatoirement par cette dépense.

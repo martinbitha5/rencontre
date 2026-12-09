@@ -163,11 +163,15 @@ export interface Wallet {
   filter_online_cost: number;
   filter_goals_cost: number;
   filter_dm_cost: number;
-  // Quota de likes. Un compte vérifié like sans limite : dans ce cas
-  // daily_like_limit et likes_left sont null, il n'y a aucun compteur à montrer.
+  // Quota de likes du jour (migration 102) : 25 pour un compte non vérifié,
+  // 100 pour un compte vérifié. likes_unlimited ne vaut vrai que si la limite
+  // est coupée côté serveur ; daily_like_limit et likes_left sont alors null.
   likes_unlimited: boolean;
   daily_like_limit: number | null;
   likes_left: number | null;
+  // Limite d'un compte vérifié, pour dire à un non vérifié ce qu'il gagnerait.
+  // Absente avant la migration 102, null si les vérifiés n'ont pas de limite.
+  verified_daily_like_limit?: number | null;
 }
 
 export type SetIncognitoResult =

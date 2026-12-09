@@ -44,6 +44,7 @@ import { badgeLabel, useBadges } from '@/utils/badgeSignal';
 import { setFavoriteFlag, toggleFavorite, useFavoriteIds } from '@/utils/favoritesStore';
 import { haptic } from '@/utils/haptics';
 import { useWallet } from '@/providers/wallet';
+import { likeLimitMessage } from '@/utils/likeLimit';
 import { colors } from '@/theme';
 import { styles } from './Activity.styles';
 import {
@@ -393,19 +394,22 @@ export default function Activity() {
   const beginTap = useLatestTap();
   const { session } = useAuth();
   const myId = session?.user.id;
-  const { wallet, costs, apply, consumeLike, refresh: refreshWallet } = useWallet();
+  const { wallet, costs, likeQuota, apply, consumeLike, refresh: refreshWallet } = useWallet();
 
-  // Le refus de like ne se termine pas sur « reviens demain » : la vérification
-  // est la sortie, et elle est gratuite. Même message partout pour que la règle
-  // s'apprenne d'un seul coup.
+  // Limite du jour atteinte : à un compte non vérifié, la vérification est la
+  // sortie (gratuite) ; à un compte vérifié, c'est demain. Même message partout
+  // (utils/likeLimit) pour que la règle s'apprenne d'un seul coup.
   const promptVerification = (limit: number) => {
+    const msg = likeLimitMessage(likeQuota, limit);
     Alert.alert(
-      'Limite atteinte',
-      `Tu as utilisé tes ${limit} likes du jour. Fais vérifier ton profil pour liker sans limite, c'est gratuit.`,
-      [
-        { text: 'Faire vérifier', onPress: () => router.push('/verify-profile') },
-        { text: 'Plus tard', style: 'cancel' },
-      ],
+      msg.title,
+      msg.text,
+      msg.canVerify
+        ? [
+            { text: 'Faire vérifier', onPress: () => router.push('/verify-profile') },
+            { text: 'Plus tard', style: 'cancel' },
+          ]
+        : [{ text: 'OK', style: 'cancel' }],
     );
   };
   // Ouverture sur les DMs : c'est la section la plus consultée, elle prime

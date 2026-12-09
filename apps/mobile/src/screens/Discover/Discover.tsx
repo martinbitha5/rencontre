@@ -36,6 +36,7 @@ import { SwipeDeck, type SwipeDeckHandle } from './SwipeDeck';
 import { Button, Centered } from '@/components/ui';
 import { Mascot } from '@/components/mascot';
 import { useWallet } from '@/providers/wallet';
+import { likeLimitMessage } from '@/utils/likeLimit';
 import { colors, onLight, spacing } from '@/theme';
 import type { DirectMessageResult, EventSummary, FeedProfile } from '@/types';
 import { styles } from './Discover.styles';
@@ -67,6 +68,8 @@ export default function Discover() {
   // Porte la limite renvoyée par le serveur, pas un simple booléen : le message
   // affiché cite alors le quota réellement appliqué.
   const [limitReached, setLimitReached] = useState<number | null>(null);
+  // Texte de la fenêtre « limite atteinte » : 25 likes non vérifié, 100 vérifié.
+  const limitMessage = likeLimitMessage(likeQuota, limitReached ?? likeQuota.limit);
   const [matchedName, setMatchedName] = useState<string | null>(null);
   // Nom du profil qui t'avait liké et que tu viens de passer. Purement
   // informatif : aucune action proposée, le profil reste dans l'historique.
@@ -550,18 +553,33 @@ export default function Discover() {
         </Pressable>
       )}
 
-      {/* Compteur de likes : montré uniquement quand il reste peu de likes à un
-          compte non vérifié. Un compte vérifié n'a pas de quota, donc pas de
-          compteur ; et tant qu'il reste large, le rappel serait du bruit. */}
+      {/* Compteur de likes : montré uniquement quand il en reste peu (10 ou
+          moins) ; tant qu'il reste large, le rappel serait du bruit. Un compte
+          non vérifié peut toucher le bandeau pour se faire vérifier ; un
+          compte vérifié n'a rien de plus à débloquer, le bandeau informe. */}
       {!likeQuota.unlimited && likeQuota.left !== null && likeQuota.left <= 10 && (
-        <Pressable style={styles.quotaBanner} onPress={() => router.push('/verify-profile')}>
-          <Ionicons name="shield-checkmark-outline" size={16} color={colors.primary} />
+        <Pressable
+          style={styles.quotaBanner}
+          onPress={likeQuota.verified ? undefined : () => router.push('/verify-profile')}
+          disabled={likeQuota.verified}
+        >
+          <Ionicons
+            name={likeQuota.verified ? 'heart-outline' : 'shield-checkmark-outline'}
+            size={16}
+            color={colors.primary}
+          />
           <Text style={styles.quotaText} numberOfLines={1}>
             {likeQuota.left > 0
               ? `Il te reste ${likeQuota.left} like${likeQuota.left > 1 ? 's' : ''} aujourd'hui`
               : 'Plus de likes aujourd’hui'}
           </Text>
-          <Text style={styles.quotaAction}>Liker sans limite</Text>
+          {likeQuota.verified ? (
+            likeQuota.left === 0 && <Text style={styles.quotaAction}>À demain</Text>
+          ) : (
+            <Text style={styles.quotaAction}>
+              {likeQuota.verifiedLimit ? `Passer à ${likeQuota.verifiedLimit}` : 'Liker sans limite'}
+            </Text>
+          )}
         </Pressable>
       )}
 
@@ -817,20 +835,22 @@ export default function Discover() {
             <View style={styles.modalIcon}>
               <Ionicons name="shield-checkmark-outline" size={30} color={colors.textOnAccent} />
             </View>
-            <Text style={styles.matchTitle}>Limite atteinte</Text>
-            <Text style={styles.matchText}>
-              Tu as utilisé tes {limitReached ?? likeQuota.limit} likes du jour. Fais vérifier ton
-              profil et like sans limite, tous les jours.{' '}
-              {"C'est gratuit, et ça rassure les personnes que tu likes."}
-            </Text>
+            <Text style={styles.matchTitle}>{limitMessage.title}</Text>
+            <Text style={styles.matchText}>{limitMessage.text}</Text>
+            {limitMessage.canVerify && (
+              <Button
+                title="Faire vérifier mon profil"
+                onPress={() => {
+                  setLimitReached(null);
+                  router.push('/verify-profile');
+                }}
+              />
+            )}
             <Button
-              title="Faire vérifier mon profil"
-              onPress={() => {
-                setLimitReached(null);
-                router.push('/verify-profile');
-              }}
+              title="Revenir demain"
+              variant={limitMessage.canVerify ? 'ghost' : undefined}
+              onPress={() => setLimitReached(null)}
             />
-            <Button title="Revenir demain" variant="ghost" onPress={() => setLimitReached(null)} />
           </View>
         </View>
       </Modal>

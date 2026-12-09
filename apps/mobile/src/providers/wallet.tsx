@@ -6,19 +6,27 @@ import React, {
   useState,
 } from 'react';
 import { getWallet } from '@/services/api';
-import { DEFAULT_DAILY_LIKES, ECONOMY_DEFAULTS } from '@/config/economy';
+import {
+  DEFAULT_DAILY_LIKES,
+  DEFAULT_VERIFIED_DAILY_LIKES,
+  ECONOMY_DEFAULTS,
+} from '@/config/economy';
 import type { Wallet } from '@/types';
 import { useAuth } from '@/providers/auth';
 import { cacheGet, cacheSet } from '@/utils/cache';
 
-// Quota de likes tel que l'app doit l'afficher. `unlimited` vient de la
-// vérification du profil : un compte vérifié like sans limite, un compte non
-// vérifié consomme un quota quotidien. Le serveur reste seul juge (like_quota()
-// côté Postgres) ; ce qui suit ne sert qu'à afficher la bonne chose.
+// Quota de likes tel que l'app doit l'afficher (migration 102) : 25 par jour
+// pour un compte non vérifié, 100 pour un compte vérifié. Le serveur reste seul
+// juge (like_quota() côté Postgres) ; ce qui suit ne sert qu'à afficher la
+// bonne chose.
 export interface LikeQuota {
   unlimited: boolean;
   limit: number;
   left: number | null;
+  // Le compte est vérifié : plus rien à gagner, le message dit « reviens demain ».
+  verified: boolean;
+  // Limite d'un compte vérifié, à montrer à un non vérifié (null : illimité).
+  verifiedLimit: number | null;
 }
 
 interface WalletState {
@@ -87,11 +95,18 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   // Tant que le portefeuille n'a pas répondu, on suppose le quota par défaut
   // plutôt que l'illimité : afficher une limite qui n'existe pas est bénin,
-  // promettre l'illimité à un compte non vérifié ne l'est pas.
+  // promettre l'illimité ne l'est pas.
+  const verified = !!profile?.is_verified;
   const likeQuota: LikeQuota = {
     unlimited: wallet?.likes_unlimited ?? false,
-    limit: wallet?.daily_like_limit ?? DEFAULT_DAILY_LIKES,
+    limit:
+      wallet?.daily_like_limit ?? (verified ? DEFAULT_VERIFIED_DAILY_LIKES : DEFAULT_DAILY_LIKES),
     left: wallet?.likes_left ?? null,
+    verified,
+    verifiedLimit:
+      wallet?.verified_daily_like_limit === undefined
+        ? DEFAULT_VERIFIED_DAILY_LIKES
+        : wallet.verified_daily_like_limit,
   };
 
   return (

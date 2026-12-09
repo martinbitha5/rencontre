@@ -17,6 +17,7 @@ import { DirectMessageModal } from '@/components/DirectMessageModal';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { Centered, ScreenHeader } from '@/components/ui';
 import { useWallet } from '@/providers/wallet';
+import { likeLimitMessage } from '@/utils/likeLimit';
 import { colors, onLight, spacing } from '@/theme';
 import { ageFromBirthDate, timeAgo, type DirectMessageResult, type PassedProfile } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,8 +26,8 @@ import { safeBack } from '@/utils/safeBack';
 import { Photo } from '@/components/Photo';
 
 // Historique des profils passés : on peut se raviser et liker (gratuit, et
-// soumis à la même règle que partout — illimité si le profil est vérifié,
-// quota quotidien sinon), ou écrire directement un premier message, comme
+// soumis à la même limite du jour que partout, 25 ou 100 likes selon que le
+// profil est vérifié), ou écrire directement un premier message, comme
 // depuis Rencontres.
 //
 // Deux historiques, deux durées de vie. Sans paramètre, c'est celui de
@@ -36,7 +37,7 @@ import { Photo } from '@/components/Photo';
 export default function History() {
   const router = useRouter();
   const { eventId, eventName } = useLocalSearchParams<{ eventId?: string; eventName?: string }>();
-  const { wallet, apply, consumeLike, refresh: refreshWallet } = useWallet();
+  const { wallet, likeQuota, apply, consumeLike, refresh: refreshWallet } = useWallet();
   const [passed, setPassed] = useState<PassedProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<PassedProfile | null>(null);
@@ -98,13 +99,16 @@ export default function History() {
         ? await likeFromEventHistory(eventId, profile.user_id)
         : await likeFromHistory(profile.user_id);
       if (result.status === 'limit_reached') {
+        const msg = likeLimitMessage(likeQuota, result.limit);
         Alert.alert(
-          'Limite atteinte',
-          `Tu as utilisé tes ${result.limit} likes du jour. Fais vérifier ton profil pour liker sans limite, c'est gratuit.`,
-          [
-            { text: 'Faire vérifier', onPress: () => router.push('/verify-profile') },
-            { text: 'Plus tard', style: 'cancel' },
-          ],
+          msg.title,
+          msg.text,
+          msg.canVerify
+            ? [
+                { text: 'Faire vérifier', onPress: () => router.push('/verify-profile') },
+                { text: 'Plus tard', style: 'cancel' },
+              ]
+            : [{ text: 'OK', style: 'cancel' }],
         );
         return;
       }
