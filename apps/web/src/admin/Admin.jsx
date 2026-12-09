@@ -79,6 +79,11 @@ const ALERT_BY_DEFAULT = new Set(['safety']);
 
 const ROLE_LABEL = { owner: 'Propriétaire', admin: 'Administrateur', moderator: 'Modérateur' };
 
+const TODAY = () => {
+  const s = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
 const closeNav = () => document.body.classList.remove('nav-open');
 const closeAccountMenu = () => { if (ui.menuOpen) set({ menuOpen: false }); };
 
@@ -113,7 +118,7 @@ async function go(page) {
   if (seq !== loadSeq) return;
   document.querySelector('#page-root .search-empty')?.remove();
   const stamp = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  set({ content, contentKey: ui.contentKey + 1, refreshTitle: `Actualiser (dernière mise à jour à ${stamp})` });
+  set({ content, contentKey: ui.contentKey + 1, stamp, refreshTitle: `Actualiser (dernière mise à jour à ${stamp})` });
 
   // Le tableau de bord rafraîchit déjà les compteurs ; ailleurs on les
   // recharge en arrière-plan pour que la file reste juste.
@@ -255,6 +260,7 @@ function Shell() {
           <form className={`tb-search${u.view === 'app' && !search ? ' hidden' : ''}`} id="tb-search" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(true); }}>
             <Icon d='<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' />
             <input type="search" id="tb-search-input" placeholder={search?.placeholder || 'Chercher un membre'} aria-label={search?.placeholder || 'Chercher un membre'} onInput={() => runSearch(false)} />
+            <kbd aria-hidden="true">/</kbd>
           </form>
           <button className={`tb-urgent${u.urgent ? '' : ' hidden'}`} id="tb-urgent" type="button" onClick={() => go('safety')}>{u.urgent ? (u.urgent > 1 ? `${u.urgent} urgents` : '1 urgent') : ''}</button>
           <button className={`icon-btn${u.spinning ? ' spin' : ''}`} id="btn-refresh" type="button" aria-label="Actualiser" title={u.refreshTitle} onClick={refresh}>
@@ -275,6 +281,13 @@ function Shell() {
           </div>
         </header>
 
+        <div className="page-head">
+          <div>
+            <h2>{PAGES[u.page][0]}</h2>
+            {u.page === 'dashboard' ? <p className="ph-sub">{TODAY()}</p> : null}
+          </div>
+          {u.stamp ? <span className="ph-meta">Mis à jour à {u.stamp}</span> : null}
+        </div>
         <main className="page" id="page-root" key={u.contentKey}>{u.content}</main>
       </div>
     </div>
@@ -288,6 +301,17 @@ export default function Admin() {
     boot();
     const onClick = (e) => { if (!e.target.closest('.account')) closeAccountMenu(); };
     const onKey = (e) => {
+      // « / » place le curseur dans la recherche de l'en-tête, hors d'un champ.
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const t = e.target;
+        const typing = t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+        const box = document.getElementById('tb-search');
+        if (!typing && box && !box.classList.contains('hidden') && ui.view === 'app' && !ui.drawer && !ui.modal) {
+          e.preventDefault();
+          document.getElementById('tb-search-input')?.focus();
+        }
+        return;
+      }
       if (e.key !== 'Escape') return;
       if (ui.modal || ui.compare) return;
       if (ui.drawer) closeDrawer();

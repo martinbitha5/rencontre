@@ -235,7 +235,11 @@ route `src/routes/admin.tsx` monte l'application `src/admin/` (cadre et navigati
 dans `Admin.jsx`, outils et état partagé dans `core.jsx`, pages dans `pages.jsx`,
 `events.jsx`, `blog.jsx`, `messages.jsx`, `mail.jsx`, actions de modération dans
 `actions.jsx`). Le code et ses librairies sont regroupés et compressés dans
-`/assets/`. Le style (`public/admin.css`) et le balisage sont restés les mêmes.
+`/assets/`. Le même jour, le style (`public/admin.css`) est passé à un thème
+« console » : menu latéral sombre, fil d'Ariane et titre de page, tuiles
+d'indicateurs avec icône, filtres en barre segmentée, tableaux en grille,
+police système (Montserrat reste pour le nom ZOLA). La touche « / » place le
+curseur dans la recherche de l'en-tête.
 
 Organisation (refonte du 22/11/2026) : le menu suit le travail, pas la technique
 (Pilotage, Modération, Communauté, Contenu, Contacts, Équipe et réglages). L'en-tête

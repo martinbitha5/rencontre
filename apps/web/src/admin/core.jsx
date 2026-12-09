@@ -50,6 +50,7 @@ export const ui = {
   urgent: 0,
   menuOpen: false,
   refreshTitle: 'Actualiser',
+  stamp: '',
   spinning: false,
   drawer: null,
   drawerKey: 0,
@@ -361,8 +362,23 @@ export function actionGroup(label, ...buttons) {
     h('div', { class: 'btn-row' }, ...btns));
 }
 
-export function statCard(label, value, sub, tone) {
+// Tracés d'icônes (24 × 24, trait) pour les tuiles d'indicateurs.
+export const ICONS = {
+  users: '<path d="M16 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2"/><circle cx="9.5" cy="7" r="3.5"/><path d="M21 20v-2a4 4 0 00-3-3.9"/><path d="M15.5 3.6a4 4 0 010 6.8"/>',
+  pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+  calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/>',
+  shield: '<path d="M12 3l7 3v5c0 4.4-3 8.4-7 10-4-1.6-7-5.6-7-10V6z"/><path d="M12 9v4M12 16h.01"/>',
+  check: '<path d="M12 3l7 3v5c0 4.4-3 8.4-7 10-4-1.6-7-5.6-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  flag: '<path d="M4 21V4h9l.6 2H20v9h-7l-.6-2H4"/>',
+  photo: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 3 2 3-3 5 5"/>',
+  mail: '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+};
+export const iconSvg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+
+export function statCard(label, value, sub, tone, icon) {
   return h('div', { class: `stat${tone ? ` ${tone}` : ''}` },
+    icon ? h('span', { class: 's-icon', svg: iconSvg(ICONS[icon] || icon) }) : null,
     h('div', { class: 'label', text: label }),
     h('div', { class: 'value', text: value }),
     sub ? h('div', { class: 'sub', text: sub }) : null);

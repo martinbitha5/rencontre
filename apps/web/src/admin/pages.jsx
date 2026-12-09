@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import {
   h, rpc, ask, toast, errText, fmtDate, fmtFull, ago, num, pill, avatar, sharpImg, photoUrl, empty,
   actionGroup, openDrawer, closeDrawer, go, state, set, isOwner, isAdminPlus, supabase, isPreview,
-  statCard, sectionHead, csvCell, downloadText, toLocalInput,
+  statCard, sectionHead, ICONS, iconSvg, csvCell, downloadText, toLocalInput,
   REASONS, STATUSES, SEVERITIES, RESOLUTIONS, AUDIT_LABELS,
 } from './core.jsx';
 import {
@@ -18,9 +18,13 @@ const $ = (id) => document.getElementById(id);
 
 function barChart(series, key, label) {
   const max = Math.max(1, ...series.map((d) => d[key]));
+  const total = series.reduce((t, d) => t + (Number(d[key]) || 0), 0);
   return h('div', { class: 'card' },
-    h('h2', { text: label }),
-    h('p', { class: 'hint' }, '14 derniers jours'),
+    h('div', { class: 'chart-head' },
+      h('div', {},
+        h('h2', { text: label }),
+        h('p', { class: 'hint' }, '14 derniers jours')),
+      h('div', { class: 'chart-total' }, num(total), h('small', {}, 'au total'))),
     h('div', { class: 'bars' }, ...series.map((d) => h('div', {
       class: 'b',
       title: `${d.day} : ${d[key]}`,
@@ -33,6 +37,8 @@ function barChart(series, key, label) {
 
 // Une file de travail : son nombre, ce qu'il veut dire, et un clic pour
 // l'ouvrir. Une file vide passe au vert et ne réclame plus d'attention.
+const QUEUE_ICONS = { safety: 'shield', reports: 'flag', verifications: 'check', photos: 'photo', mail: 'mail' };
+
 function queueTile({ label, value, sub, page, tone }) {
   const n = Number(value) || 0;
   return h('button', {
@@ -40,6 +46,7 @@ function queueTile({ label, value, sub, page, tone }) {
     class: `queue${n ? ` ${tone || 'blue'}` : ' done'}`,
     onclick: () => go(page),
   },
+    h('span', { class: 'q-icon', svg: iconSvg(ICONS[QUEUE_ICONS[page]] || ICONS.list) }),
     h('span', { class: 'q-label', text: label }),
     h('span', { class: 'q-value', text: num(n) }),
     h('span', { class: 'q-sub', text: n ? sub : 'Rien en attente' }));
@@ -79,10 +86,10 @@ export async function pageDashboard(root) {
 
     sectionHead('Communauté'),
     h('div', { class: 'grid k4' },
-      statCard('Comptes', num(d.users.total), `${num(d.users.onboarded)} profils complets`),
-      statCard('Actifs sur 24 h', num(d.users.active_24h), `${num(d.users.new_24h)} inscription(s) aujourd'hui`),
-      statCard("Liste d'attente", wait ? num(wait.total) : '…', wait ? `${num(wait.week)} cette semaine` : 'Indisponible'),
-      statCard('Soirées ouvertes', num(d.activity.events_active), 'En ce moment')),
+      statCard('Comptes', num(d.users.total), `${num(d.users.onboarded)} profils complets`, null, 'users'),
+      statCard('Actifs sur 24 h', num(d.users.active_24h), `${num(d.users.new_24h)} inscription(s) aujourd'hui`, null, 'pulse'),
+      statCard("Liste d'attente", wait ? num(wait.total) : '…', wait ? `${num(wait.week)} cette semaine` : 'Indisponible', null, 'list'),
+      statCard('Soirées ouvertes', num(d.activity.events_active), 'En ce moment', null, 'calendar')),
     h('div', { class: 'grid k2', style: { marginTop: '14px' } },
       barChart(d.series, 'signups', 'Inscriptions'),
       barChart(d.series, 'reports', 'Signalements')),
