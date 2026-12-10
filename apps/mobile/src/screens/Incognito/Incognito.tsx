@@ -104,7 +104,7 @@ export default function Incognito() {
                     {Platform.OS === 'web' ? plan.priceCdfLabel : storePriceLabel(storePrices, plan.id)}
                   </Text>
                   <Text style={styles.planPriceUsd}>
-                    {Platform.OS === 'web' ? `ou ${plan.price}` : `${storeName} à l’étape suivante`}
+                    {Platform.OS === 'web' ? `ou ${plan.price}` : `${storeName} ou Mobile Money`}
                   </Text>
                 </View>
               </PressableScale>

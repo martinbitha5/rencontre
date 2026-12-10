@@ -9,7 +9,14 @@ import { OperatorLogo, PackIcon, type OperatorBrandId } from '@/components/brand
 import { GlassSurface, Reveal } from '@/components/motion';
 import { PaymentResultToast, type PaymentToast } from '@/components/PaymentResultToast';
 import { Button, ErrorText, ScreenHeader } from '@/components/ui';
-import { findPurchase, MOBILE_MONEY_OPERATORS, type MobileMoneyOperator } from '@/config/economy';
+import {
+  findPurchase,
+  MOBILE_MONEY_COUNTRIES,
+  mobileMoneyCountry,
+  mobileMoneyPrice,
+  operatorsFor,
+  type MobileMoneyOperator,
+} from '@/config/economy';
 import * as WebBrowser from 'expo-web-browser';
 import { SUPPORT_IS_WHATSAPP, supportUrl } from '@/config/support';
 import {
@@ -37,12 +44,21 @@ export default function Checkout() {
     id?: string;
     operator?: string;
     phone?: string;
+    country?: string;
   }>();
 
   const purchase = findPurchase(params.kind, params.id);
-  const operator =
-    MOBILE_MONEY_OPERATORS.find((o) => o.id === params.operator) ?? MOBILE_MONEY_OPERATORS[0];
+  // RDC (+243, CDF) ou Congo-Brazzaville (+242, XAF). Le serveur déduit le
+  // pays de l'indicatif et recalcule le montant : celui-ci n'est qu'affiché.
+  const country = mobileMoneyCountry(params.country);
+  const cfg = MOBILE_MONEY_COUNTRIES[country];
+  const operators = operatorsFor(cfg.currency);
+  const operator = operators.find((o) => o.id === params.operator) ?? operators[0];
+  const price = mobileMoneyPrice(purchase, country);
   const digits = (params.phone ?? '').replace(/\D/g, '').slice(-9);
+  // Numéro tel qu'on l'écrit dans le pays : 0 ajouté en RDC, déjà présent au
+  // Congo-Brazzaville.
+  const localNumber = country === 'CG' ? digits : `0${digits}`;
 
   const [busy, setBusy] = useState(false);
   // On attend le verdict du serveur sur la transaction.
@@ -89,7 +105,7 @@ export default function Checkout() {
           onPress: () => {
             const message =
               `Bonjour, j'ai besoin d'aide pour un paiement : ` +
-              `${purchase.title} (${purchase.priceCdfLabel}) via ${operator.name}.`;
+              `${purchase.title} (${price}) via ${operator.name}.`;
             Linking.openURL(supportUrl(message)).catch(() => {
               Alert.alert('Erreur', "Impossible d'ouvrir WhatsApp sur cet appareil.");
             });
@@ -107,7 +123,7 @@ export default function Checkout() {
       kind: purchase.kind,
       itemId: purchase.id,
       operator: operator.id as MobileMoneyOperator,
-      phone: `+243${digits}`,
+      phone: `+${cfg.dial}${digits}`,
     });
     if (result.status === 'unavailable') {
       setBusy(false);
@@ -232,10 +248,10 @@ export default function Checkout() {
           </Text>
           <Text style={styles.doneText}>
             {pushed
-              ? `Une demande de paiement de ${purchase.priceCdfLabel} vient d'arriver sur le ` +
-                `numéro 0${digits}. Valide-la avec ton code ${operator.name} : ton achat ` +
+              ? `Une demande de paiement de ${price} vient d'arriver sur le ` +
+                `numéro ${localNumber}. Valide-la avec ton code ${operator.name} : ton achat ` +
                 `sera activé automatiquement.`
-              : `On confirme ton paiement de ${purchase.priceCdfLabel} auprès du service de ` +
+              : `On confirme ton paiement de ${price} auprès du service de ` +
                 `paiement. Ton achat sera activé automatiquement dès la validation.`}
           </Text>
           {/* Cet écran ne doit jamais être une impasse : la confirmation peut
@@ -262,7 +278,7 @@ export default function Checkout() {
           </View>
           <Text style={styles.doneTitle}>Paiement confirmé</Text>
           <Text style={styles.doneText}>
-            Ton paiement de {purchase.priceCdfLabel} a été validé. {purchase.title} est
+            Ton paiement de {price} a été validé. {purchase.title} est
             maintenant actif sur ton compte.
           </Text>
           <Button title="Revenir au portefeuille" onPress={() => router.dismissAll()} />
@@ -304,7 +320,7 @@ export default function Checkout() {
               <Text style={styles.lineText}>Valables {purchase.validityDays} jours</Text>
             )}
           </View>
-          <Text style={styles.lineAmount}>{purchase.priceCdfLabel}</Text>
+          <Text style={styles.lineAmount}>{price}</Text>
         </Reveal>
 
         <Reveal index={1} style={styles.line}>
@@ -324,7 +340,7 @@ export default function Checkout() {
           </View>
           <View style={styles.lineBody}>
             <Text style={styles.lineTitle}>{operator.name}</Text>
-            <Text style={styles.lineText}>+243 {digits}</Text>
+            <Text style={styles.lineText}>+{cfg.dial} {digits}</Text>
             <Text style={styles.lineText}>
               Tu finalises sur la page sécurisée du service de paiement : Mobile Money
               (code PIN) ou carte bancaire, au choix.
@@ -336,7 +352,7 @@ export default function Checkout() {
 
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>Total :</Text>
-          <Text style={styles.totalValue}>{purchase.priceCdfLabel}</Text>
+          <Text style={styles.totalValue}>{price}</Text>
         </View>
 
         <ErrorText>{error}</ErrorText>
@@ -347,7 +363,7 @@ export default function Checkout() {
       <GlassSurface intensity={60} style={styles.footer}>
         <View style={[styles.footerInner, { paddingBottom: spacing.md + insets.bottom }]}>
           <Button
-            title={`Payer ${purchase.priceCdfLabel}`}
+            title={`Payer ${price}`}
             variant="secondary"
             onPress={pay}
             loading={busy}

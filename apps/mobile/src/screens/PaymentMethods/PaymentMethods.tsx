@@ -4,9 +4,16 @@ import { useRouter } from '@/hooks/useRouter';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { DrcFlag, OperatorLogo, PackIcon, type OperatorBrandId } from '@/components/brand';
+import { CongoFlag, DrcFlag, OperatorLogo, PackIcon, type OperatorBrandId } from '@/components/brand';
 import { ScreenHeader, SectionLabel } from '@/components/ui';
-import { findPurchase, MOBILE_MONEY_OPERATORS } from '@/config/economy';
+import {
+  findPurchase,
+  MOBILE_MONEY_COUNTRIES,
+  mobileMoneyPrice,
+  operatorsFor,
+  type MobileMoneyCountry,
+} from '@/config/economy';
+import { useMyCountry } from '@/utils/countries';
 import { useAuth } from '@/providers/auth';
 import { useWallet } from '@/providers/wallet';
 import { getStoreOffer, purchaseStoreProduct, restoreStorePurchases } from '@/services/revenuecat';
@@ -16,8 +23,10 @@ import { colors } from '@/theme';
 import { styles } from './PaymentMethods.styles';
 
 // Choix du moyen de paiement : récap de l'achat (pack de pièces ou abonnement
-// Incognito, l'écran ne fait pas la différence), puis « Paiements locaux »
-// (Mobile Money via MultiPay) et « Paiements internationaux » (stores).
+// Incognito, l'écran ne fait pas la différence), puis le store (App Store /
+// Google Play) et, en second moyen, Mobile Money via pawaPay (seul moyen sur
+// le web). Décision du 10/12/2026 : Mobile Money aussi dans les apps natives,
+// malgré le risque de refus à la revue (Apple 3.1.1, Google Play Billing).
 //
 // Après un achat sur le store, le crédit n'est PAS fait par l'app : RevenueCat
 // prévient le serveur (fonction revenuecat-webhook), qui crédite. L'écran
@@ -55,6 +64,13 @@ export default function PaymentMethods() {
   const [busy, setBusy] = useState(false);
   // Achat payé, crédit attendu du serveur.
   const [waiting, setWaiting] = useState(false);
+
+  // Pays Mobile Money : celui du profil par défaut, changeable d'un appui
+  // (un Congolais de Brazzaville de passage à Kinshasa paie avec son numéro).
+  const myCountry = useMyCountry();
+  const [mmPick, setMmPick] = useState<MobileMoneyCountry | null>(null);
+  const mmCountry: MobileMoneyCountry = mmPick ?? (myCountry === 'CG' ? 'CG' : 'CD');
+  const mmPrice = mobileMoneyPrice(purchase, mmCountry);
 
   const isMobileStore = Platform.OS === 'ios' || Platform.OS === 'android';
   const storeName = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
@@ -141,7 +157,7 @@ export default function PaymentMethods() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScreenHeader
         title={isMobileStore ? `Paiement ${storeName}` : 'Paiement local'}
-        right={Platform.OS === 'web' ? <DrcFlag width={28} /> : null}
+        right={Platform.OS === 'web' ? (mmCountry === 'CG' ? <CongoFlag width={28} /> : <DrcFlag width={28} />) : null}
       />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.recap}>
@@ -149,39 +165,17 @@ export default function PaymentMethods() {
           <Text style={styles.recapPack}>{purchase.title}</Text>
           <Text style={styles.recapCoins}>{purchase.detail}</Text>
           <Text style={styles.recapPrice}>
-            {isMobileStore ? displayedStorePrice : purchase.priceCdfLabel}
+            {isMobileStore ? displayedStorePrice : mmPrice}
           </Text>
           {!!purchase.validityDays && !isMobileStore && (
             <Text style={styles.recapValidity}>Valables {purchase.validityDays} jours</Text>
           )}
           <Text style={styles.recapHint}>
             {isMobileStore
-              ? `Le paiement sera traité par ${storeName}.`
+              ? `Paie avec ${storeName} ou par Mobile Money.`
               : 'Sélectionne ton opérateur Mobile Money.'}
           </Text>
         </View>
-
-        {Platform.OS === 'web' && (
-          <View style={styles.group}>
-            {MOBILE_MONEY_OPERATORS.map((op) => (
-              <Pressable
-                key={op.id}
-                style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
-                onPress={() =>
-                  router.push({
-                    pathname: '/mobile-money',
-                    params: { kind: purchase.kind, id: purchase.id, operator: op.id },
-                  })
-                }
-              >
-                <OperatorLogo id={op.id as OperatorBrandId} size={38} />
-                <Text style={styles.rowLabel}>{op.name}</Text>
-                <Text style={styles.rowDetail}>{purchase.priceCdfLabel}</Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-              </Pressable>
-            ))}
-          </View>
-        )}
 
         {isMobileStore && (
           <>
@@ -210,6 +204,46 @@ export default function PaymentMethods() {
             </View>
           </>
         )}
+
+        {/* Mobile Money (pawaPay), second moyen de paiement sur iOS et
+            Android, seul moyen sur le web. Même tunnel que sur le web :
+            numéro (/mobile-money), récap (/checkout), puis crédit accordé par
+            pawapay-return seul, après revérification du dépôt. */}
+        {isMobileStore && <SectionLabel>Mobile Money</SectionLabel>}
+        <View style={styles.countryRow}>
+          {(['CD', 'CG'] as const).map((c) => (
+            <Pressable
+              key={c}
+              onPress={() => setMmPick(c)}
+              style={[styles.countryChip, mmCountry === c && styles.countryChipOn]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: mmCountry === c }}
+            >
+              {c === 'CD' ? <DrcFlag width={22} /> : <CongoFlag width={22} />}
+              <Text style={styles.countryChipText}>{MOBILE_MONEY_COUNTRIES[c].name}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.group}>
+          {operatorsFor(MOBILE_MONEY_COUNTRIES[mmCountry].currency).map((op) => (
+            <Pressable
+              key={op.id}
+              disabled={busy}
+              style={({ pressed }) => [styles.row, pressed && !busy && { opacity: 0.7 }]}
+              onPress={() =>
+                router.push({
+                  pathname: '/mobile-money',
+                  params: { kind: purchase.kind, id: purchase.id, operator: op.id, country: mmCountry },
+                })
+              }
+            >
+              <OperatorLogo id={op.id as OperatorBrandId} size={38} />
+              <Text style={styles.rowLabel}>{op.name}</Text>
+              <Text style={styles.rowDetail}>{mmPrice}</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
+          ))}
+        </View>
 
         {Platform.OS === 'ios' && (
           <Pressable

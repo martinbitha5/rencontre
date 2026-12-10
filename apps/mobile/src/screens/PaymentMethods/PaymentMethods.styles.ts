@@ -47,6 +47,22 @@ export const styles = StyleSheet.create({
   },
   rowLabel: { flex: 1, fontSize: 16, fontWeight: '600', color: colors.text },
   rowDetail: { fontSize: 13, fontWeight: '700', color: colors.textMuted },
+  // Choix du pays Mobile Money : deux pastilles côte à côte.
+  countryRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
+  countryChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  countryChipOn: { borderColor: colors.primary, backgroundColor: colors.selected },
+  countryChipText: { fontSize: 14, fontWeight: '700', color: colors.text },
   secure: {
     textAlign: 'center',
     fontSize: 13,

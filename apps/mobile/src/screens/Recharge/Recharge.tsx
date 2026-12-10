@@ -5,7 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrcFlag, PackIcon } from '@/components/brand';
 import { HeaderBackButton, ScreenHeader } from '@/components/ui';
 import { Reveal } from '@/components/motion';
-import { COIN_NAME, COIN_NAME_PLURAL, COIN_PACKS, formatCoins } from '@/config/economy';
+import {
+  COIN_NAME,
+  COIN_NAME_PLURAL,
+  COIN_PACKS,
+  formatCoins,
+  mobileMoneyPrice,
+} from '@/config/economy';
+import { useMyCountry } from '@/utils/countries';
 import { haptic } from '@/utils/haptics';
 import { storePriceLabel, useStorePrices } from '@/hooks/useStorePrices';
 import { colors } from '@/theme';
@@ -20,6 +27,8 @@ import { styles } from './Recharge.styles';
 // ne passe plus par ici : elle se paie en francs au moment du scan.
 export default function Recharge() {
   const router = useRouter();
+  // Prix Mobile Money dans la devise du pays du profil (CDF ou FCFA).
+  const mmCountry = useMyCountry() === 'CG' ? 'CG' : 'CD';
   const [selected, setSelected] = useState(1);
   const storePrices = useStorePrices();
 
@@ -83,7 +92,7 @@ export default function Recharge() {
                     {Platform.OS === 'web' ? pack.priceCdfLabel : storePriceLabel(storePrices, pack.id)}
                   </Text>
                   <Text style={styles.packPriceUsd}>
-                    {Platform.OS === 'web' ? `ou ${pack.price}` : 'Paiement par le store'}
+                    {Platform.OS === 'web' ? `ou ${pack.price}` : `ou ${mobileMoneyPrice(pack, mmCountry)} en Mobile Money`}
                   </Text>
                 </View>
               </Pressable>
@@ -99,7 +108,10 @@ export default function Recharge() {
             </Text>
           ))
         ) : (
-          <Text style={styles.footnote}>Les pièces achetées via le store n’expirent pas.</Text>
+          <Text style={styles.footnote}>
+            Les pièces achetées via le store n’expirent pas. En Mobile Money, celles du pack
+            Prestige sont valables 30 jours.
+          </Text>
         )}
 
         <Text style={styles.explain}>
@@ -125,7 +137,7 @@ export default function Recharge() {
         <Text style={styles.soon}>
           {Platform.OS === 'web'
             ? 'Paiement local par Mobile Money.'
-            : 'Paiement sécurisé via le store de ton appareil.'}
+            : 'Paiement sécurisé via le store de ton appareil ou par Mobile Money.'}
         </Text>
       </ScrollView>
     </SafeAreaView>

@@ -91,6 +91,9 @@ export interface CoinPack {
   price: string;
   priceCdfLabel: string;
   priceCdf: number;
+  // Prix Mobile Money au Congo-Brazzaville, en FCFA : copie de la grille XAF
+  // de pawapay-checkout, qui seule fait foi.
+  priceXaf: number;
   tag?: string;
   // Pièces périssables : elles expirent après N jours et sont dépensées en
   // premier. La durée fait foi côté serveur (economy_config.pack_prestige_days).
@@ -106,6 +109,7 @@ export const COIN_PACKS: CoinPack[] = [
     price: '1,79 $',
     priceCdfLabel: '4 500 CDF',
     priceCdf: 4500,
+    priceXaf: 1000,
   },
   {
     id: 'elan',
@@ -115,6 +119,7 @@ export const COIN_PACKS: CoinPack[] = [
     price: '5,49 $',
     priceCdfLabel: '13 300 CDF',
     priceCdf: 13300,
+    priceXaf: 3100,
     tag: 'Populaire',
   },
   {
@@ -125,6 +130,7 @@ export const COIN_PACKS: CoinPack[] = [
     price: '8,99 $',
     priceCdfLabel: '22 200 CDF',
     priceCdf: 22200,
+    priceXaf: 5100,
     tag: 'Meilleure offre',
   },
   {
@@ -135,6 +141,7 @@ export const COIN_PACKS: CoinPack[] = [
     price: '17,99 $',
     priceCdfLabel: '44 300 CDF',
     priceCdf: 44300,
+    priceXaf: 10200,
     tag: 'Le plus avantageux',
     validityDays: 30,
   },
@@ -155,12 +162,15 @@ export interface IncognitoPlan {
   price: string;
   priceCdfLabel: string;
   priceCdf: number;
+  // Prix Mobile Money au Congo-Brazzaville, en FCFA : copie de la grille XAF
+  // de pawapay-checkout, qui seule fait foi.
+  priceXaf: number;
 }
 
 export const INCOGNITO_PLANS: IncognitoPlan[] = [
-  { id: '3m', months: 3, price: '44,99 $', priceCdfLabel: '110 900 CDF', priceCdf: 110900 },
-  { id: '6m', months: 6, price: '71,99 $', priceCdfLabel: '177 400 CDF', priceCdf: 177400 },
-  { id: '12m', months: 12, price: '116,99 $', priceCdfLabel: '287 700 CDF', priceCdf: 287700 },
+  { id: '3m', months: 3, price: '44,99 $', priceCdfLabel: '110 900 CDF', priceCdf: 110900, priceXaf: 25500 },
+  { id: '6m', months: 6, price: '71,99 $', priceCdfLabel: '177 400 CDF', priceCdf: 177400, priceXaf: 40800 },
+  { id: '12m', months: 12, price: '116,99 $', priceCdfLabel: '287 700 CDF', priceCdf: 287700, priceXaf: 66300 },
 ];
 
 // Économie par rapport au tarif mensuel du plus court forfait. Calculée, pas
@@ -180,6 +190,9 @@ export interface Purchase {
   price: string;
   priceCdfLabel: string;
   priceCdf: number;
+  // Prix Mobile Money au Congo-Brazzaville, en FCFA : copie de la grille XAF
+  // de pawapay-checkout, qui seule fait foi.
+  priceXaf: number;
   icon: PackIconId;
   validityDays?: number;
 }
@@ -195,6 +208,7 @@ export function findPurchase(kind?: string, id?: string): Purchase {
       price: plan.price,
       priceCdfLabel: plan.priceCdfLabel,
       priceCdf: plan.priceCdf,
+      priceXaf: plan.priceXaf,
       icon: 'incognito',
     };
   }
@@ -207,6 +221,7 @@ export function findPurchase(kind?: string, id?: string): Purchase {
     price: pack.price,
     priceCdfLabel: pack.priceCdfLabel,
     priceCdf: pack.priceCdf,
+    priceXaf: pack.priceXaf,
     icon: pack.icon,
     validityDays: pack.validityDays,
   };
@@ -232,4 +247,43 @@ export type MobileMoneyOperator =
 // Opérateurs à montrer pour une devise donnée.
 export function operatorsFor(currency: 'CDF' | 'XAF') {
   return currency === 'XAF' ? MOBILE_MONEY_OPERATORS_CG : MOBILE_MONEY_OPERATORS;
+}
+
+// Pays du parcours Mobile Money des pièces et d'Incognito. Le serveur
+// (pawapay-checkout) déduit le pays de l'indicatif et refuse un opérateur qui
+// n'est pas celui du pays : RDC en CDF (+243), Congo-Brazzaville en XAF (+242).
+export type MobileMoneyCountry = 'CD' | 'CG';
+
+export const MOBILE_MONEY_COUNTRIES: Record<
+  MobileMoneyCountry,
+  {
+    name: string;
+    dial: string;
+    currency: 'CDF' | 'XAF';
+    // Numéro local sans l'indicatif : 9 chiffres dans les deux pays.
+    phone: RegExp;
+    placeholder: string;
+  }
+> = {
+  CD: { name: 'RDC', dial: '243', currency: 'CDF', phone: /^[89]\d{8}$/, placeholder: '81 234 5678' },
+  CG: {
+    name: 'Congo-Brazzaville',
+    dial: '242',
+    currency: 'XAF',
+    // 04 / 05 Airtel, 06 MTN, le 0 compris.
+    phone: /^0[4-6]\d{7}$/,
+    placeholder: '06 123 4567',
+  },
+};
+
+export function mobileMoneyCountry(value?: string | null): MobileMoneyCountry {
+  return value === 'CG' ? 'CG' : 'CD';
+}
+
+// Prix Mobile Money d'un achat dans la devise du pays.
+export function mobileMoneyPrice(
+  p: { priceCdfLabel: string; priceXaf: number },
+  country: MobileMoneyCountry,
+): string {
+  return country === 'CG' ? formatPrice(p.priceXaf, 'XAF') : p.priceCdfLabel;
 }

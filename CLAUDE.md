@@ -283,8 +283,10 @@ n'est pas créée.
 
 - Les pièces et Incognito sont du **contenu numérique consommé dans l'app** :
    Apple impose l'IAP sur iOS (App Store Review Guidelines 3.1.1). Google Play
-   Billing doit également être utilisé sur Android. Ne pas proposer MultiPay
-   pour ces achats dans les apps natives; le rail MultiPay des entrées en
+   Billing doit également être utilisé sur Android. **Décision du 10/12/2026 :**
+   Mobile Money (pawaPay) est quand même proposé en second moyen, sous le
+   store, sur iOS et Android (`PaymentMethods`), en connaissance du risque de
+   refus à la revue Apple ou de sanction Google Play. Le rail des entrées en
    soirée reste distinct.
 - Dans App Store Connect, créer les packs comme consommables (`decouverte`,
    `elan`, `envol`, `prestige`) et Incognito comme achats non renouvelables
@@ -321,10 +323,11 @@ Bearer), webhook RevenueCat `whintgrb79afe20aaa444209cb9133cd5bc9a6f` créé
 dans le tableau de bord RevenueCat. Le crédit reste refusé tant que
 `free_mode` vaut 1.
 
-À ce stade, `PAYMENTS_ENABLED` reste `false` et la migration 052 garde
-`free_mode` à 1. Ne pas
-activer le paiement avant la séquence de réactivation du §12, le déploiement du
-webhook et la validation TestFlight/Play Internal Testing.
+Le 10/12/2026, `PAYMENTS_ENABLED` est repassé à `true` côté client pour le
+prochain build (écrans d'achat et d'abonnement visibles). La base garde
+`free_mode` à 1 tant que le §12 n'est pas joué : ne pas publier ce build
+avant la séquence de réactivation du §12, le déploiement du webhook et la
+validation TestFlight/Play Internal Testing.
 
 ### 16. Tests à effectuer après réactivation
 
