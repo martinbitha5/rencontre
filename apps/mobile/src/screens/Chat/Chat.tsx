@@ -2366,8 +2366,12 @@ export default function Chat() {
             maxToRenderPerBatch={25}
             windowSize={11}
             ListEmptyComponent={
-              // Liste inversée : le message vide est remis à l'endroit.
-              <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
+              // Liste inversée : VirtualizedList remet lui-même ce bloc à
+              // l'endroit (il lui applique le style d'inversion de la liste,
+              // scale -1 sur Android, scaleY -1 sur iOS). Ne pas ajouter de
+              // transform ici : il remplace celui de la liste et, sur Android,
+              // le texte s'affichait en miroir.
+              <View style={{ flex: 1, justifyContent: 'center' }}>
                 <Text style={styles.emptyText}>{'C’est un match ! Envoie le premier message.'}</Text>
               </View>
             }
