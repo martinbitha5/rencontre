@@ -25,7 +25,8 @@ import { Centered, HeaderBackButton } from '@/components/ui';
 import { useAuth } from '@/providers/auth';
 import { pickPhotoMessage, pickProfilePhoto, type PhotoSource } from '@/services/photoPicker';
 import { PhotoSourceSheet } from '@/components/PhotoSourceSheet';
-import { cacheSet } from '@/utils/cache';
+import { cacheGet, cacheSet } from '@/utils/cache';
+import { LoadingDots } from '@/components/LoadingDots';
 import { haptic } from '@/utils/haptics';
 import {
   EDUCATION_OPTIONS,
@@ -104,6 +105,13 @@ export default function EditProfile() {
   // Le pays de ma ville décide aussi des religions et langues proposées.
   const { cities, country } = useMyCities();
   const [photos, setPhotos] = useState<MyPhoto[]>([]);
+  // Tant que la liste n'est pas arrivée, la grille montre des cases grises à
+  // trois points plutôt que des « + » trompeurs. Le cache local donne le
+  // nombre de photos à l'avance : seules ces cases-là attendent.
+  const [photosLoaded, setPhotosLoaded] = useState(false);
+  const [expectedCount, setExpectedCount] = useState<number | null>(null);
+  // Photos dont l'image est affichée : avant, la case garde ses trois points.
+  const [shown, setShown] = useState<Record<string, true>>({});
   // Photo en cours d'envoi ou de remplacement : sa cellule montre un voile et
   // un indicateur, la grille reste manipulable pour le reste.
   const [busyPhoto, setBusyPhoto] = useState<string | null>(null);
@@ -121,7 +129,15 @@ export default function EditProfile() {
 
   useFocusEffect(
     useCallback(() => {
-      getMyPhotos().then(setPhotos).catch(() => {});
+      cacheGet<MyPhoto[]>('my-photos')
+        .then((cached) => {
+          if (cached) setExpectedCount(cached.length);
+        })
+        .catch(() => {});
+      getMyPhotos()
+        .then(setPhotos)
+        .catch(() => {})
+        .finally(() => setPhotosLoaded(true));
     }, []),
   );
 
@@ -365,12 +381,18 @@ export default function EditProfile() {
           accessibilityRole="button"
           accessibilityLabel={i === 0 ? 'Photo principale, options' : `Photo ${i + 1}, options`}
         >
+          {!shown[p.id] && (
+            <View style={styles.slotLoading}>
+              <LoadingDots />
+            </View>
+          )}
           <Photo
             path={p.storage_path}
             style={styles.slotImg}
             contentFit="cover"
             cachePolicy="memory-disk"
-            transition={120}
+            transition={160}
+            onLoad={() => setShown((m) => (m[p.id] ? m : { ...m, [p.id]: true }))}
           />
           {busy && (
             <View style={styles.slotBusy}>
@@ -378,6 +400,14 @@ export default function EditProfile() {
             </View>
           )}
         </Pressable>
+      );
+    }
+    // Liste pas encore arrivée : trois points là où une photo est attendue.
+    if (!photosLoaded && (expectedCount === null || i < expectedCount)) {
+      return (
+        <View key={`wait-${i}`} style={[cellStyle, styles.slotEmpty]}>
+          <LoadingDots />
+        </View>
       );
     }
     const isNext = i === photos.length;
@@ -391,9 +421,9 @@ export default function EditProfile() {
         accessibilityLabel="Ajouter une photo"
       >
         {isNext && busyPhoto === 'new' ? (
-          <ActivityIndicator color={colors.text} />
+          <LoadingDots />
         ) : (
-          <Ionicons name="add" size={26} color={isNext ? colors.text : colors.textMuted} />
+          <Ionicons name="add" size={30} color={isNext ? colors.text : colors.textMuted} />
         )}
       </Pressable>
     );
@@ -474,14 +504,18 @@ export default function EditProfile() {
           Touche une photo pour la remplacer, la retirer ou la mettre en premier.
         </Text>
         {photos.length < MAX_PHOTOS && (
-          <View style={styles.block}>
-            <GradientButton
-              title="Ajouter des photos"
-              icon="images"
-              onPress={requestAdd}
-              loading={busyPhoto === 'new'}
-            />
-          </View>
+          <Pressable
+            style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
+            onPress={requestAdd}
+            disabled={busyPhoto === 'new'}
+            accessibilityRole="button"
+          >
+            {busyPhoto === 'new' ? (
+              <ActivityIndicator color={colors.background} />
+            ) : (
+              <Text style={styles.addBtnText}>Ajouter des photos</Text>
+            )}
+          </Pressable>
         )}
 
         {/* Données personnelles. Prénom et ville se modifient ici. La date de

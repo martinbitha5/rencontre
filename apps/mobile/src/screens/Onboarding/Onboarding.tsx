@@ -20,6 +20,7 @@ import {
   deletePhoto,
   getCities,
   getMyPhotos,
+  redeemReferralCode,
   updateMyProfile,
   uploadPhoto,
 } from '@/services/api';
@@ -109,6 +110,9 @@ const STEPS = [
   'languages',
   'interests',
   'bio',
+  // Dernière étape, facultative : le code d'un ami qui nous a invités. Qui
+  // la passe peut encore saisir le code plus tard (Paramètres > Parrainage).
+  'referral',
 ] as const;
 type Step = (typeof STEPS)[number];
 
@@ -125,6 +129,7 @@ const OPTIONAL_STEPS: Step[] = [
   'religion',
   'languages',
   'bio',
+  'referral',
 ];
 
 // Nombre minimum de centres d'intérêt à choisir pour continuer.
@@ -234,6 +239,12 @@ const STEP_META: Record<
     title: 'Ce qui te rend unique',
     subtitle: 'Quelques mots sur toi, qui donnent envie de répondre.',
   },
+  referral: {
+    icon: 'gift',
+    title: 'Un ami t’a invité ?',
+    subtitle:
+      'Entre son code de parrainage. Pas de code ? Laisse vide, tu pourras l’ajouter plus tard dans les paramètres.',
+  },
 };
 
 
@@ -329,6 +340,7 @@ export default function Onboarding() {
   const [photos, setPhotos] = useState<MyPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
   const [bio, setBio] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   // Champs de la fiche détaillée : ils remplissent la section « Plus d'infos »
   // que voyaient vide les nouveaux inscrits.
   const [height, setHeight] = useState('');
@@ -527,6 +539,22 @@ export default function Onboarding() {
 
     setSaving(true);
     try {
+      // Code de parrainage, s'il a été saisi. Il est vérifié côté serveur
+      // (redeem_referral_code) : un code inconnu arrête l'envoi ici pour
+      // que la personne le corrige ou vide le champ.
+      const code = referralCode.trim().toUpperCase();
+      if (code) {
+        const res = await redeemReferralCode(code);
+        if (res.status === 'unknown_code' || res.status === 'self_referral') {
+          setError(
+            res.status === 'unknown_code'
+              ? 'Ce code n’existe pas. Vérifie-le, ou laisse le champ vide.'
+              : 'Tu ne peux pas utiliser ton propre code.',
+          );
+          return;
+        }
+        if (res.status === 'ok') track('referral_code_redeemed', { source: 'onboarding' });
+      }
       await updateMyProfile({
         display_name: name.trim(),
         birth_date: `${birthDate!.getFullYear()}-${String(birthDate!.getMonth() + 1).padStart(2, '0')}-${String(birthDate!.getDate()).padStart(2, '0')}`,
@@ -1119,6 +1147,25 @@ export default function Onboarding() {
                     ))}
                   </View>
                 </>
+              )}
+
+              {step === 'referral' && (
+                <View style={styles.nameBlock}>
+                  <TextInput
+                    keyboardAppearance={keyboardAppearance}
+                    style={styles.nameField}
+                    placeholder="Code de parrainage"
+                    placeholderTextColor={colors.textMuted}
+                    value={referralCode}
+                    onChangeText={(t) => setReferralCode(t.replace(/\s/g, '').toUpperCase())}
+                    maxLength={16}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                    onSubmitEditing={next}
+                  />
+                  <FocusLine active={referralCode.trim().length > 0} />
+                </View>
               )}
 
               {step === 'bio' && (

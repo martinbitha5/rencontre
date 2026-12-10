@@ -214,6 +214,7 @@ export default function Settings() {
       <ScrollView contentContainerStyle={styles.content}>
         <Row label="Modifier mon profil" onPress={() => router.push('/(tabs)/profile/edit')} />
         <Row label="Filtres de recherche" onPress={() => router.push('/preferences')} />
+        <Row label="Parrainage" onPress={() => router.push('/referral')} />
 
         <Gap />
         <Row

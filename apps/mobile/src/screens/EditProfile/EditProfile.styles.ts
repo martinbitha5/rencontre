@@ -45,10 +45,15 @@ export const styles = StyleSheet.create({
   gridTop: { flexDirection: 'row', gap: spacing.sm, aspectRatio: 3 / 2 },
   gridSide: { flex: 1, gap: spacing.sm },
   gridRow: { flexDirection: 'row', gap: spacing.sm, aspectRatio: 3 / 1 },
-  slot: { flex: 1, borderRadius: 12, overflow: 'hidden' },
+  slot: { flex: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
   slotBig: { flex: 2 },
   slotImg: { width: '100%', height: '100%' },
   slotEmpty: { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  slotLoading: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   slotBusy: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(16, 17, 19,.45)',
@@ -57,6 +62,17 @@ export const styles = StyleSheet.create({
   },
   gridHint: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
   block: { marginTop: spacing.xs, marginBottom: spacing.sm },
+  // Bouton « Ajouter des photos » : pilule pleine, contrastée sur le fond.
+  addBtn: {
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.text,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  addBtnText: { fontSize: 17, fontWeight: '800', color: colors.background },
 
   // Cartes de section.
   card: {

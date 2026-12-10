@@ -105,7 +105,8 @@ Client (`apps/mobile/src/`) :
 | `providers/wallet.tsx` | solde, coûts, quota de likes — **inchangé** |
 | `services/api.ts` | RPC `get_wallet`, `like_back`, `send_direct_message`, `update_search_filters`, `set_incognito` |
 | `screens/Recharge/`, `Incognito/`, `PaymentMethods/`, `MobileMoney/`, `Checkout/`, `CheckoutReturn/`, `Wallet/`, `Transactions/`, `Rewards/`, `Referral/` | écrans du rail monétaire — **intacts, aucun n'a été modifié** |
-| `app/recharge.tsx`, `incognito.tsx`, `payment.tsx`, `mobile-money.tsx`, `checkout.tsx`, `checkout-return.tsx`, `rewards.tsx`, `referral.tsx`, `(tabs)/profile/wallet.tsx`, `(tabs)/profile/transactions.tsx` | routes neutralisées (redirection) |
+| `app/recharge.tsx`, `incognito.tsx`, `payment.tsx`, `mobile-money.tsx`, `checkout.tsx`, `checkout-return.tsx`, `rewards.tsx`, `(tabs)/profile/wallet.tsx`, `(tabs)/profile/transactions.tsx` | routes neutralisées (redirection) |
+| `app/referral.tsx` | **rouvert le 10/12/2026** : Paramètres > Parrainage (ton code, saisie du code d'un ami). L'écran masque les montants en pièces tant que `PAYMENTS_ENABLED` vaut false ; l'inscription a aussi une dernière étape « code de parrainage » |
 | `components/coins.tsx`, `PaymentResultToast.tsx` | pastille de solde, modale de solde insuffisant, retour de paiement |
 
 Serveur :

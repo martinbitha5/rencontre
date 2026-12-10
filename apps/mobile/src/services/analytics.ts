@@ -69,6 +69,7 @@ interface AnalyticsEvents {
   auth_code_requested: { flow: 'signup' | 'login' };
   auth_oauth_completed: { provider: 'google' | 'apple' };
   onboarding_completed: { photos: number; has_bio: boolean };
+  referral_code_redeemed: { source: 'onboarding' | 'settings' };
   profile_swiped: { source: 'discover' | 'event'; liked: boolean; outcome: SwipeOutcome };
   history_liked: { source: 'history' | 'event_history'; outcome: 'ok' | 'match' | 'limit_reached' };
   like_back_sent: { outcome: 'match' | 'insufficient_coins' };
