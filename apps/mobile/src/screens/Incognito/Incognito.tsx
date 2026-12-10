@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from '@/hooks/useRouter';
 import { useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
@@ -9,15 +8,14 @@ import {
   FlatIcon,
   FlatRow,
   FlatSection,
-  FlatTag,
   FlatTitle,
   FlatTopBar,
 } from '@/components/FlatScreen';
-import { GlassSurface } from '@/components/motion';
+import { GlassSurface, PressableScale } from '@/components/motion';
 import { Button } from '@/components/ui';
 import { INCOGNITO_PLANS, planSavingPercent } from '@/config/economy';
 import { INCOGNITO_PERKS as PERKS } from '@/config/incognito';
-import { colors, spacing } from '@/theme';
+import { spacing } from '@/theme';
 import { storePriceLabel, useStorePrices } from '@/hooks/useStorePrices';
 import { styles } from './Incognito.styles';
 
@@ -66,44 +64,43 @@ export default function Incognito() {
         ))}
 
         <FlatSection title="Nos forfaits" />
-        {INCOGNITO_PLANS.map((plan, i) => {
-          const saving = planSavingPercent(plan);
-          const active = selected === i;
-          const price =
-            Platform.OS === 'web' ? plan.priceCdfLabel : storePriceLabel(storePrices, plan.id);
-          return (
-            <FlatRow
-              key={plan.id}
-              icon={
-                <FlatIcon>
-                  <Text style={styles.months}>{plan.months}</Text>
-                  <Text style={styles.monthsUnit}>mois</Text>
-                </FlatIcon>
-              }
-              title={`${plan.months} mois`}
-              titleExtra={saving > 0 ? <FlatTag label={`-${saving} %`} /> : undefined}
-              subtitle={
-                <>
-                  <Text style={styles.price}>{price}</Text>
-                  <Text style={styles.priceAlt}>
+        {/* Les forfaits gardent leurs cartes côte à côte d'origine. */}
+        <View style={styles.plansRow}>
+          {INCOGNITO_PLANS.map((plan, i) => {
+            const saving = planSavingPercent(plan);
+            const active = selected === i;
+            return (
+              <PressableScale
+                key={plan.id}
+                onPress={() => setSelected(i)}
+                containerStyle={styles.planOuter}
+                style={[styles.plan, active && styles.planActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Forfait ${plan.months} mois, ${
+                  Platform.OS === 'web' ? plan.priceCdfLabel : storePriceLabel(storePrices, plan.id)
+                }`}
+              >
+                <View style={[styles.planBadge, saving <= 0 && styles.planBadgeEmpty]}>
+                  <Text style={styles.planBadgeText}>
+                    {saving > 0 ? `Économise ${saving} %` : ' '}
+                  </Text>
+                </View>
+                <View style={styles.planBody}>
+                  <Text style={styles.planMonths}>
+                    {plan.months} <Text style={styles.planMonthsUnit}>Mois</Text>
+                  </Text>
+                  <Text style={styles.planPrice}>
+                    {Platform.OS === 'web' ? plan.priceCdfLabel : storePriceLabel(storePrices, plan.id)}
+                  </Text>
+                  <Text style={styles.planPriceUsd}>
                     {Platform.OS === 'web' ? `ou ${plan.price}` : `${storeName} ou Mobile Money`}
                   </Text>
-                </>
-              }
-              right={
-                <Ionicons
-                  name={active ? 'radio-button-on' : 'radio-button-off'}
-                  size={24}
-                  color={active ? colors.accent : colors.textMuted}
-                />
-              }
-              chevron={false}
-              selected={active}
-              onPress={() => setSelected(i)}
-              accessibilityLabel={`Forfait ${plan.months} mois, ${price}`}
-            />
-          );
-        })}
+                </View>
+              </PressableScale>
+            );
+          })}
+        </View>
 
         <Text style={flat.note}>
           {"Abonnement sans engagement : il ne se renouvelle pas tout seul, tu reprends la main à l'échéance."}

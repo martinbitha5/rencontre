@@ -13,6 +13,8 @@ import {
   likeFromHistory,
 } from '@/services/api';
 import { InsufficientCoinsModal } from '@/components/coins';
+import { COIN_NAME_PLURAL, formatCoins } from '@/config/economy';
+import { PAYMENTS_ENABLED } from '@/config/features';
 import { DirectMessageModal } from '@/components/DirectMessageModal';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { Centered, ScreenHeader } from '@/components/ui';
@@ -25,7 +27,8 @@ import { styles } from './History.styles';
 import { safeBack } from '@/utils/safeBack';
 import { Photo } from '@/components/Photo';
 
-// Historique des profils passés : on peut se raviser et liker (gratuit, et
+// Historique des profils passés : on peut se raviser et liker (le rewind,
+// payant en pièces depuis la migration 106, avec confirmation avant, et
 // soumis à la même limite du jour que partout, 25 ou 100 likes selon que le
 // profil est vérifié), ou écrire directement un premier message, comme
 // depuis Rencontres.
@@ -37,7 +40,7 @@ import { Photo } from '@/components/Photo';
 export default function History() {
   const router = useRouter();
   const { eventId, eventName } = useLocalSearchParams<{ eventId?: string; eventName?: string }>();
-  const { wallet, likeQuota, apply, consumeLike, refresh: refreshWallet } = useWallet();
+  const { wallet, costs, likeQuota, apply, consumeLike, refresh: refreshWallet } = useWallet();
   const [passed, setPassed] = useState<PassedProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<PassedProfile | null>(null);
@@ -91,7 +94,32 @@ export default function History() {
     }
   };
 
-  const like = async (profile: PassedProfile) => {
+  // Le rewind coûte des pièces : on le dit avant, et la personne choisit.
+  // Le serveur reste seul juge du débit (il renvoie insufficient_coins si le
+  // solde ne suffit plus) ; en mode gratuit le coût vaut 0 et rien ne s'affiche.
+  const like = (profile: PassedProfile) => {
+    if (busy) return;
+    const cost = PAYMENTS_ENABLED ? costs.rewind_cost : 0;
+    if (cost <= 0) {
+      void sendLike(profile);
+      return;
+    }
+    if (wallet && wallet.balance < cost) {
+      setDetail(null);
+      setInsufficientCost(cost);
+      return;
+    }
+    Alert.alert(
+      'Information',
+      `Ce rewind te coûtera ${formatCoins(cost)} ${COIN_NAME_PLURAL}. Tu veux continuer ?`,
+      [
+        { text: 'Non', style: 'cancel' },
+        { text: 'Oui', onPress: () => void sendLike(profile) },
+      ],
+    );
+  };
+
+  const sendLike = async (profile: PassedProfile) => {
     if (busy) return;
     setBusy(true);
     try {
@@ -112,7 +140,14 @@ export default function History() {
         );
         return;
       }
+      if (result.status === 'insufficient_coins') {
+        setDetail(null);
+        setInsufficientCost(result.cost);
+        refreshWallet();
+        return;
+      }
       consumeLike();
+      if (PAYMENTS_ENABLED && costs.rewind_cost > 0) refreshWallet();
       setDetail(null);
       setPassed((prev) => prev.filter((p) => p.user_id !== profile.user_id));
       if (result.status === 'match') {
@@ -249,6 +284,7 @@ export default function History() {
         profile={detail}
         onClose={() => setDetail(null)}
         onLike={detail ? () => like(detail) : undefined}
+        likeCost={PAYMENTS_ENABLED && costs.rewind_cost > 0 ? costs.rewind_cost : undefined}
         onMessage={
           detail
             ? () => {

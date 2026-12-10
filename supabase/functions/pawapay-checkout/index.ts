@@ -121,22 +121,21 @@ function countryOfPhone(phone: string): Country | null {
 }
 
 // Montants, source de vérité serveur, dans la devise de chaque pays.
-// CDF : identiques à apps/mobile/src/config/economy.ts (affichage). Ils
-// intégraient la commission MultiPay de 3 % : à recaler sur la commission
-// pawaPay du contrat avant de rouvrir les pièces et Incognito.
-// XAF : dérivés des prix en dollars de la même grille (environ 570 XAF pour
-// 1 $), arrondis à la centaine. À valider commercialement avant ouverture.
+// CDF : grille du 10/12/2026, identique à apps/mobile/src/config/economy.ts
+// (affichage). Découverte passe à 1 000 pièces.
+// XAF : la grille CDF convertie au taux de 4 CDF pour 1 FCFA (taux bancaire
+// de fin septembre 2026), pour que le Congo paie la même valeur que la RDC.
 const COIN_PACKS: Record<string, { coins: number; validityDays: number; amount: Record<Currency, number> }> = {
-  decouverte: { coins: 800, validityDays: 0, amount: { CDF: 4500, XAF: 1000 } },
-  elan: { coins: 3000, validityDays: 0, amount: { CDF: 13300, XAF: 3100 } },
-  envol: { coins: 6500, validityDays: 0, amount: { CDF: 22200, XAF: 5100 } },
-  prestige: { coins: 20000, validityDays: 30, amount: { CDF: 44300, XAF: 10200 } },
+  decouverte: { coins: 1000, validityDays: 0, amount: { CDF: 4779, XAF: 1195 } },
+  elan: { coins: 3000, validityDays: 0, amount: { CDF: 11500, XAF: 2875 } },
+  envol: { coins: 6500, validityDays: 0, amount: { CDF: 20000, XAF: 5000 } },
+  prestige: { coins: 20000, validityDays: 30, amount: { CDF: 35000, XAF: 8750 } },
 };
 
 const INCOGNITO_PLANS: Record<string, { months: number; amount: Record<Currency, number> }> = {
-  '3m': { months: 3, amount: { CDF: 110900, XAF: 25500 } },
-  '6m': { months: 6, amount: { CDF: 177400, XAF: 40800 } },
-  '12m': { months: 12, amount: { CDF: 287700, XAF: 66300 } },
+  '3m': { months: 3, amount: { CDF: 22500, XAF: 5625 } },
+  '6m': { months: 6, amount: { CDF: 46000, XAF: 11500 } },
+  '12m': { months: 12, amount: { CDF: 60000, XAF: 15000 } },
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

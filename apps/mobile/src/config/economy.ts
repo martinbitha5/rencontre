@@ -40,6 +40,8 @@ export const COIN_ON_GOLD = '#4A3708';
 export const ECONOMY_DEFAULTS = {
   like_back_cost: 400,
   dm_cost: 200,
+  // Rewind : liker un profil qu'on a recalé (migration 106).
+  rewind_cost: 100,
   free_dm_quota: 5,
   incognito_cost: 0,
   // Filtres premium : débit à l'activation, désactiver est gratuit.
@@ -105,11 +107,11 @@ export const COIN_PACKS: CoinPack[] = [
     id: 'decouverte',
     name: 'Découverte',
     icon: 'compass',
-    coins: 800,
+    coins: 1000,
     price: '1,79 $',
-    priceCdfLabel: '4 500 CDF',
-    priceCdf: 4500,
-    priceXaf: 1000,
+    priceCdfLabel: '4 779 CDF',
+    priceCdf: 4779,
+    priceXaf: 1195,
   },
   {
     id: 'elan',
@@ -117,9 +119,9 @@ export const COIN_PACKS: CoinPack[] = [
     icon: 'bolt',
     coins: 3000,
     price: '5,49 $',
-    priceCdfLabel: '13 300 CDF',
-    priceCdf: 13300,
-    priceXaf: 3100,
+    priceCdfLabel: '11 500 CDF',
+    priceCdf: 11500,
+    priceXaf: 2875,
     tag: 'Populaire',
   },
   {
@@ -128,9 +130,9 @@ export const COIN_PACKS: CoinPack[] = [
     icon: 'rocket',
     coins: 6500,
     price: '8,99 $',
-    priceCdfLabel: '22 200 CDF',
-    priceCdf: 22200,
-    priceXaf: 5100,
+    priceCdfLabel: '20 000 CDF',
+    priceCdf: 20000,
+    priceXaf: 5000,
     tag: 'Meilleure offre',
   },
   {
@@ -139,9 +141,9 @@ export const COIN_PACKS: CoinPack[] = [
     icon: 'crown',
     coins: 20000,
     price: '17,99 $',
-    priceCdfLabel: '44 300 CDF',
-    priceCdf: 44300,
-    priceXaf: 10200,
+    priceCdfLabel: '35 000 CDF',
+    priceCdf: 35000,
+    priceXaf: 8750,
     tag: 'Le plus avantageux',
     validityDays: 30,
   },
@@ -153,9 +155,7 @@ export const COIN_PACKS: CoinPack[] = [
 
 // Abonnement Incognito : le profil sort du fil Rencontres. Vendu au mois,
 // pas en pièces — c'est un droit dans le temps, pas une consommation.
-// Grille positionnée sous le concurrent local, comme les packs, et calée de la
-// même façon pour absorber les 3 % de commission MultiPay (elle rend
-// 107 500 / 172 000 / 279 000 CDF nets).
+// Grille CDF du 10/12/2026 : 22 500 / 46 000 / 60 000 CDF.
 export interface IncognitoPlan {
   id: string;
   months: number;
@@ -168,9 +168,9 @@ export interface IncognitoPlan {
 }
 
 export const INCOGNITO_PLANS: IncognitoPlan[] = [
-  { id: '3m', months: 3, price: '44,99 $', priceCdfLabel: '110 900 CDF', priceCdf: 110900, priceXaf: 25500 },
-  { id: '6m', months: 6, price: '71,99 $', priceCdfLabel: '177 400 CDF', priceCdf: 177400, priceXaf: 40800 },
-  { id: '12m', months: 12, price: '116,99 $', priceCdfLabel: '287 700 CDF', priceCdf: 287700, priceXaf: 66300 },
+  { id: '3m', months: 3, price: '44,99 $', priceCdfLabel: '22 500 CDF', priceCdf: 22500, priceXaf: 5625 },
+  { id: '6m', months: 6, price: '71,99 $', priceCdfLabel: '46 000 CDF', priceCdf: 46000, priceXaf: 11500 },
+  { id: '12m', months: 12, price: '116,99 $', priceCdfLabel: '60 000 CDF', priceCdf: 60000, priceXaf: 15000 },
 ];
 
 // Économie par rapport au tarif mensuel du plus court forfait. Calculée, pas

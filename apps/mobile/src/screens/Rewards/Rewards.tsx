@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import { useCallback, useState } from 'react';
@@ -8,8 +7,16 @@ import { KeyboardAvoidingView } from '@/components/keyboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { claimReward, getRewards, redeemReferralCode } from '@/services/api';
 import { CoinIcon } from '@/components/coins';
-import { PressableScale, Reveal } from '@/components/motion';
-import { Button, Input, ScreenHeader } from '@/components/ui';
+import {
+  flat,
+  FlatIcon,
+  FlatRow,
+  FlatSection,
+  FlatTag,
+  FlatTitle,
+  FlatTopBar,
+} from '@/components/FlatScreen';
+import { Button, Input } from '@/components/ui';
 import { COIN_NAME_PLURAL, formatCoins } from '@/config/economy';
 import { useWallet } from '@/providers/wallet';
 import { colors } from '@/theme';
@@ -127,144 +134,112 @@ export default function Rewards() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScreenHeader title="Obtenir des pièces" />
+      <FlatTopBar />
       {/* Le champ du code de parrainage vit en bas de la page : sans ça, le
           clavier le recouvrait et le bouton Valider exigeait deux appuis. */}
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-      >
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <LinearGradient
-          colors={[colors.washFrom, colors.washTo]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.hero}
-        >
-          <Text style={styles.heroTitle}>RÉCOMPENSES</Text>
-          <Text style={styles.heroText}>
-            Gagne des {COIN_NAME_PLURAL} gratuites en effectuant des actions simples qui
-            contribuent à notre croissance.
-          </Text>
-          <View style={styles.heroPill}>
-            <Text style={styles.heroPillText}>
+      <KeyboardAvoidingView style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <FlatTitle
+            title="Obtenir des pièces"
+            subtitle={`Gagne des ${COIN_NAME_PLURAL} gratuites avec des actions simples qui font grandir Zola.`}
+          />
+          <View style={styles.balanceLine}>
+            <Text style={styles.balanceText}>
               Solde : {state ? formatCoins(state.balance) : '–'}
             </Text>
             <CoinIcon size={15} />
           </View>
-        </LinearGradient>
 
-        <View style={styles.sheet}>
-          <PressableScale
-            style={[styles.card, styles.cardFeatured]}
+          <FlatSection title="Acheter" />
+          <FlatRow
+            icon={
+              <FlatIcon>
+                <CoinIcon size={26} />
+              </FlatIcon>
+            }
+            title="Acheter des pièces"
+            titleExtra={<FlatTag label="Recommandé" />}
+            subtitle={`Discute avec qui tu veux grâce aux ${COIN_NAME_PLURAL}.`}
             onPress={() => router.push('/recharge')}
-            accessibilityRole="button"
             accessibilityLabel="Acheter des pièces"
-          >
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>Recommandé</Text>
-            </View>
-            <View style={[styles.cardIcon, styles.cardIconFeatured]}>
-              <CoinIcon size={22} />
-            </View>
-            <View style={styles.cardBody}>
-              <Text style={styles.cardTitle}>Acheter des pièces</Text>
-              <Text style={styles.cardText}>
-                Grâce aux {COIN_NAME_PLURAL}, tu peux discuter avec qui tu veux sur
-                {" l'application."}
-              </Text>
-            </View>
-          </PressableScale>
+          />
 
-          {(state?.rewards ?? []).map((reward, i) => {
+          {(state?.rewards ?? []).length > 0 && <FlatSection title="Récompenses" />}
+          {(state?.rewards ?? []).map((reward) => {
             const copy = REWARD_COPY[reward.kind];
             if (!copy) return null;
             return (
-              <Reveal key={reward.kind} index={i}>
-                <PressableScale
-                  disabled={busy || reward.claimed}
-                  style={[styles.card, reward.claimed && styles.cardDone]}
-                  onPress={() => onPressReward(reward.kind, reward.claimed)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${copy.title}, ${reward.claimed ? 'déjà reçue' : `${reward.amount} pièces`}`}
-                >
-                <View style={styles.amountPill}>
-                  {reward.claimed ? (
-                    <Ionicons name="checkmark" size={16} color={colors.success} />
+              <FlatRow
+                key={reward.kind}
+                icon={<FlatIcon name={copy.icon} />}
+                title={copy.title}
+                subtitle={
+                  <>
+                    <Text style={styles.rowText}>{copy.text}</Text>
+                    {reward.kind === 'referral' && !!state?.referral_code && (
+                      <Text style={styles.codeLine}>
+                        Ton code : <Text style={styles.code}>{state.referral_code}</Text>
+                        {state.referrals_paid > 0
+                          ? ` · ${state.referrals_paid} filleul${state.referrals_paid > 1 ? 's' : ''} récompensé${state.referrals_paid > 1 ? 's' : ''}`
+                          : ''}
+                      </Text>
+                    )}
+                  </>
+                }
+                right={
+                  reward.claimed ? (
+                    <Ionicons name="checkmark-circle" size={24} color={colors.success} />
                   ) : (
-                    <>
-                      <Text style={styles.amountText}>{formatCoins(reward.amount)}</Text>
-                      <CoinIcon size={12} />
-                    </>
-                  )}
-                </View>
-                <View style={styles.cardBody}>
-                  <Text style={styles.cardTitle}>{copy.title}</Text>
-                  <Text style={styles.cardText}>{copy.text}</Text>
-                  {reward.kind === 'referral' && !!state?.referral_code && (
-                    <Text style={styles.codeLine}>
-                      Ton code : <Text style={styles.code}>{state.referral_code}</Text>
-                      {state.referrals_paid > 0
-                        ? ` · ${state.referrals_paid} filleul${state.referrals_paid > 1 ? 's' : ''} récompensé${state.referrals_paid > 1 ? 's' : ''}`
-                        : ''}
-                    </Text>
-                  )}
-                </View>
-                  <Ionicons
-                    name={reward.claimed ? 'checkmark-circle' : 'chevron-forward'}
-                    size={reward.claimed ? 20 : 18}
-                    color={reward.claimed ? colors.success : colors.textMuted}
-                  />
-                </PressableScale>
-              </Reveal>
+                    <View style={styles.amount}>
+                      <Text style={flat.value}>+{formatCoins(reward.amount)}</Text>
+                      <CoinIcon size={13} />
+                    </View>
+                  )
+                }
+                chevron={!reward.claimed}
+                dimmed={reward.claimed}
+                disabled={busy || reward.claimed}
+                onPress={() => onPressReward(reward.kind, reward.claimed)}
+                accessibilityLabel={`${copy.title}, ${reward.claimed ? 'déjà reçue' : `${reward.amount} pièces`}`}
+              />
             );
           })}
 
           {/* L'incognito n'est pas une récompense en pièces : il a sa propre
               section pour ne pas se faire passer pour une prime gratuite. */}
-          <Text style={styles.sectionLabel}>Aller plus loin</Text>
-          <PressableScale
-            style={styles.card}
+          <FlatSection title="Aller plus loin" />
+          <FlatRow
+            icon={<FlatIcon name="eye-off-outline" />}
+            title="Deviens invisible"
+            subtitle="Ton profil sort du fil Rencontres et ton statut en ligne reste privé."
             onPress={() => router.push('/incognito')}
-            accessibilityRole="button"
-            accessibilityLabel="Deviens invisible"
-          >
-            <View style={styles.cardIcon}>
-              <Ionicons name="eye-off-outline" size={22} color={colors.primary} />
-            </View>
-            <View style={styles.cardBody}>
-              <Text style={styles.cardTitle}>Deviens invisible</Text>
-              <Text style={styles.cardText}>
-                Passe en mode Invisible : ton profil sort du fil Rencontres et ton statut en
-                ligne reste privé.
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </PressableScale>
+          />
 
           {state && !state.has_sponsor && !state.is_verified && (
-            <View style={styles.sponsorBox}>
-              <Text style={styles.sponsorTitle}>Tu as un code de parrainage ?</Text>
-              <Text style={styles.cardText}>
-                Entre-le avant la vérification de ton compte pour que ton parrain soit
-                récompensé.
-              </Text>
-              <Input
-                placeholder="Ex. TJXFDJ"
-                autoCapitalize="characters"
-                maxLength={6}
-                value={code}
-                onChangeText={setCode}
-              />
-              <Button
-                title="Valider le code"
-                onPress={submitCode}
-                loading={busy}
-                disabled={code.trim().length < 6}
-              />
-            </View>
+            <>
+              <FlatSection title="Code de parrainage" />
+              <View style={styles.sponsor}>
+                <Text style={styles.rowText}>
+                  Entre-le avant la vérification de ton compte pour que ton parrain soit
+                  récompensé.
+                </Text>
+                <Input
+                  placeholder="Ex. TJXFDJ"
+                  autoCapitalize="characters"
+                  maxLength={6}
+                  value={code}
+                  onChangeText={setCode}
+                />
+                <Button
+                  title="Valider le code"
+                  onPress={submitCode}
+                  loading={busy}
+                  disabled={code.trim().length < 6}
+                />
+              </View>
+            </>
           )}
-        </View>
-      </ScrollView>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

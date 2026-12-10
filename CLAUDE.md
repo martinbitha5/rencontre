@@ -31,13 +31,13 @@ Deux objets vendus, plus un service :
 
 | Produit | Nature | Grille |
 | --- | --- | --- |
-| Packs de pièces | consommable | Découverte 800 (4 500 CDF / 1,79 $), Élan 3 000 (13 300 CDF / 5,49 $), Envol 6 500 (22 200 CDF / 8,99 $), Prestige 20 000 (44 300 CDF / 17,99 $, périmé après 30 j) |
-| Abonnement Incognito | droit dans le temps, sans reconduction | 3 mois 110 900 CDF / 44,99 $ · 6 mois 177 400 CDF / 71,99 $ · 12 mois 287 700 CDF / 116,99 $ |
+| Packs de pièces | consommable | Découverte 1 000 (4 779 CDF), Élan 3 000 (11 500 CDF), Envol 6 500 (20 000 CDF), Prestige 20 000 (35 000 CDF, périmé après 30 j en Mobile Money) — grille CDF du 10/12/2026 ; avant : Découverte 800 à 4 500, Élan 13 300, Envol 22 200, Prestige 44 300 CDF |
+| Abonnement Incognito | droit dans le temps, sans reconduction | 3 mois 22 500 CDF · 6 mois 46 000 CDF · 12 mois 60 000 CDF — grille du 10/12/2026 ; avant : 110 900 / 177 400 / 287 700 CDF |
 | Entrée en soirée | service hors app | `events.price_cdf`, fixé par l'organisateur au backoffice |
 
 Les pièces achetaient : liker en retour (400), écrire en premier au-delà du
 quota gratuit de 5 DM (200), activer un filtre de recherche premium
-(en ligne 8 000, intentions 8 000, filtre DM 16 000).
+(en ligne 8 000, intentions 8 000, filtre DM 16 000). Depuis le 10/12/2026 (migration 106), liker un profil recalé depuis l'historique (rewind) coûte 100 pièces, avec confirmation dans l'app ; 0 tant que free_mode vaut 1.
 L'abonnement Incognito donnait : sortie du fil Rencontres, statut en ligne
 masqué, code secret de verrouillage de l'app.
 

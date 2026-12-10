@@ -157,6 +157,9 @@ export interface Wallet {
   free_dm_quota: number;
   like_back_cost: number;
   dm_cost: number;
+  // Liker un profil recalé depuis l'historique (migration 106). 0 en mode
+  // gratuit ; absent tant que 106 n'est pas en base.
+  rewind_cost?: number;
   incognito_cost: number;
   // Échéance de l'abonnement Incognito, null si aucun.
   incognito_until: string | null;
@@ -229,7 +232,8 @@ export interface CoinTransaction {
     | 'filter_goals'
     | 'filter_dm'
     | 'reward'
-    | 'expire';
+    | 'expire'
+    | 'rewind';
   ref_user_id: string | null;
   created_at: string;
 }
@@ -258,6 +262,7 @@ export type DirectMessageResult =
 export type HistoryLikeResult =
   | { status: 'ok' }
   | { status: 'limit_reached'; limit: number }
+  | { status: 'insufficient_coins'; cost: number; balance: number }
   | { status: 'match'; match_id: string };
 
 export interface MatchSummary {

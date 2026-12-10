@@ -41,6 +41,7 @@ const KIND_META: Record<
   },
   reward: { label: 'Récompense', detail: 'Mission accomplie', icon: 'trophy' },
   expire: { label: 'Pièces expirées', detail: 'Fin de validité', icon: 'hourglass' },
+  rewind: { label: 'Rewind', detail: 'Like sur un profil recalé', icon: 'arrow-undo' },
 };
 
 // Aujourd'hui / Hier / date : plus parlant qu'une date brute sur les
