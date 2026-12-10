@@ -81,8 +81,13 @@ export default function Rewards() {
 
   const shareApp = async () => {
     try {
+      // Le partage porte le code de parrainage : l'ami qui s'inscrit avec
+      // rattache son compte à celui qui a partagé.
+      const referral = state?.referral_code
+        ? ` À l'inscription, entre mon code de parrainage ${state.referral_code}.`
+        : '';
       const res = await Share.share({
-        message: `Rejoins-moi sur Zola, l'application de rencontre en RDC. ${SITE}`,
+        message: `Rejoins-moi sur Zola, l'application de rencontre en RDC.${referral} ${SITE}`,
       });
       if (res.action === Share.sharedAction) await claim('share_app');
     } catch {

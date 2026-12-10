@@ -65,11 +65,11 @@ export default function PaymentMethods() {
   // Achat payé, crédit attendu du serveur.
   const [waiting, setWaiting] = useState(false);
 
-  // Pays Mobile Money : celui du profil par défaut, changeable d'un appui
-  // (un Congolais de Brazzaville de passage à Kinshasa paie avec son numéro).
+  // Pays Mobile Money : celui du profil, sans choix. Un compte de la RDC ne
+  // voit que les opérateurs de la RDC en CDF, un compte du Congo-Brazzaville
+  // que MTN et Airtel en FCFA. RDC tant que le pays n'est pas connu.
   const myCountry = useMyCountry();
-  const [mmPick, setMmPick] = useState<MobileMoneyCountry | null>(null);
-  const mmCountry: MobileMoneyCountry = mmPick ?? (myCountry === 'CG' ? 'CG' : 'CD');
+  const mmCountry: MobileMoneyCountry = myCountry === 'CG' ? 'CG' : 'CD';
   const mmPrice = mobileMoneyPrice(purchase, mmCountry);
 
   const isMobileStore = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -210,20 +210,6 @@ export default function PaymentMethods() {
             numéro (/mobile-money), récap (/checkout), puis crédit accordé par
             pawapay-return seul, après revérification du dépôt. */}
         {isMobileStore && <SectionLabel>Mobile Money</SectionLabel>}
-        <View style={styles.countryRow}>
-          {(['CD', 'CG'] as const).map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setMmPick(c)}
-              style={[styles.countryChip, mmCountry === c && styles.countryChipOn]}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: mmCountry === c }}
-            >
-              {c === 'CD' ? <DrcFlag width={22} /> : <CongoFlag width={22} />}
-              <Text style={styles.countryChipText}>{MOBILE_MONEY_COUNTRIES[c].name}</Text>
-            </Pressable>
-          ))}
-        </View>
         <View style={styles.group}>
           {operatorsFor(MOBILE_MONEY_COUNTRIES[mmCountry].currency).map((op) => (
             <Pressable

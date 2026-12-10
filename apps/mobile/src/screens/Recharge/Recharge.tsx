@@ -1,10 +1,18 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from '@/hooks/useRouter';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { DrcFlag, PackIcon } from '@/components/brand';
-import { HeaderBackButton, ScreenHeader } from '@/components/ui';
-import { Reveal } from '@/components/motion';
+import { CongoFlag, DrcFlag, PackIcon } from '@/components/brand';
+import {
+  flat,
+  FlatIcon,
+  FlatRow,
+  FlatSection,
+  FlatTag,
+  FlatTitle,
+  FlatTopBar,
+} from '@/components/FlatScreen';
 import {
   COIN_NAME,
   COIN_NAME_PLURAL,
@@ -18,19 +26,20 @@ import { storePriceLabel, useStorePrices } from '@/hooks/useStorePrices';
 import { colors } from '@/theme';
 import { styles } from './Recharge.styles';
 
-// Boutique de pièces : grille de packs sélectionnables puis bouton Continuer.
-// L'en-tête porte le drapeau de la RDC — le paiement est local, pas le solde.
-// Le crédit du solde se fait côté serveur via multipay-return, jamais par le
-// client.
+// Boutique de pièces, dans la langue visuelle de Discussions (voir
+// components/FlatScreen) : une rangée sélectionnable par pack, puis le bouton
+// Continuer. Le drapeau du pays rappelle que le paiement Mobile Money est
+// local. Le crédit du solde se fait côté serveur, jamais par le client.
 //
 // Les pièces n'achètent que des actions dans l'application. L'entrée en soirée
-// ne passe plus par ici : elle se paie en francs au moment du scan.
+// ne passe pas par ici : elle se paie au moment du scan.
 export default function Recharge() {
   const router = useRouter();
   // Prix Mobile Money dans la devise du pays du profil (CDF ou FCFA).
   const mmCountry = useMyCountry() === 'CG' ? 'CG' : 'CD';
   const [selected, setSelected] = useState(1);
   const storePrices = useStorePrices();
+  const web = Platform.OS === 'web';
 
   const buy = () => {
     const pack = COIN_PACKS[selected] ?? COIN_PACKS[0];
@@ -39,87 +48,84 @@ export default function Recharge() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      {/* Même en-tête que le portefeuille et les transactions : titre centré,
-          pastille de retour à gauche, drapeau à droite (le paiement est
-          local). Le sous-titre suit, sous la barre. */}
-      <ScreenHeader
-        title="Obtenir des pièces"
-        left={<HeaderBackButton />}
-        right={<DrcFlag width={28} />}
+      <FlatTopBar
+        right={
+          <View style={styles.flag}>
+            {mmCountry === 'CG' ? <CongoFlag width={28} /> : <DrcFlag width={28} />}
+          </View>
+        }
       />
-      <Text style={styles.headerSub}>
-        Achète des {COIN_NAME_PLURAL} et débloque toutes les options pour prendre le contrôle
-        total de ton expérience.
-      </Text>
-
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.grid}>
-          {COIN_PACKS.map((pack, i) => (
-            <Reveal key={pack.id} index={i} style={styles.pack}>
-              {/* Carte crème sélectionnable : bordure corail et légère ombre
-                  quand elle est choisie. */}
-              <Pressable
-                onPress={() => {
-                  haptic.select();
-                  setSelected(i);
-                }}
-                style={({ pressed }) => [
-                  styles.packCard,
-                  selected === i && styles.packCardSelected,
-                  pressed && { opacity: 0.92 },
-                ]}
-                accessibilityRole="button"
-              >
-                <View style={styles.packBody}>
-                  <PackIcon id={pack.icon} size={26} />
-                  <Text style={styles.packName}>
-                    {pack.name}
-                    {pack.validityDays && Platform.OS === 'web' ? '*' : ''}
-                  </Text>
-                  {/* Emplacement toujours rendu, même vide : les prix
-                      restent alignés d'une carte à l'autre. */}
-                  <View style={styles.packTagSlot}>
-                    {pack.tag ? (
-                      <View style={styles.packTagPill}>
-                        <Text style={styles.packTagText}>{pack.tag}</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <Text style={styles.packCoins}>
+        <FlatTitle
+          title="Obtenir des pièces"
+          subtitle={`Achète des ${COIN_NAME_PLURAL} et débloque toutes les options pour prendre le contrôle total de ton expérience.`}
+        />
+
+        <FlatSection title="Packs" />
+        {COIN_PACKS.map((pack, i) => {
+          const active = selected === i;
+          return (
+            <FlatRow
+              key={pack.id}
+              icon={
+                <FlatIcon>
+                  <PackIcon id={pack.icon} size={28} />
+                </FlatIcon>
+              }
+              title={`${pack.name}${pack.validityDays && web ? '*' : ''}`}
+              titleExtra={pack.tag ? <FlatTag label={pack.tag} /> : undefined}
+              subtitle={
+                <>
+                  <Text style={styles.coins}>
                     {formatCoins(pack.coins)} {COIN_NAME_PLURAL}
                   </Text>
-                  <Text style={styles.packPrice}>
-                    {Platform.OS === 'web' ? pack.priceCdfLabel : storePriceLabel(storePrices, pack.id)}
+                  <Text style={styles.price}>
+                    {web ? pack.priceCdfLabel : storePriceLabel(storePrices, pack.id)}
+                    <Text style={styles.priceAlt}>
+                      {web
+                        ? `  ou ${pack.price}`
+                        : `  ou ${mobileMoneyPrice(pack, mmCountry)} en Mobile Money`}
+                    </Text>
                   </Text>
-                  <Text style={styles.packPriceUsd}>
-                    {Platform.OS === 'web' ? `ou ${pack.price}` : `ou ${mobileMoneyPrice(pack, mmCountry)} en Mobile Money`}
-                  </Text>
-                </View>
-              </Pressable>
-            </Reveal>
-          ))}
-        </View>
+                </>
+              }
+              right={
+                <Ionicons
+                  name={active ? 'radio-button-on' : 'radio-button-off'}
+                  size={24}
+                  color={active ? colors.accent : colors.textMuted}
+                />
+              }
+              chevron={false}
+              selected={active}
+              onPress={() => {
+                haptic.select();
+                setSelected(i);
+              }}
+              accessibilityLabel={`Pack ${pack.name}, ${formatCoins(pack.coins)} ${COIN_NAME_PLURAL}`}
+            />
+          );
+        })}
 
-        {Platform.OS === 'web' ? (
+        {web ? (
           COIN_PACKS.filter((p) => p.validityDays).map((p) => (
-            <Text key={p.id} style={styles.footnote}>
-              (*) Avec MultiPay, les {COIN_NAME_PLURAL} du pack {p.name} sont valables{' '}
+            <Text key={p.id} style={flat.note}>
+              (*) En Mobile Money, les {COIN_NAME_PLURAL} du pack {p.name} sont valables{' '}
               {p.validityDays} jours et sont dépensées en premier.
             </Text>
           ))
         ) : (
-          <Text style={styles.footnote}>
+          <Text style={flat.note}>
             Les pièces achetées via le store n’expirent pas. En Mobile Money, celles du pack
             Prestige sont valables 30 jours.
           </Text>
         )}
 
-        <Text style={styles.explain}>
+        <Text style={flat.note}>
           La {COIN_NAME} est la monnaie interne de Zola : un simple solde rechargeable,
           utilisable uniquement dans {"l'application"}.
         </Text>
 
-        {/* Bouton principal : plein corail, coin signature. */}
         <Pressable
           onPress={() => {
             haptic.impact();
@@ -135,7 +141,7 @@ export default function Recharge() {
           <Text style={styles.buyText}>Continuer</Text>
         </Pressable>
         <Text style={styles.soon}>
-          {Platform.OS === 'web'
+          {web
             ? 'Paiement local par Mobile Money.'
             : 'Paiement sécurisé via le store de ton appareil ou par Mobile Money.'}
         </Text>

@@ -5,8 +5,7 @@ import { FlatList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getCoinTransactions } from '@/services/api';
 import { CoinIcon } from '@/components/coins';
-import { HeaderBackButton, ScreenHeader } from '@/components/ui';
-import { Reveal } from '@/components/motion';
+import { flat, FlatIcon, FlatRow, FlatSection, FlatTitle, FlatTopBar } from '@/components/FlatScreen';
 import { formatCoins } from '@/config/economy';
 import { colors } from '@/theme';
 import type { CoinTransaction } from '@/types';
@@ -72,20 +71,20 @@ export default function Transactions() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      {/* Même en-tête que partout ailleurs : titre centré, pastille de retour
-          à gauche. */}
-      <ScreenHeader title="Transactions" left={<HeaderBackButton />} />
-
+      <FlatTopBar />
       <FlatList
         data={transactions ?? []}
         keyExtractor={(t) => String(t.id)}
         contentContainerStyle={styles.content}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={
+          <>
+            <FlatTitle title="Transactions" />
+            {!!transactions?.length && <FlatSection title="Historique" first />}
+          </>
+        }
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
-            <View style={styles.emptyIcon}>
-              <Ionicons name="receipt-outline" size={30} color={colors.textMuted} />
-            </View>
+            <FlatIcon name="receipt-outline" tint={colors.textMuted} />
             <Text style={styles.emptyText}>
               {transactions === null ? 'Chargement…' : "Aucune transaction pour l'instant."}
             </Text>
@@ -99,7 +98,7 @@ export default function Transactions() {
             </View>
           ) : undefined
         }
-        renderItem={({ item, index }) => {
+        renderItem={({ item }) => {
           const meta = KIND_META[item.kind] ?? {
             label: item.kind,
             detail: 'Mouvement de pièces',
@@ -107,26 +106,24 @@ export default function Transactions() {
           };
           const positive = item.amount > 0;
           return (
-            <Reveal index={Math.min(index, 8)}>
-              <View style={styles.txRow}>
-                {/* Pastille : fond voile sable, icône corail selon le type. */}
-                <View style={styles.txIcon}>
-                  <Ionicons name={meta.icon} size={20} color={colors.accent} />
-                </View>
-                <View style={styles.txBody}>
-                  <Text style={styles.txLabel}>{meta.label}</Text>
-                  <Text style={styles.txDetail}>{meta.detail}</Text>
-                  <Text style={styles.txDate}>{formatDay(item.created_at)}</Text>
-                </View>
+            <FlatRow
+              icon={<FlatIcon name={meta.icon} />}
+              title={meta.label}
+              subtitle={
+                <Text style={styles.txDetail} numberOfLines={2}>
+                  {meta.detail} · {formatDay(item.created_at)}
+                </Text>
+              }
+              right={
                 <View style={styles.txAmountWrap}>
-                  <Text style={[styles.txAmount, !positive && styles.txAmountNeg]}>
+                  <Text style={[flat.value, positive ? styles.txAmountPos : styles.txAmountNeg]}>
                     {positive ? '+' : '-'}
                     {formatCoins(Math.abs(item.amount))}
                   </Text>
-                  <CoinIcon size={15} />
+                  <CoinIcon size={14} />
                 </View>
-              </View>
-            </Reveal>
+              }
+            />
           );
         }}
       />
