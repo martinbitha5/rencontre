@@ -22,7 +22,6 @@ import { IncognitoIntroModal } from '@/components/IncognitoIntroModal';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { Centered, VerifiedBadge } from '@/components/ui';
 import { formatCoins } from '@/config/economy';
-import { TesterProgramCard } from '@/components/TesterProgram';
 import { PAYMENTS_ENABLED } from '@/config/features';
 import { SITE } from '@/config/support';
 import { useAuth } from '@/providers/auth';
@@ -428,10 +427,6 @@ export default function ProfileHome() {
                     />
                   </View>
                 )}
-
-                {/* Programme testeur : le tableau des 14 jours. Les soirées
-                    sont passées en haut de l'écran (icône QR). */}
-                <TesterProgramCard />
 
                 {PAYMENTS_ENABLED && (
                   <ActionCard
