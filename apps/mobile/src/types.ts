@@ -328,18 +328,6 @@ export interface Badges {
   views: number;
 }
 
-// Programme testeur (migration 078) : une confirmation par jour, comptée
-// par le serveur au fuseau de Kinshasa.
-export interface TesterProgress {
-  active: boolean;
-  required: number;
-  days: number;
-  checked_today: boolean;
-  completed: boolean;
-  reward_label: string;
-  today: string;
-}
-
 export type ScanEventResult =
   | { status: 'invalid' }
   | {

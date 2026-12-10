@@ -32,7 +32,6 @@ import type {
   SearchFiltersResult,
   SetIncognitoResult,
   SwipeResult,
-  TesterProgress,
   VerificationState,
   ViewableProfile,
   Wallet,
@@ -407,21 +406,6 @@ export async function markActivitySeen(section: 'likes' | 'views'): Promise<void
   const { error } = await supabase.rpc('mark_activity_seen', { p_section: section });
   if (error) throw error;
   notifyBadgesStale();
-}
-
-// Programme testeur : l'état du défi des 14 jours, et la confirmation du
-// jour. Le serveur décide de la date et du compte, rejouer l'appel ne compte
-// jamais deux fois.
-export async function getTesterProgress(): Promise<TesterProgress> {
-  const { data, error } = await supabase.rpc('tester_progress');
-  if (error) throw error;
-  return data as TesterProgress;
-}
-
-export async function testerCheckin(): Promise<TesterProgress> {
-  const { data, error } = await supabase.rpc('tester_checkin');
-  if (error) throw error;
-  return data as TesterProgress;
 }
 
 // Scanner le QR d'une soirée. La fonction ne débite rien : elle valide le code
