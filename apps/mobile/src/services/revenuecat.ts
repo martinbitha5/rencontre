@@ -36,14 +36,33 @@ export async function getStoreOffer(
 
     const offerings = await Purchases.getOfferings();
     const packages = offerings.current?.availablePackages ?? [];
+    // Sur Google Play, un identifiant peut porter un suffixe de forfait
+    // (« 3m:base ») : on compare la partie avant les deux-points.
     const storePackage = packages.find(
-      (item) => item.product.identifier === productId,
+      (item) => item.product.identifier.split(':', 1)[0] === productId,
     );
 
     if (!storePackage) return null;
     return { package: storePackage, price: storePackage.product.priceString };
   } catch {
     return null;
+  }
+}
+
+// Prix affichés par le store pour chaque produit de l'Offering courant, par
+// identifiant (decouverte, 3m…). Vide si le store ne répond pas : les écrans
+// affichent alors « Indisponible ».
+export async function getStorePrices(userId: string): Promise<Record<string, string>> {
+  try {
+    if (!(await configureForUser(userId))) return {};
+    const offerings = await Purchases.getOfferings();
+    const prices: Record<string, string> = {};
+    for (const item of offerings.current?.availablePackages ?? []) {
+      prices[item.product.identifier.split(':', 1)[0]] = item.product.priceString;
+    }
+    return prices;
+  } catch {
+    return {};
   }
 }
 

@@ -7,6 +7,7 @@ import { HeaderBackButton, ScreenHeader } from '@/components/ui';
 import { Reveal } from '@/components/motion';
 import { COIN_NAME, COIN_NAME_PLURAL, COIN_PACKS, formatCoins } from '@/config/economy';
 import { haptic } from '@/utils/haptics';
+import { storePriceLabel, useStorePrices } from '@/hooks/useStorePrices';
 import { colors } from '@/theme';
 import { styles } from './Recharge.styles';
 
@@ -20,6 +21,7 @@ import { styles } from './Recharge.styles';
 export default function Recharge() {
   const router = useRouter();
   const [selected, setSelected] = useState(1);
+  const storePrices = useStorePrices();
 
   const buy = () => {
     const pack = COIN_PACKS[selected] ?? COIN_PACKS[0];
@@ -78,10 +80,10 @@ export default function Recharge() {
                     {formatCoins(pack.coins)} {COIN_NAME_PLURAL}
                   </Text>
                   <Text style={styles.packPrice}>
-                    {Platform.OS === 'web' ? pack.priceCdfLabel : 'Prix du store'}
+                    {Platform.OS === 'web' ? pack.priceCdfLabel : storePriceLabel(storePrices, pack.id)}
                   </Text>
                   <Text style={styles.packPriceUsd}>
-                    {Platform.OS === 'web' ? `ou ${pack.price}` : 'Affiché avant confirmation'}
+                    {Platform.OS === 'web' ? `ou ${pack.price}` : 'Paiement par le store'}
                   </Text>
                 </View>
               </Pressable>

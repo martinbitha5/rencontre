@@ -17,6 +17,7 @@
         "EXPO_PUBLIC_SUPABASE_URL": "https://sbsxgwdpdjxsrxcccwno.supabase.co",
         "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_m7L5upRFZXPIaBltmLIkAQ_P77Ij01u",
         "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_UusyQUXVJDjVNCQfnBFjNBIqrvo",
+        "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": "goog_mRwVJvQaULMSxlNHmttEbFjNLSm",
         "EXPO_PUBLIC_POSTHOG_KEY": "phc_wKDeDCEx4AfTiu895s69TiidyvoaXL9wdhvPRxx28Tay",
         "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       }

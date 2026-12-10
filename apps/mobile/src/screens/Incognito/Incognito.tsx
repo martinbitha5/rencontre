@@ -10,6 +10,7 @@ import { Button } from '@/components/ui';
 import { INCOGNITO_PLANS, planSavingPercent } from '@/config/economy';
 import { INCOGNITO_PERKS as PERKS } from '@/config/incognito';
 import { colors, spacing } from '@/theme';
+import { storePriceLabel, useStorePrices } from '@/hooks/useStorePrices';
 import { styles } from './Incognito.styles';
 
 // Ce que l'abonnement débloque vit dans config/incognito.ts : la même liste
@@ -23,6 +24,7 @@ export default function Incognito() {
   // l'écran, et le bouton remonte au-dessus de la barre de gestes.
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState(1);
+  const storePrices = useStorePrices();
 
   const subscribe = () => {
     const plan = INCOGNITO_PLANS[selected] ?? INCOGNITO_PLANS[0];
@@ -85,7 +87,9 @@ export default function Incognito() {
                 style={[styles.plan, active && styles.planActive]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={`Forfait ${plan.months} mois, ${plan.priceCdfLabel}`}
+                accessibilityLabel={`Forfait ${plan.months} mois, ${
+                  Platform.OS === 'web' ? plan.priceCdfLabel : storePriceLabel(storePrices, plan.id)
+                }`}
               >
                 <View style={[styles.planBadge, saving <= 0 && styles.planBadgeEmpty]}>
                   <Text style={styles.planBadgeText}>
@@ -97,7 +101,7 @@ export default function Incognito() {
                     {plan.months} <Text style={styles.planMonthsUnit}>Mois</Text>
                   </Text>
                   <Text style={styles.planPrice}>
-                    {Platform.OS === 'web' ? plan.priceCdfLabel : 'Prix du store'}
+                    {Platform.OS === 'web' ? plan.priceCdfLabel : storePriceLabel(storePrices, plan.id)}
                   </Text>
                   <Text style={styles.planPriceUsd}>
                     {Platform.OS === 'web' ? `ou ${plan.price}` : `${storeName} à l’étape suivante`}

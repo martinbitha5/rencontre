@@ -10,12 +10,40 @@ import { findPurchase, MOBILE_MONEY_OPERATORS } from '@/config/economy';
 import { useAuth } from '@/providers/auth';
 import { useWallet } from '@/providers/wallet';
 import { getStoreOffer, purchaseStoreProduct, restoreStorePurchases } from '@/services/revenuecat';
+import { getWallet } from '@/services/api';
+import type { Wallet } from '@/types';
 import { colors } from '@/theme';
 import { styles } from './PaymentMethods.styles';
 
 // Choix du moyen de paiement : récap de l'achat (pack de pièces ou abonnement
 // Incognito, l'écran ne fait pas la différence), puis « Paiements locaux »
 // (Mobile Money via MultiPay) et « Paiements internationaux » (stores).
+//
+// Après un achat sur le store, le crédit n'est PAS fait par l'app : RevenueCat
+// prévient le serveur (fonction revenuecat-webhook), qui crédite. L'écran
+// attend donc de voir le solde ou l'échéance Incognito bouger avant de
+// confirmer, au plus WAIT_MS.
+const WAIT_MS = 30_000;
+const POLL_MS = 2_500;
+
+async function waitForCredit(before: Wallet | null, kind: string): Promise<boolean> {
+  const deadline = Date.now() + WAIT_MS;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, POLL_MS));
+    try {
+      const now = await getWallet();
+      if (kind === 'incognito') {
+        if (now.incognito_until && now.incognito_until !== before?.incognito_until) return true;
+      } else if (now.balance > (before?.balance ?? 0)) {
+        return true;
+      }
+    } catch {
+      // réseau instable : on retente au tour suivant
+    }
+  }
+  return false;
+}
+
 export default function PaymentMethods() {
   const router = useRouter();
   const params = useLocalSearchParams<{ kind?: string; id?: string }>();
@@ -25,6 +53,8 @@ export default function PaymentMethods() {
   const [storePrice, setStorePrice] = useState<string | null>(null);
   const [loadedProductId, setLoadedProductId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Achat payé, crédit attendu du serveur.
+  const [waiting, setWaiting] = useState(false);
 
   const isMobileStore = Platform.OS === 'ios' || Platform.OS === 'android';
   const storeName = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
@@ -51,6 +81,7 @@ export default function PaymentMethods() {
     }
 
     setBusy(true);
+    const before = await getWallet().catch(() => null);
     const status = await purchaseStoreProduct(purchase.id, session.user.id);
     setBusy(false);
 
@@ -64,11 +95,25 @@ export default function PaymentMethods() {
       return;
     }
 
+    setWaiting(true);
+    const credited = await waitForCredit(before, purchase.kind);
     await refresh();
-    Alert.alert(
-      'Achat confirmé',
-      'Le store a confirmé ton achat. Le solde peut prendre quelques secondes à se mettre à jour.',
-    );
+    setWaiting(false);
+    if (credited) {
+      Alert.alert(
+        'Achat confirmé',
+        purchase.kind === 'incognito'
+          ? 'Ton mode Invisible est activé. Merci !'
+          : `${purchase.detail} ajoutées à ton solde. Merci !`,
+        [{ text: 'OK', onPress: () => router.back() }],
+      );
+    } else {
+      Alert.alert(
+        'Paiement reçu',
+        'Le store a confirmé ton paiement. Le crédit arrive dans quelques instants : tu n’as rien à refaire.',
+        [{ text: 'OK', onPress: () => router.back() }],
+      );
+    }
   };
 
   const restorePurchases = async () => {
@@ -179,6 +224,20 @@ export default function PaymentMethods() {
 
         <Text style={styles.secure}>Tous les paiements sont sécurisés et cryptés.</Text>
       </ScrollView>
+
+      {waiting && (
+        <View style={styles.waitOverlay} accessibilityLiveRegion="polite">
+          <View style={styles.waitCard}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={styles.waitTitle}>Paiement confirmé</Text>
+            <Text style={styles.waitText}>
+              {purchase.kind === 'incognito'
+                ? 'On active ton mode Invisible…'
+                : 'On crédite ton solde…'}
+            </Text>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }

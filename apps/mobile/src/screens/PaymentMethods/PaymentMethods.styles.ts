@@ -53,4 +53,23 @@ export const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: spacing.lg,
   },
+  // Voile d'attente du crédit, après un achat sur le store.
+  waitOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  waitCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  waitTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  waitText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
 });
