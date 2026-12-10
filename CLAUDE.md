@@ -311,8 +311,18 @@ n'est pas créée.
    configurer Google Play et sa clé publique, puis déclarer les mêmes produits
    et packages avant d'exposer le parcours.
 
-À ce stade, `PAYMENTS_ENABLED` reste `false`, la migration 052 garde `free_mode`
-à 1, et la migration 059 n'est pas encore appliquée en production. Ne pas
+État au 10/12/2026 : migration 059 appliquée en production, fonction
+`revenuecat-webhook` déployée (v1, `verify_jwt` false, elle vérifie son propre
+Bearer), webhook RevenueCat `whintgrb79afe20aaa444209cb9133cd5bc9a6f` créé
+(projet `proj3274a7b1`, événements `initial_purchase` et
+`non_renewing_purchase`). Restent à faire à la main : le secret
+`REVENUECAT_WEBHOOK_AUTH` (tant qu'il manque, la fonction répond 500
+`webhook_not_configured`) et le même jeton en en-tête Authorization du webhook
+dans le tableau de bord RevenueCat. Le crédit reste refusé tant que
+`free_mode` vaut 1.
+
+À ce stade, `PAYMENTS_ENABLED` reste `false` et la migration 052 garde
+`free_mode` à 1. Ne pas
 activer le paiement avant la séquence de réactivation du §12, le déploiement du
 webhook et la validation TestFlight/Play Internal Testing.
 
