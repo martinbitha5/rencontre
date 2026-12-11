@@ -108,7 +108,7 @@ export const COIN_PACKS: CoinPack[] = [
     name: 'Découverte',
     icon: 'compass',
     coins: 1000,
-    price: '1,79 $',
+    price: '1,99 $',
     priceCdfLabel: '4 779 CDF',
     priceCdf: 4779,
     priceXaf: 1195,
@@ -118,7 +118,7 @@ export const COIN_PACKS: CoinPack[] = [
     name: 'Élan',
     icon: 'bolt',
     coins: 3000,
-    price: '5,49 $',
+    price: '4,99 $',
     priceCdfLabel: '11 500 CDF',
     priceCdf: 11500,
     priceXaf: 2875,
@@ -140,7 +140,7 @@ export const COIN_PACKS: CoinPack[] = [
     name: 'Prestige',
     icon: 'crown',
     coins: 20000,
-    price: '17,99 $',
+    price: '15,99 $',
     priceCdfLabel: '35 000 CDF',
     priceCdf: 35000,
     priceXaf: 8750,
@@ -168,9 +168,9 @@ export interface IncognitoPlan {
 }
 
 export const INCOGNITO_PLANS: IncognitoPlan[] = [
-  { id: '3m', months: 3, price: '44,99 $', priceCdfLabel: '22 500 CDF', priceCdf: 22500, priceXaf: 5625 },
-  { id: '6m', months: 6, price: '71,99 $', priceCdfLabel: '46 000 CDF', priceCdf: 46000, priceXaf: 11500 },
-  { id: '12m', months: 12, price: '116,99 $', priceCdfLabel: '60 000 CDF', priceCdf: 60000, priceXaf: 15000 },
+  { id: '3m', months: 3, price: '9,99 $', priceCdfLabel: '22 500 CDF', priceCdf: 22500, priceXaf: 5625 },
+  { id: '6m', months: 6, price: '19,99 $', priceCdfLabel: '46 000 CDF', priceCdf: 46000, priceXaf: 11500 },
+  { id: '12m', months: 12, price: '26,99 $', priceCdfLabel: '60 000 CDF', priceCdf: 60000, priceXaf: 15000 },
 ];
 
 // Économie par rapport au tarif mensuel du plus court forfait. Calculée, pas
