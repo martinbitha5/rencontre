@@ -30,9 +30,9 @@ export function formatPrice(value: number, currency: 'CDF' | 'XAF' = 'CDF'): str
 // Or : couleur de l'icône de pièces (composant CoinIcon dans components/coins)
 // et des pastilles de coût. La monnaie interne est toujours or, jamais rose :
 // c'est ce qui la distingue du reste de l'interface.
-export const COIN_COLOR = '#D4AF37';
+export const COIN_COLOR = '#FFB300';
 // Encre posée sur un fond or : assez sombre pour rester lisible dessus.
-export const COIN_ON_GOLD = '#4A3708';
+export const COIN_ON_GOLD = '#4A2A00';
 
 // Échelle de la pièce : un DM coûte 200 pièces, comme sur le marché local.
 // Toute modification se fait dans economy_config côté serveur (migration 027),

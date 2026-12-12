@@ -74,7 +74,7 @@ export default function Wallet() {
               ) : (
                 <Text style={styles.balanceValue}>–</Text>
               )}
-              <CoinIcon size={22} color={colors.gold} />
+              <CoinIcon size={22} />
             </View>
             {expiring && (
               <Text style={styles.balanceSub}>
