@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
@@ -46,6 +47,9 @@ import { styles } from './Discover.styles';
 // dans l'app. En deçà, et surtout d'un onglet à l'autre, rien ne se relance :
 // on retrouve ses cartes là où on les avait laissées.
 const STALE_AFTER_MS = 10 * 60 * 1000;
+// Retour sur l'onglet Rencontres : nouveaux profils demandés en silence, au
+// plus une fois toutes les FOCUS_REFRESH_MIN_MS (économie de données).
+const FOCUS_REFRESH_MIN_MS = 30 * 1000;
 
 // Paquet de cartes gardé sur le téléphone (02/12/2026) : à l'ouverture, les
 // cartes du dernier passage s'affichent tout de suite, le serveur met le
@@ -404,6 +408,43 @@ export default function Discover() {
         });
     }
   }, [profiles.length, loading, fetchFeed]);
+
+  // Retour sur l'onglet Rencontres : on demande au serveur les profils
+  // arrivés entre-temps (une inscrite toute neuve, par exemple) et on les
+  // ajoute DERRIÈRE les cartes déjà là. Rien n'est retiré ni réordonné : le
+  // profil en cours reste à l'écran. Un fil vide se remplit directement, sans
+  // écran d'attente.
+  const focusRefreshing = useRef(false);
+  const lastFocusRefreshAt = useRef(0);
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      // Le premier passage est déjà couvert par le chargement initial.
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      if (focusRefreshing.current || refilling.current) return;
+      if (Date.now() - lastFocusRefreshAt.current < FOCUS_REFRESH_MIN_MS) return;
+      focusRefreshing.current = true;
+      lastFocusRefreshAt.current = Date.now();
+      fetchFeed(20)
+        .then((feed) => {
+          const fresh = feed.filter((p) => !decided.current.has(p.user_id));
+          if (!fresh.length) return;
+          setProfiles((prev) => {
+            const known = new Set(prev.map((p) => p.user_id));
+            const added = fresh.filter((p) => !known.has(p.user_id));
+            return added.length ? [...prev, ...added] : prev;
+          });
+          lastLoadedAt.current = Date.now();
+        })
+        .catch(() => {})
+        .finally(() => {
+          focusRefreshing.current = false;
+        });
+    }, [fetchFeed]),
+  );
 
   const top = profiles[0];
 
