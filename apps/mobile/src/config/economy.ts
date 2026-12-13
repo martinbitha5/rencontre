@@ -56,7 +56,7 @@ export const ECONOMY_DEFAULTS = {
 // (economy_config.free_daily_likes et verified_daily_likes) ; celles-ci ne
 // sont qu'un repli tant que get_wallet() n'a pas répondu.
 export const DEFAULT_DAILY_LIKES = 25;
-export const DEFAULT_VERIFIED_DAILY_LIKES = 100;
+export const DEFAULT_VERIFIED_DAILY_LIKES = 200;
 
 // Packs affichés sur l'écran de recharge. Deux rails de paiement :
 // - international : IAP des stores (RevenueCat, à brancher), prix en USD ;

@@ -88,7 +88,7 @@ function Page() {
           <summary>Zola est-il gratuit ?</summary>
           <div className="answer">
             <p>Oui, entièrement, pendant le lancement. Créer un compte, entrer en soirée, découvrir des profils, liker, matcher, discuter, écrire en premier, passer en incognito, tout est ouvert à tout le monde. Il n'y a rien à acheter dans l'application.</p>
-            <p>Les likes sont limités à 25 par jour tant que votre profil n'est pas vérifié, et à 100 par jour dès qu'il l'est. La vérification est gratuite. Liker en retour quelqu'un qui vous a déjà liké ne compte jamais.</p>
+            <p>Les likes sont limités à 25 par jour tant que votre profil n'est pas vérifié, et à 200 par jour dès qu'il l'est. La vérification est gratuite. Liker en retour quelqu'un qui vous a déjà liké ne compte jamais.</p>
             <p>La seule chose qui peut se payer, c'est l'entrée d'une soirée quand l'organisateur en fixe une. Elle se règle auprès de lui, sur place, jamais dans l'application.</p>
           </div>
         </details>
@@ -126,7 +126,7 @@ function Page() {
           <summary>Combien de likes puis-je envoyer par jour ?</summary>
           <div className="answer">
             <p>Cela dépend d'une seule chose, si votre profil est vérifié ou non.</p>
-            <p><strong>Profil vérifié</strong> : 100 likes par jour. C'est gratuit, il n'y a pas d'abonnement à prendre.<br /> <strong>Profil non vérifié</strong> : 25 likes par jour.<br /> Le compteur repart à zéro chaque jour à minuit, heure de Kinshasa et Brazzaville. Liker en retour quelqu'un qui vous a déjà liké ne compte pas.</p>
+            <p><strong>Profil vérifié</strong> : 200 likes par jour. C'est gratuit, il n'y a pas d'abonnement à prendre.<br /> <strong>Profil non vérifié</strong> : 25 likes par jour.<br /> Le compteur repart à zéro chaque jour à minuit, heure de Kinshasa et Brazzaville. Liker en retour quelqu'un qui vous a déjà liké ne compte pas.</p>
             <p>Ce choix est volontaire. Faire vérifier son profil prend deux minutes, prouve aux autres que vous êtes bien la personne sur vos photos, et rend beaucoup plus difficile la création de faux comptes en série. Plutôt que de vendre la levée de la limite, nous la donnons à ceux qui contribuent à un fil plus sain.</p>
           </div>
         </details>

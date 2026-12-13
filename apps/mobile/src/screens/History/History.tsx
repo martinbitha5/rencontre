@@ -26,7 +26,7 @@ import { safeBack } from '@/utils/safeBack';
 import { Photo } from '@/components/Photo';
 
 // Historique des profils passés : on peut se raviser et liker (gratuit, et
-// soumis à la même limite du jour que partout, 25 ou 100 likes selon que le
+// soumis à la même limite du jour que partout, 25 ou 200 likes selon que le
 // profil est vérifié), ou écrire directement un premier message, comme
 // depuis Rencontres.
 //

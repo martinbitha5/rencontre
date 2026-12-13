@@ -396,7 +396,7 @@ Période de grâce Incognito (§18) :
   encore les pièces et l'abonnement Incognito : décision juridique, non
   touchées.
 - La limite quotidienne de likes subsiste (migration 102, 09/12/2026) : 25 par
-  jour pour un compte non vérifié, 100 pour un compte vérifié. Elle s'élargit
+  jour pour un compte non vérifié, 200 pour un compte vérifié (migration 105, 13/12/2026). Elle s'élargit
   par la vérification du profil, qui est gratuite, et aucun achat ne la lève.
   Ce n'est pas un mur de paiement, elle a donc été conservée volontairement.
 - Les soirées dont `events.price_cdf > 0` restent tarifées en base : mettre ces
