@@ -49,20 +49,15 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerAvatarLetter: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  // Pastille du badge certifié, superposée en bas à gauche de l'avatar.
-  headerBadge: {
-    position: 'absolute',
-    bottom: -2,
-    left: -3,
-    backgroundColor: colors.cardSolid,
-    borderRadius: 9,
-  },
+  // Prénom et badge certifié sur la même ligne.
+  headerNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   headerName: {
     fontSize: 17,
     fontWeight: '700',
     letterSpacing: -0.2,
     color: colors.text,
-    maxWidth: 200,
+    flexShrink: 1,
+    maxWidth: 180,
   },
   headerText: { justifyContent: 'center' },
   // Présence sous le nom : point vert pour « En ligne », sinon texte gris.

@@ -18,7 +18,7 @@
 // un prix, seul le serveur peut décider de ne pas facturer. Les deux doivent
 // être basculés ensemble, sinon un utilisateur se heurte à un refus de
 // paiement sans avoir de moyen de payer.
-export const PAYMENTS_ENABLED = false;
+export const PAYMENTS_ENABLED = true;
 
 // EVENT_PAYMENTS_ENABLED ouvre UNE seule exception au mode gratuit : l'entrée
 // payante d'une soirée (events.price_cdf > 0), réglée sur le web. Au scan du

@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -7,7 +6,8 @@ import { ActivityIndicator, Pressable, ScrollView, Share, Text, TextInput, View 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getRewards, redeemReferralCode } from '@/services/api';
 import { track } from '@/services/analytics';
-import { Button, ScreenHeader } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { flat, FlatIcon, FlatRow, FlatSection, FlatTitle, FlatTopBar } from '@/components/FlatScreen';
 import { KeyboardAvoidingView } from '@/components/keyboard';
 import { formatCoins } from '@/config/economy';
 import { PAYMENTS_ENABLED } from '@/config/features';
@@ -96,154 +96,132 @@ export default function Referral() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScreenHeader title="Parrainage" />
+      <FlatTopBar />
       <KeyboardAvoidingView style={{ flex: 1 }}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {PAYMENTS_ENABLED ? (
-        <>
-        <Text style={styles.title}>
-          Tu veux gagner {sponsorAmount ? formatCoins(sponsorAmount) : '…'} pièces avec
-          chaque parrainage ?
-        </Text>
-        <Text style={styles.subtitle}>
-          Pour chaque ami que tu invites avec succès à s’inscrire et à faire vérifier son
-          compte.
-        </Text>
-
-        <Text style={styles.sectionTitle}>Tu obtiens</Text>
-        <View style={styles.benefitRow}>
-          <View style={[styles.benefitIcon, styles.benefitIconGift]}>
-            <Ionicons name="gift" size={22} color="#16a34a" />
-          </View>
-          <View style={styles.benefitBody}>
-            <Text style={styles.benefitTitle}>
-              {formatCoins(sponsorAmount)} pièces gratuites par ami parrainé
-            </Text>
-            <Text style={styles.benefitText}>
-              Créditées dès que ton ami s’inscrit avec ton code et fait vérifier son
-              compte.
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.sectionTitle}>Avantage pour tes amis</Text>
-        <View style={styles.benefitRow}>
-          <View style={[styles.benefitIcon, styles.benefitIconFriend]}>
-            <Ionicons name="happy" size={22} color={colors.accent} />
-          </View>
-          <View style={styles.benefitBody}>
-            <Text style={styles.benefitTitle}>
-              {formatCoins(friendBonus)} pièces offertes à chaque ami
-            </Text>
-            <Text style={styles.benefitText}>
-              Un bonus crédité à ton ami dès la vérification de son compte, s’il s’est
-              inscrit avec ton code.
-            </Text>
-          </View>
-        </View>
-        </>
-        ) : (
-          <>
-            <Text style={styles.title}>Invite tes amis sur Zola</Text>
-            <Text style={styles.subtitle}>
-              Partage ton code : tes amis l’entrent à l’inscription, ou plus tard dans leurs
-              paramètres.
-            </Text>
-          </>
-        )}
-
-        <Text style={styles.codeLabel}>Ton code</Text>
-        <View style={styles.codeBox}>
-          <Text style={styles.codeText}>{state?.referral_code ?? '……'}</Text>
-          <Pressable
-            style={({ pressed }) => [styles.copyBtn, pressed && { opacity: 0.85 }]}
-            onPress={copyCode}
-            disabled={!state}
-          >
-            <Text style={styles.copyBtnText}>{copied ? 'Copié' : 'Copier'}</Text>
-          </Pressable>
-        </View>
-
-        {state && state.referrals_paid > 0 && (
-          <Text style={styles.paidLine}>
-            {state.referrals_paid} filleul{state.referrals_paid > 1 ? 's' : ''} déjà
-            récompensé{state.referrals_paid > 1 ? 's' : ''}.
-          </Text>
-        )}
-
-        {/* Entrer le code d'un ami : pour qui a sauté l'étape à l'inscription. */}
-        <Text style={styles.codeLabel}>Entrer un code de parrainage</Text>
-        {state?.has_sponsor ? (
-          <Text style={styles.paidLine}>Ton code de parrainage est déjà enregistré.</Text>
-        ) : state?.is_verified ? (
-          <Text style={styles.hint}>
-            Ton profil est déjà vérifié : un code ne peut plus être ajouté.
-          </Text>
-        ) : (
-          <>
-            <View style={styles.codeBox}>
-              <TextInput
-                keyboardAppearance={keyboardAppearance}
-                style={styles.codeInput}
-                value={code}
-                onChangeText={(t) => {
-                  setCode(t.replace(/\s/g, '').toUpperCase());
-                  setRedeemMsg(null);
-                }}
-                placeholder="CODE"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                maxLength={16}
-                returnKeyType="done"
-                onSubmitEditing={submitCode}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {PAYMENTS_ENABLED ? (
+            <>
+              <FlatTitle
+                title={`Gagne ${sponsorAmount ? formatCoins(sponsorAmount) : '…'} pièces par parrainage`}
+                subtitle="Pour chaque ami que tu invites avec succès à s’inscrire et à faire vérifier son compte."
               />
+
+              <FlatSection title="Tu obtiens" />
+              <FlatRow
+                icon={<FlatIcon name="gift-outline" tint={colors.success} />}
+                title={`${formatCoins(sponsorAmount)} pièces par ami`}
+                subtitle="Créditées dès que ton ami s’inscrit avec ton code et fait vérifier son compte."
+              />
+
+              <FlatSection title="Avantage pour tes amis" />
+              <FlatRow
+                icon={<FlatIcon name="happy-outline" tint={colors.accent} />}
+                title={`${formatCoins(friendBonus)} pièces offertes`}
+                subtitle="Un bonus crédité à ton ami dès la vérification de son compte, s’il s’est inscrit avec ton code."
+              />
+            </>
+          ) : (
+            <FlatTitle
+              title="Invite tes amis sur Zola"
+              subtitle="Partage ton code : tes amis l’entrent à l’inscription, ou plus tard dans leurs paramètres."
+            />
+          )}
+
+          <FlatSection title="Ton code" />
+          <View style={styles.block}>
+            <View style={styles.codeBox}>
+              <Text style={styles.codeText}>{state?.referral_code ?? '……'}</Text>
               <Pressable
-                style={({ pressed }) => [
-                  styles.copyBtn,
-                  (!code.trim() || redeeming) && { opacity: 0.5 },
-                  pressed && { opacity: 0.85 },
-                ]}
-                onPress={submitCode}
-                disabled={!code.trim() || redeeming || !state}
-                accessibilityRole="button"
-                accessibilityLabel="Valider le code"
+                style={({ pressed }) => [styles.copyBtn, pressed && { opacity: 0.85 }]}
+                onPress={copyCode}
+                disabled={!state}
               >
-                {redeeming ? (
-                  <ActivityIndicator color={colors.textOnAccent} />
-                ) : (
-                  <Text style={styles.copyBtnText}>Valider</Text>
-                )}
+                <Text style={styles.copyBtnText}>{copied ? 'Copié' : 'Copier'}</Text>
               </Pressable>
             </View>
-            {redeemMsg && (
-              <Text style={redeemMsg.ok ? styles.paidLine : styles.errorLine}>
-                {redeemMsg.text}
+            {state && state.referrals_paid > 0 && (
+              <Text style={styles.paidLine}>
+                {state.referrals_paid} filleul{state.referrals_paid > 1 ? 's' : ''} déjà
+                récompensé{state.referrals_paid > 1 ? 's' : ''}.
               </Text>
             )}
-          </>
-        )}
+          </View>
 
-        {PAYMENTS_ENABLED && (
-        <Text style={styles.faqLine}>
-          Tu as d’autres questions ?{' '}
-          <Text
-            style={styles.faqLink}
-            onPress={() => WebBrowser.openBrowserAsync(`${SITE}/faq.html`).catch(() => {})}
-          >
-            Consulter la FAQ
-          </Text>
-        </Text>
-        )}
-      </ScrollView>
+          {/* Entrer le code d'un ami : pour qui a sauté l'étape à l'inscription. */}
+          <FlatSection title="Entrer un code" />
+          <View style={styles.block}>
+            {state?.has_sponsor ? (
+              <Text style={styles.paidLine}>Ton code de parrainage est déjà enregistré.</Text>
+            ) : state?.is_verified ? (
+              <Text style={styles.hint}>
+                Ton profil est déjà vérifié : un code ne peut plus être ajouté.
+              </Text>
+            ) : (
+              <>
+                <View style={styles.codeBox}>
+                  <TextInput
+                    keyboardAppearance={keyboardAppearance}
+                    style={styles.codeInput}
+                    value={code}
+                    onChangeText={(t) => {
+                      setCode(t.replace(/\s/g, '').toUpperCase());
+                      setRedeemMsg(null);
+                    }}
+                    placeholder="CODE"
+                    placeholderTextColor={colors.textMuted}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    maxLength={16}
+                    returnKeyType="done"
+                    onSubmitEditing={submitCode}
+                  />
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.copyBtn,
+                      (!code.trim() || redeeming) && { opacity: 0.5 },
+                      pressed && { opacity: 0.85 },
+                    ]}
+                    onPress={submitCode}
+                    disabled={!code.trim() || redeeming || !state}
+                    accessibilityRole="button"
+                    accessibilityLabel="Valider le code"
+                  >
+                    {redeeming ? (
+                      <ActivityIndicator color={colors.textOnAccent} />
+                    ) : (
+                      <Text style={styles.copyBtnText}>Valider</Text>
+                    )}
+                  </Pressable>
+                </View>
+                {redeemMsg && (
+                  <Text style={redeemMsg.ok ? styles.paidLine : styles.errorLine}>
+                    {redeemMsg.text}
+                  </Text>
+                )}
+              </>
+            )}
+          </View>
 
-      <View style={styles.footer}>
-        <Button title="Inviter des amis" onPress={invite} disabled={!state} />
-      </View>
+          {PAYMENTS_ENABLED && (
+            <Text style={flat.note}>
+              Tu as d’autres questions ?{' '}
+              <Text
+                style={styles.faqLink}
+                onPress={() => WebBrowser.openBrowserAsync(`${SITE}/faq.html`).catch(() => {})}
+              >
+                Consulter la FAQ
+              </Text>
+            </Text>
+          )}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <Button title="Inviter des amis" onPress={invite} disabled={!state} />
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

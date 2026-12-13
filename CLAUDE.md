@@ -31,13 +31,13 @@ Deux objets vendus, plus un service :
 
 | Produit | Nature | Grille |
 | --- | --- | --- |
-| Packs de pièces | consommable | Découverte 800 (4 500 CDF / 1,79 $), Élan 3 000 (13 300 CDF / 5,49 $), Envol 6 500 (22 200 CDF / 8,99 $), Prestige 20 000 (44 300 CDF / 17,99 $, périmé après 30 j) |
-| Abonnement Incognito | droit dans le temps, sans reconduction | 3 mois 110 900 CDF / 44,99 $ · 6 mois 177 400 CDF / 71,99 $ · 12 mois 287 700 CDF / 116,99 $ |
+| Packs de pièces | consommable | Découverte 1 000 (4 779 CDF), Élan 3 000 (11 500 CDF), Envol 6 500 (20 000 CDF), Prestige 20 000 (35 000 CDF, périmé après 30 j en Mobile Money) — grille CDF du 10/12/2026 ; avant : Découverte 800 à 4 500, Élan 13 300, Envol 22 200, Prestige 44 300 CDF |
+| Abonnement Incognito | droit dans le temps, sans reconduction | 3 mois 22 500 CDF · 6 mois 46 000 CDF · 12 mois 60 000 CDF — grille du 10/12/2026 ; avant : 110 900 / 177 400 / 287 700 CDF |
 | Entrée en soirée | service hors app | `events.price_cdf`, fixé par l'organisateur au backoffice |
 
 Les pièces achetaient : liker en retour (400), écrire en premier au-delà du
 quota gratuit de 5 DM (200), activer un filtre de recherche premium
-(en ligne 8 000, intentions 8 000, filtre DM 16 000).
+(en ligne 8 000, intentions 8 000, filtre DM 16 000). Depuis le 10/12/2026 (migration 106), liker un profil recalé depuis l'historique (rewind) coûte 100 pièces, avec confirmation dans l'app ; 0 tant que free_mode vaut 1.
 L'abonnement Incognito donnait : sortie du fil Rencontres, statut en ligne
 masqué, code secret de verrouillage de l'app.
 
@@ -283,8 +283,10 @@ n'est pas créée.
 
 - Les pièces et Incognito sont du **contenu numérique consommé dans l'app** :
    Apple impose l'IAP sur iOS (App Store Review Guidelines 3.1.1). Google Play
-   Billing doit également être utilisé sur Android. Ne pas proposer MultiPay
-   pour ces achats dans les apps natives; le rail MultiPay des entrées en
+   Billing doit également être utilisé sur Android. **Décision du 10/12/2026 :**
+   Mobile Money (pawaPay) est quand même proposé en second moyen, sous le
+   store, sur iOS et Android (`PaymentMethods`), en connaissance du risque de
+   refus à la revue Apple ou de sanction Google Play. Le rail des entrées en
    soirée reste distinct.
 - Dans App Store Connect, créer les packs comme consommables (`decouverte`,
    `elan`, `envol`, `prestige`) et Incognito comme achats non renouvelables
@@ -321,10 +323,11 @@ Bearer), webhook RevenueCat `whintgrb79afe20aaa444209cb9133cd5bc9a6f` créé
 dans le tableau de bord RevenueCat. Le crédit reste refusé tant que
 `free_mode` vaut 1.
 
-À ce stade, `PAYMENTS_ENABLED` reste `false` et la migration 052 garde
-`free_mode` à 1. Ne pas
-activer le paiement avant la séquence de réactivation du §12, le déploiement du
-webhook et la validation TestFlight/Play Internal Testing.
+Le 10/12/2026, `PAYMENTS_ENABLED` est repassé à `true` côté client pour le
+prochain build (écrans d'achat et d'abonnement visibles). La base garde
+`free_mode` à 1 tant que le §12 n'est pas joué : ne pas publier ce build
+avant la séquence de réactivation du §12, le déploiement du webhook et la
+validation TestFlight/Play Internal Testing.
 
 ### 16. Tests à effectuer après réactivation
 
@@ -396,7 +399,7 @@ Période de grâce Incognito (§18) :
   encore les pièces et l'abonnement Incognito : décision juridique, non
   touchées.
 - La limite quotidienne de likes subsiste (migration 102, 09/12/2026) : 25 par
-  jour pour un compte non vérifié, 200 pour un compte vérifié (migration 105, 13/12/2026). Elle s'élargit
+  jour pour un compte non vérifié, 200 pour un compte vérifié (migration 108, 13/12/2026). Elle s'élargit
   par la vérification du profil, qui est gratuite, et aucun achat ne la lève.
   Ce n'est pas un mur de paiement, elle a donc été conservée volontairement.
 - Les soirées dont `events.price_cdf > 0` restent tarifées en base : mettre ces

@@ -2267,17 +2267,17 @@ export default function Chat() {
                     <Text style={styles.headerAvatarLetter}>{name?.[0]?.toUpperCase() ?? '?'}</Text>
                   </View>
                 )}
-                {/* Badge certifié posé en bas à gauche de l'avatar */}
-                {otherVerified && (
-                  <View style={styles.headerBadge}>
-                    <VerifiedBadge size={14} />
-                  </View>
-                )}
               </View>
               <View style={styles.headerText}>
-                <Text style={styles.headerName} numberOfLines={1}>
-                  {name ?? 'Discussion'}
-                </Text>
+                {/* Badge certifié juste après le prénom, comme sur la carte
+                    du deck et la fiche : posé sur l'avatar, il était trop
+                    petit et rogné par le bord de l'en-tête. */}
+                <View style={styles.headerNameRow}>
+                  <Text style={styles.headerName} numberOfLines={1}>
+                    {name ?? 'Discussion'}
+                  </Text>
+                  {otherVerified && <VerifiedBadge size={17} />}
+                </View>
                 {otherTyping ? (
                   <View style={styles.headerPresence}>
                     <Text style={[styles.headerPresenceText, styles.headerTyping]} numberOfLines={1}>

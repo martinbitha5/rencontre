@@ -49,6 +49,31 @@ export function DrcFlag({ width = 30 }: { width?: number }) {
   );
 }
 
+// Drapeau du Congo-Brazzaville : diagonale verte, jaune, rouge.
+export function CongoFlag({ width = 30 }: { width?: number }) {
+  const height = width * 0.667;
+  const band = {
+    position: 'absolute' as const,
+    left: -width / 2,
+    width: width * 2,
+    transform: [{ rotate: '-34deg' }],
+  };
+  const yellowH = height * 0.36;
+  return (
+    <View
+      style={[
+        styles.flag,
+        { width, height, borderRadius: Math.max(2, width * 0.08), backgroundColor: '#dc241f' },
+      ]}
+    >
+      <View style={[band, { top: -height * 0.82, height: height * 1.32, backgroundColor: '#009543' }]} />
+      <View
+        style={[band, { top: (height - yellowH) / 2, height: yellowH, backgroundColor: '#fbde4a' }]}
+      />
+    </View>
+  );
+}
+
 // Drapeau + mention du pays, pour les en-têtes de paiement.
 export function LocalBadge({ width = 26 }: { width?: number }) {
   return (
@@ -90,6 +115,15 @@ const OPERATOR_BRANDS = {
     background: '#ffffff',
     bordered: true,
     inset: 0.12,
+  },
+  // MTN (Congo-Brazzaville) : logo de 2022, ovale noir et sigle noir
+  // (MTN_2022_logo.svg, Wikimedia Commons, domaine public), posé sur le jaune
+  // MTN comme la marque l'affiche elle-même. Logo 2:1, d'où la marge.
+  mtn: {
+    source: require('../../assets/images/operators/mtn.png'),
+    background: '#ffcb05',
+    bordered: false,
+    inset: 0.1,
   },
 } as const;
 

@@ -383,16 +383,9 @@ export default function Scan() {
                       : 'Une page de paiement s’ouvre. Tu y règles l’entrée par Airtel Money, Orange Money ou M-Pesa, puis tu reviens ici automatiquement.'}
                   </Text>
                   <View style={styles.webPayMethods}>
-                    {operatorsFor(outcome.currency).map((op) =>
-                      op.id === 'mtn' ? (
-                        // Pas encore de logo MTN dans les assets : pastille texte.
-                        <View key={op.id} style={styles.cardChip}>
-                          <Text style={styles.cardChipText}>MTN MoMo</Text>
-                        </View>
-                      ) : (
-                        <OperatorLogo key={op.id} id={op.id as OperatorBrandId} size={34} />
-                      ),
-                    )}
+                    {operatorsFor(outcome.currency).map((op) => (
+                      <OperatorLogo key={op.id} id={op.id as OperatorBrandId} size={34} />
+                    ))}
                   </View>
                 </View>
 

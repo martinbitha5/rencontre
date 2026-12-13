@@ -40,6 +40,8 @@ export const COIN_ON_GOLD = '#4A2A00';
 export const ECONOMY_DEFAULTS = {
   like_back_cost: 400,
   dm_cost: 200,
+  // Rewind : liker un profil qu'on a recalé (migration 106).
+  rewind_cost: 100,
   free_dm_quota: 5,
   incognito_cost: 0,
   // Filtres premium : débit à l'activation, désactiver est gratuit.
@@ -91,6 +93,9 @@ export interface CoinPack {
   price: string;
   priceCdfLabel: string;
   priceCdf: number;
+  // Prix Mobile Money au Congo-Brazzaville, en FCFA : copie de la grille XAF
+  // de pawapay-checkout, qui seule fait foi.
+  priceXaf: number;
   tag?: string;
   // Pièces périssables : elles expirent après N jours et sont dépensées en
   // premier. La durée fait foi côté serveur (economy_config.pack_prestige_days).
@@ -102,19 +107,21 @@ export const COIN_PACKS: CoinPack[] = [
     id: 'decouverte',
     name: 'Découverte',
     icon: 'compass',
-    coins: 800,
-    price: '1,79 $',
-    priceCdfLabel: '4 500 CDF',
-    priceCdf: 4500,
+    coins: 1000,
+    price: '1,99 $',
+    priceCdfLabel: '4 779 CDF',
+    priceCdf: 4779,
+    priceXaf: 1195,
   },
   {
     id: 'elan',
     name: 'Élan',
     icon: 'bolt',
     coins: 3000,
-    price: '5,49 $',
-    priceCdfLabel: '13 300 CDF',
-    priceCdf: 13300,
+    price: '4,99 $',
+    priceCdfLabel: '11 500 CDF',
+    priceCdf: 11500,
+    priceXaf: 2875,
     tag: 'Populaire',
   },
   {
@@ -123,8 +130,9 @@ export const COIN_PACKS: CoinPack[] = [
     icon: 'rocket',
     coins: 6500,
     price: '8,99 $',
-    priceCdfLabel: '22 200 CDF',
-    priceCdf: 22200,
+    priceCdfLabel: '20 000 CDF',
+    priceCdf: 20000,
+    priceXaf: 5000,
     tag: 'Meilleure offre',
   },
   {
@@ -132,9 +140,10 @@ export const COIN_PACKS: CoinPack[] = [
     name: 'Prestige',
     icon: 'crown',
     coins: 20000,
-    price: '17,99 $',
-    priceCdfLabel: '44 300 CDF',
-    priceCdf: 44300,
+    price: '15,99 $',
+    priceCdfLabel: '35 000 CDF',
+    priceCdf: 35000,
+    priceXaf: 8750,
     tag: 'Le plus avantageux',
     validityDays: 30,
   },
@@ -146,21 +155,22 @@ export const COIN_PACKS: CoinPack[] = [
 
 // Abonnement Incognito : le profil sort du fil Rencontres. Vendu au mois,
 // pas en pièces — c'est un droit dans le temps, pas une consommation.
-// Grille positionnée sous le concurrent local, comme les packs, et calée de la
-// même façon pour absorber les 3 % de commission MultiPay (elle rend
-// 107 500 / 172 000 / 279 000 CDF nets).
+// Grille CDF du 10/12/2026 : 22 500 / 46 000 / 60 000 CDF.
 export interface IncognitoPlan {
   id: string;
   months: number;
   price: string;
   priceCdfLabel: string;
   priceCdf: number;
+  // Prix Mobile Money au Congo-Brazzaville, en FCFA : copie de la grille XAF
+  // de pawapay-checkout, qui seule fait foi.
+  priceXaf: number;
 }
 
 export const INCOGNITO_PLANS: IncognitoPlan[] = [
-  { id: '3m', months: 3, price: '44,99 $', priceCdfLabel: '110 900 CDF', priceCdf: 110900 },
-  { id: '6m', months: 6, price: '71,99 $', priceCdfLabel: '177 400 CDF', priceCdf: 177400 },
-  { id: '12m', months: 12, price: '116,99 $', priceCdfLabel: '287 700 CDF', priceCdf: 287700 },
+  { id: '3m', months: 3, price: '9,99 $', priceCdfLabel: '22 500 CDF', priceCdf: 22500, priceXaf: 5625 },
+  { id: '6m', months: 6, price: '19,99 $', priceCdfLabel: '46 000 CDF', priceCdf: 46000, priceXaf: 11500 },
+  { id: '12m', months: 12, price: '26,99 $', priceCdfLabel: '60 000 CDF', priceCdf: 60000, priceXaf: 15000 },
 ];
 
 // Économie par rapport au tarif mensuel du plus court forfait. Calculée, pas
@@ -180,6 +190,9 @@ export interface Purchase {
   price: string;
   priceCdfLabel: string;
   priceCdf: number;
+  // Prix Mobile Money au Congo-Brazzaville, en FCFA : copie de la grille XAF
+  // de pawapay-checkout, qui seule fait foi.
+  priceXaf: number;
   icon: PackIconId;
   validityDays?: number;
 }
@@ -195,6 +208,7 @@ export function findPurchase(kind?: string, id?: string): Purchase {
       price: plan.price,
       priceCdfLabel: plan.priceCdfLabel,
       priceCdf: plan.priceCdf,
+      priceXaf: plan.priceXaf,
       icon: 'incognito',
     };
   }
@@ -207,6 +221,7 @@ export function findPurchase(kind?: string, id?: string): Purchase {
     price: pack.price,
     priceCdfLabel: pack.priceCdfLabel,
     priceCdf: pack.priceCdf,
+    priceXaf: pack.priceXaf,
     icon: pack.icon,
     validityDays: pack.validityDays,
   };
@@ -232,4 +247,43 @@ export type MobileMoneyOperator =
 // Opérateurs à montrer pour une devise donnée.
 export function operatorsFor(currency: 'CDF' | 'XAF') {
   return currency === 'XAF' ? MOBILE_MONEY_OPERATORS_CG : MOBILE_MONEY_OPERATORS;
+}
+
+// Pays du parcours Mobile Money des pièces et d'Incognito. Le serveur
+// (pawapay-checkout) déduit le pays de l'indicatif et refuse un opérateur qui
+// n'est pas celui du pays : RDC en CDF (+243), Congo-Brazzaville en XAF (+242).
+export type MobileMoneyCountry = 'CD' | 'CG';
+
+export const MOBILE_MONEY_COUNTRIES: Record<
+  MobileMoneyCountry,
+  {
+    name: string;
+    dial: string;
+    currency: 'CDF' | 'XAF';
+    // Numéro local sans l'indicatif : 9 chiffres dans les deux pays.
+    phone: RegExp;
+    placeholder: string;
+  }
+> = {
+  CD: { name: 'RDC', dial: '243', currency: 'CDF', phone: /^[89]\d{8}$/, placeholder: '81 234 5678' },
+  CG: {
+    name: 'Congo-Brazzaville',
+    dial: '242',
+    currency: 'XAF',
+    // 04 / 05 Airtel, 06 MTN, le 0 compris.
+    phone: /^0[4-6]\d{7}$/,
+    placeholder: '06 123 4567',
+  },
+};
+
+export function mobileMoneyCountry(value?: string | null): MobileMoneyCountry {
+  return value === 'CG' ? 'CG' : 'CD';
+}
+
+// Prix Mobile Money d'un achat dans la devise du pays.
+export function mobileMoneyPrice(
+  p: { priceCdfLabel: string; priceXaf: number },
+  country: MobileMoneyCountry,
+): string {
+  return country === 'CG' ? formatPrice(p.priceXaf, 'XAF') : p.priceCdfLabel;
 }

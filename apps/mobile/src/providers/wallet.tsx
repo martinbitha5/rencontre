@@ -86,6 +86,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const costs = {
     like_back_cost: wallet?.like_back_cost ?? ECONOMY_DEFAULTS.like_back_cost,
     dm_cost: wallet?.dm_cost ?? ECONOMY_DEFAULTS.dm_cost,
+    rewind_cost: wallet?.rewind_cost ?? ECONOMY_DEFAULTS.rewind_cost,
     free_dm_quota: wallet?.free_dm_quota ?? ECONOMY_DEFAULTS.free_dm_quota,
     incognito_cost: wallet?.incognito_cost ?? ECONOMY_DEFAULTS.incognito_cost,
     filter_online_cost: wallet?.filter_online_cost ?? ECONOMY_DEFAULTS.filter_online_cost,
