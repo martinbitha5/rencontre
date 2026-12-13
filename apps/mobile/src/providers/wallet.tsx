@@ -16,7 +16,7 @@ import { useAuth } from '@/providers/auth';
 import { cacheGet, cacheSet } from '@/utils/cache';
 
 // Quota de likes tel que l'app doit l'afficher (migration 102) : 25 par jour
-// pour un compte non vérifié, 100 pour un compte vérifié. Le serveur reste seul
+// pour un compte non vérifié, 200 pour un compte vérifié. Le serveur reste seul
 // juge (like_quota() côté Postgres) ; ce qui suit ne sert qu'à afficher la
 // bonne chose.
 export interface LikeQuota {

@@ -49,7 +49,7 @@ export const ECONOMY_DEFAULTS = {
 };
 
 // Likes par jour (migration 102, 09/12/2026) : 25 pour un compte NON vérifié,
-// 100 pour un compte vérifié. La limite n'est pas une offre à vendre : c'est ce
+// 200 pour un compte vérifié. La limite n'est pas une offre à vendre : c'est ce
 // qui pousse à faire vérifier son profil (moins de faux profils) et ce qui
 // garde sa valeur à un like. Ce n'est pas un coût en pièces, d'où sa place hors
 // de ECONOMY_DEFAULTS. Les valeurs qui font foi sont côté serveur

@@ -164,7 +164,7 @@ export interface Wallet {
   filter_goals_cost: number;
   filter_dm_cost: number;
   // Quota de likes du jour (migration 102) : 25 pour un compte non vérifié,
-  // 100 pour un compte vérifié. likes_unlimited ne vaut vrai que si la limite
+  // 200 pour un compte vérifié. likes_unlimited ne vaut vrai que si la limite
   // est coupée côté serveur ; daily_like_limit et likes_left sont alors null.
   likes_unlimited: boolean;
   daily_like_limit: number | null;
