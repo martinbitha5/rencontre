@@ -329,6 +329,11 @@ prochain build (écrans d'achat et d'abonnement visibles). La base garde
 avant la séquence de réactivation du §12, le déploiement du webhook et la
 validation TestFlight/Play Internal Testing.
 
+Le 13/12/2026, `PAYMENTS_ENABLED` repasse à `false` pour la première version
+de production Google Play : écrans d'achat masqués, app entièrement gratuite.
+Les écrans et la grille du 10/12/2026 restent dans le code, prêts pour le
+branchement.
+
 ### 16. Tests à effectuer après réactivation
 
 Base :
