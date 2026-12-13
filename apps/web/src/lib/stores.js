@@ -9,11 +9,17 @@
 //   android  https://play.google.com/store/apps/details?id=com.zolardc.app
 export const STORES = {
   ios: null,
-  android: null,
+  android: 'https://play.google.com/store/apps/details?id=com.zolardc.app',
 };
 
 export const SOON_NOTE = 'Disponible fin novembre, sur iPhone et Android.';
 export const LIVE_NOTE = 'Gratuit, sur iPhone et Android.';
+// Android publié le 13/12/2026, iPhone pas encore.
+export const ANDROID_NOTE = 'Gratuit, disponible sur Android. Bientôt sur iPhone.';
 
 export const storesLive = () => Boolean(STORES.ios || STORES.android);
-export const storeNote = () => (STORES.ios && STORES.android ? LIVE_NOTE : SOON_NOTE);
+export const storeNote = () => {
+  if (STORES.ios && STORES.android) return LIVE_NOTE;
+  if (STORES.android) return ANDROID_NOTE;
+  return SOON_NOTE;
+};
