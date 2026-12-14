@@ -11,6 +11,7 @@
 // (class, onclick, maxlength, value) : il traduit vers les noms React.
 import { createElement, Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { ImagePicker } from './image-picker.jsx';
 
 export const SUPABASE_URL = 'https://sbsxgwdpdjxsrxcccwno.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_m7L5upRFZXPIaBltmLIkAQ_P77Ij01u';
@@ -57,6 +58,7 @@ export const ui = {
   modal: null,
   toasts: [],
   compare: null,
+  viewer: null,          // visionneuse des photos (photo-viewer.jsx)
 };
 let version = 0;
 const listeners = new Set();
@@ -287,44 +289,7 @@ export function photoUrl(path, bucket) {
 // couverture publiée pesait 2,2 Mo pour être affichée sur 900 px de large. On
 // réduit et on réencode dans le navigateur avant l'envoi (les transformations
 // d'image de Supabase sont réservées aux offres payantes).
-const COVER_MAX_WIDTH = 1600;
-const COVER_QUALITY = 0.82;
 export const COVER_CACHE_SECONDS = '31536000'; // nom horodaté, contenu figé
-
-function poids(octets) {
-  return octets >= 1048576
-    ? (octets / 1048576).toFixed(1).replace('.', ',') + ' Mo'
-    : Math.round(octets / 1024) + ' Ko';
-}
-
-// Renvoie toujours quelque chose d'envoyable : si le navigateur ne sait pas
-// réencoder, on repart sur l'original.
-export async function prepareCover(file) {
-  const brut = { blob: file, type: file.type, ext: file.name.split('.').pop()?.toLowerCase() || 'jpg', note: '' };
-  try {
-    const bitmap = await createImageBitmap(file);
-    const ratio = Math.min(1, COVER_MAX_WIDTH / bitmap.width);
-    const width = Math.round(bitmap.width * ratio);
-    const height = Math.round(bitmap.height * ratio);
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
-    bitmap.close?.();
-    let blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', COVER_QUALITY));
-    let type = 'image/webp';
-    let ext = 'webp';
-    if (!blob) {
-      blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', COVER_QUALITY));
-      type = 'image/jpeg';
-      ext = 'jpg';
-    }
-    if (!blob || blob.size >= file.size) return brut;
-    return { blob, type, ext, note: ` Image réduite de ${poids(file.size)} à ${poids(blob.size)}.` };
-  } catch {
-    return brut;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Formats
@@ -523,14 +488,22 @@ export function Modal({ title, text, confirmLabel, danger, fields, resolve }) {
   const close = (value) => { set({ modal: null }); resolve(value); };
   useEffect(() => {
     const first = (fields || [])[0];
-    if (first) refs.current[first.name]?.focus();
+    if (first) refs.current[first.name]?.focus?.();
   }, []);
-  const confirm = () => {
+  const [busy, setBusy] = useState(false);
+  const confirm = async () => {
     const out = {};
     for (const f of fields || []) {
       const input = refs.current[f.name];
       // Champ fichier : on rend le fichier choisi (ou null).
       if (f.type === 'file') { out[f.name] = input.files[0] || null; continue; }
+      // Champ image : l'image cadrée, prête à téléverser (ou null).
+      if (f.type === 'image') {
+        setBusy(true);
+        try { out[f.name] = (await input?.result()) || null; } catch { setErr('Image illisible.'); setBusy(false); return; }
+        setBusy(false);
+        continue;
+      }
       const v = input.value.trim();
       if (f.required && !v) { setErr(`${f.label} : ce champ est obligatoire.`); return; }
       out[f.name] = v;
@@ -540,7 +513,9 @@ export function Modal({ title, text, confirmLabel, danger, fields, resolve }) {
   const body = (fields || []).map((f) => {
     const ref = (el) => { refs.current[f.name] = el; };
     let input;
-    if (f.type === 'select') {
+    if (f.type === 'image') {
+      input = h(ImagePicker, { handle: ref, aspect: f.aspect || 16 / 10, currentUrl: f.value || null });
+    } else if (f.type === 'select') {
       input = h('select', { ref, value: f.value }, ...f.options.map((o) => h('option', { value: o.value }, o.label)));
     } else if (f.type === 'textarea') {
       input = h('textarea', { ref, placeholder: f.placeholder || '', value: f.value });
@@ -558,7 +533,7 @@ export function Modal({ title, text, confirmLabel, danger, fields, resolve }) {
       h('p', { class: `msg-line err${err ? '' : ' hidden'}`, text: err }),
       h('div', { class: 'btn-row' },
         h('button', { class: 'btn ghost', onclick: () => close(null) }, 'Annuler'),
-        h('button', { class: danger ? 'btn danger' : 'btn', onclick: confirm }, confirmLabel || 'Confirmer'))));
+        h('button', { class: danger ? 'btn danger' : 'btn', onclick: confirm, disabled: busy }, confirmLabel || 'Confirmer'))));
 }
 
 export function Drawer({ head, body }) {

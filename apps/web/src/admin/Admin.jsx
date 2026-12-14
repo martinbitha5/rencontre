@@ -1,5 +1,6 @@
 // Backoffice Zola : le cadre (connexion, menu latéral, en-tête, navigation).
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { PhotoViewer } from './photo-viewer.jsx';
 import { createPortal } from 'react-dom';
 import {
   h, rpc, errText, ui, set, useUi, state, nav, supabase, isPreview, loadPreview,
@@ -313,7 +314,7 @@ export default function Admin() {
         return;
       }
       if (e.key !== 'Escape') return;
-      if (ui.modal || ui.compare) return;
+      if (ui.modal || ui.compare || ui.viewer) return;
       if (ui.drawer) closeDrawer();
       else { closeNav(); closeAccountMenu(); }
     };
@@ -348,6 +349,7 @@ export default function Admin() {
       <div id="layer"></div>
       {layer && u.drawer ? createPortal(h(Drawer, { key: u.drawerKey, ...u.drawer }), layer) : null}
       {layer && u.compare ? createPortal(h(Compare, u.compare), layer) : null}
+      {layer && u.viewer ? createPortal(h(PhotoViewer, u.viewer), layer) : null}
       {layer && u.modal ? createPortal(h(Modal, u.modal), layer) : null}
       {layer ? createPortal(u.toasts.map((t) => <div key={t.id} className={`toast${t.isError ? ' err' : ''}`}>{t.message}</div>), layer) : null}
     </>

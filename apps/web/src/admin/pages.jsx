@@ -13,6 +13,7 @@ import {
 } from './actions.jsx';
 import { paintCounts, paintVerifCount, paintMailCount, paintPartnerCount } from './counts.jsx';
 import { openEventDetail, accessOpen, priceAccepted } from './events.jsx';
+import { openPhotoViewer, photoButton } from './photo-viewer.jsx';
 
 const $ = (id) => document.getElementById(id);
 
@@ -520,8 +521,30 @@ export async function pagePhotos(root) {
     onclick: () => { state.photoFilter = value; go('photos'); },
   }, label));
 
-  const cards = data.items.map((p) => h('div', { class: 'card', style: { padding: '10px' } },
-    sharpImg(photoUrl(p.path), 280, 190, {
+  const toggleFlag = async (p) => {
+    try {
+      await rpc('admin_flag_photo', { p_photo_id: p.id, p_status: p.status === 'flagged' ? 'approved' : 'flagged' });
+      toast(p.status === 'flagged' ? 'Photo validée.' : 'Photo signalée.');
+      go('photos');
+      return true;
+    } catch (e) { toast(errText(e), true); return false; }
+  };
+  // Toutes les photos de la page dans la visionneuse, avec leurs actions.
+  const viewerItems = data.items.map((p) => ({
+    url: photoUrl(p.path),
+    title: p.display_name || 'Sans nom',
+    sub: [p.age ? `${p.age} ans` : '', `ajoutée ${ago(p.created_at)}`, p.status === 'flagged' ? 'signalée' : ''].filter(Boolean).join(' · '),
+    actions: [
+      { label: 'Fiche', run: () => { openUser(p.user_id); return true; } },
+      { label: p.status === 'flagged' ? 'Valider' : 'Signaler', run: () => toggleFlag(p) },
+      { label: 'Supprimer', cls: 'danger', run: () => new Promise((res) => {
+        actDeletePhoto(p.id, () => { go('photos'); res(true); }).then(() => res(false));
+      }) },
+    ],
+  }));
+
+  const cards = data.items.map((p, i) => h('div', { class: 'card', style: { padding: '10px' } },
+    photoButton(photoUrl(p.path), 280, 190, () => openPhotoViewer(viewerItems, i), {
       style: { width: '100%', height: '190px', objectFit: 'cover', borderRadius: '10px', background: '#f7e4ee' },
     }),
     h('div', { style: { marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
@@ -533,21 +556,12 @@ export async function pagePhotos(root) {
     h('div', { class: 'hint', style: { marginTop: '2px' }, text: `Ajoutée ${ago(p.created_at)}` }),
     h('div', { class: 'btn-row', style: { marginTop: '10px' } },
       h('button', { class: 'btn ghost sm', onclick: () => openUser(p.user_id) }, 'Fiche'),
-      h('button', {
-        class: 'btn ghost sm',
-        onclick: async () => {
-          try {
-            await rpc('admin_flag_photo', { p_photo_id: p.id, p_status: p.status === 'flagged' ? 'approved' : 'flagged' });
-            toast(p.status === 'flagged' ? 'Photo validée.' : 'Photo signalée.');
-            go('photos');
-          } catch (e) { toast(errText(e), true); }
-        },
-      }, p.status === 'flagged' ? 'Valider' : 'Signaler'),
+      h('button', { class: 'btn ghost sm', onclick: () => toggleFlag(p) }, p.status === 'flagged' ? 'Valider' : 'Signaler'),
       h('button', { class: 'btn danger sm', onclick: () => actDeletePhoto(p.id, () => go('photos')) }, 'Supprimer'))));
 
   root.append(
     h('p', { class: 'page-intro' },
-      "Les photos les plus récentes en premier. Marquez « signalée » ce qui demande un deuxième avis, supprimez ce qui viole les règles. La suppression retire aussi le fichier du stockage."),
+      "Les photos les plus récentes en premier. Cliquez sur une photo pour la voir entière, en grand. Marquez « signalée » ce qui demande un deuxième avis, supprimez ce qui viole les règles. La suppression retire aussi le fichier du stockage."),
     h('div', { class: 'chips' }, ...chips),
     h('p', { class: 'hint', style: { marginBottom: '12px' } }, `${data.total} photo(s)`),
     data.items.length

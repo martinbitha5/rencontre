@@ -61,7 +61,15 @@ Object.assign(PREVIEW, {
       { action: 'review_verification', actor: 'equipe@zola-rdc.com', created_at: ago(7), target_name: 'Grace M.', target_user_id: 'u0', reason: null, metadata: { approved: true } },
     ],
   },
-  admin_list_photos: { total: 0, items: [] },
+  // Photos fictives : images du site, pour essayer la visionneuse.
+  admin_list_photos: {
+    total: 4,
+    items: ['profil', 'match', 'soiree', 'intentions'].map((n, i) => ({
+      id: `ph${i}`, user_id: `u${i}`, path: `${location.origin}/img/scene-${n}-928.webp`,
+      display_name: people[i][0], age: people[i][1], status: i === 1 ? 'flagged' : 'approved',
+      is_banned: false, open_reports: i === 1 ? 1 : 0, created_at: ago(5 * i + 2),
+    })),
+  },
   admin_list_admins: [
     { user_id: 'a1', email: 'equipe@zola-rdc.com', full_name: 'Équipe Zola', role: 'owner', is_active: true, last_sign_in_at: ago(1) },
   ],

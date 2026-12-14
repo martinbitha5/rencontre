@@ -2,9 +2,10 @@
 // Partagées entre le tiroir profil, les signalements et les listes.
 import {
   h, rpc, ask, toast, errText, fmtDate, fmtFull, ago, num, pill, avatar, sharpImg, photoUrl,
-  actionGroup, openDrawer, closeDrawer, go, state, isAdminPlus, supabase, prepareCover,
+  actionGroup, openDrawer, closeDrawer, go, state, isAdminPlus, supabase,
   COVER_CACHE_SECONDS, REASONS, STATUSES, SEVERITIES, RESOLUTIONS,
 } from './core.jsx';
+import { openPhotoViewer, photoButton } from './photo-viewer.jsx';
 
 // Écrans de l'app qu'un bouton peut ouvrir (routes expo-router).
 export const TEAM_CTA_SCREENS = [
@@ -20,10 +21,10 @@ export const TEAM_CTA_SCREENS = [
 ];
 
 // Dépose l'image d'une offre dans le stockage public « blog » (dossier
-// offers/), allégée comme une couverture d'article. Renvoie son URL publique.
-export async function uploadOfferImage(file) {
-  if (!file) return null;
-  const img = await prepareCover(file);
+// offers/). `img` vient du sélecteur d'image, déjà cadrée en 16:10 et
+// allégée. Renvoie son URL publique.
+export async function uploadOfferImage(img) {
+  if (!img) return null;
   const path = `offers/${Date.now()}.${img.ext}`;
   const { error } = await supabase.storage.from('blog').upload(path, img.blob, {
     contentType: img.type,
@@ -143,7 +144,7 @@ export async function actTeamMessage(userId, after) {
         { value: 'no', label: 'Non, juste dans l’app' },
       ] },
       { name: 'offerTitle', label: 'Titre de l’offre (facultatif : rempli, le message ouvre un écran dédié)', placeholder: 'Ex. Ton entrée offerte ce samedi' },
-      { name: 'offerImage', label: 'Image de l’offre (facultatif)', type: 'file' },
+      { name: 'offerImage', label: 'Image de l’offre (facultatif, cadrée comme dans l’app)', type: 'image', aspect: 16 / 10 },
       { name: 'cta', label: 'Bouton d’action (facultatif)', type: 'select', options: [
         { value: '', label: 'Pas de bouton' },
         ...TEAM_CTA_SCREENS.map((s) => ({ value: s.value, label: `Écran de l’app : ${s.label}` })),
@@ -396,8 +397,15 @@ export async function openUser(userId, fromReportId) {
     h('h2', { text: `Photos (${d.photos.length})` }),
     d.photos.length
       ? h('div', { class: 'photo-strip', style: { marginTop: '12px' } },
-          ...d.photos.map((ph) => h('div', { class: 'photo-thumb' },
-            sharpImg(photoUrl(ph.path), 88, 110),
+          ...d.photos.map((ph, i) => h('div', { class: 'photo-thumb' },
+            photoButton(photoUrl(ph.path), 88, 110, () => openPhotoViewer(d.photos.map((x, j) => ({
+              url: photoUrl(x.path),
+              title: p.display_name || 'Sans nom',
+              sub: `Photo ${j + 1} du profil`,
+              actions: [{ label: 'Supprimer', cls: 'danger', run: () => new Promise((res) => {
+                actDeletePhoto(x.id, () => { reload(); res(true); }).then(() => res(false));
+              }) }],
+            })), i)),
             h('button', { onclick: () => actDeletePhoto(ph.id, reload) }, 'Supprimer'))))
       : h('p', { class: 'hint', style: { marginTop: '8px' } }, 'Aucune photo.'));
 

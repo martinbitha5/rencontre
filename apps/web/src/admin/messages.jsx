@@ -13,6 +13,7 @@ import {
   h, rpc, ask, toast, errText, fmtFull, num, pill, empty, go, isAdminPlus,
 } from './core.jsx';
 import { TEAM_CTA_SCREENS, uploadOfferImage } from './actions.jsx';
+import { ImagePicker } from './image-picker.jsx';
 
 // Bouton et date de fin d'un message, dans la liste.
 function teamMessageExtras(m) {
@@ -76,7 +77,6 @@ function Composer() {
         p_offer_title: offer ? title : null,
         p_offer_image_url: null,
       },
-      image: offer ? offerImage.current.files[0] || null : null,
     };
   };
 
@@ -100,7 +100,8 @@ function Composer() {
     });
     if (!v) return;
     try {
-      if (form.image) extra.p_offer_image_url = await uploadOfferImage(form.image);
+      const image = offer ? await offerImage.current.result() : null;
+      if (image) extra.p_offer_image_url = await uploadOfferImage(image);
       const r = await rpc('admin_send_team_message', {
         p_user_id: null,
         p_body: text,
@@ -131,7 +132,10 @@ function Composer() {
         h('option', { value: 'offer' }, 'Offre : ouvre un écran dédié dans l’app'))),
       h('div', { style: { display: offer ? '' : 'none' } },
         row('Titre de l’offre', h('input', { ref: offerTitle, type: 'text', maxlength: 80, placeholder: 'Ex. Entrée offerte ce samedi' })),
-        row('Image de l’offre (facultatif, JPEG, PNG ou WebP)', h('input', { ref: offerImage, type: 'file', accept: 'image/jpeg,image/png,image/webp' }))),
+        row('Image de l’offre (facultatif)', h(ImagePicker, {
+          handle: offerImage, aspect: 16 / 10,
+          hint: 'Cadrée comme dans l’app : la carte de l’offre affiche exactement ce cadre.',
+        }))),
       row(offer ? 'Bouton d’action sur l’écran de l’offre (facultatif)' : 'Bouton sous le message (facultatif)',
         h('select', {
           value: kind,

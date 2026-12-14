@@ -1,8 +1,9 @@
 // Backoffice Zola : articles du blog.
 import { useRef, useState } from 'react';
 import {
-  h, toast, ago, pill, empty, openDrawer, closeDrawer, go, supabase, prepareCover, COVER_CACHE_SECONDS,
+  h, toast, ago, pill, empty, openDrawer, closeDrawer, go, supabase, COVER_CACHE_SECONDS,
 } from './core.jsx';
+import { ImagePicker } from './image-picker.jsx';
 
 function slugify(text) {
   return text.toLowerCase()
@@ -58,9 +59,10 @@ function PostEditor({ initial }) {
     let cover_url = cur?.cover_url ?? null;
     let savedNote = '';
     try {
-      const file = cover.current.files[0];
-      if (file) {
-        const img = await prepareCover(file);
+      // undefined : couverture gardée ; null : retirée ; objet : nouvelle image.
+      const img = await cover.current.result();
+      if (img === null) cover_url = null;
+      if (img) {
         const path = `covers/${Date.now()}.${img.ext}`;
         const { error } = await supabase.storage.from('blog').upload(path, img.blob, {
           contentType: img.type,
@@ -109,8 +111,10 @@ function PostEditor({ initial }) {
     h('label', { class: 'field', style: { marginTop: '12px' } }, 'Extrait'),
     h('input', { ref: excerpt, type: 'text', maxlength: '400', value: initial?.excerpt || '' }),
     h('label', { class: 'field', style: { marginTop: '12px' } }, 'Image de couverture'),
-    h('input', { ref: cover, type: 'file', accept: 'image/jpeg,image/png,image/webp' }),
-    initial?.cover_url ? h('img', { src: initial.cover_url, style: { maxWidth: '220px', borderRadius: '10px', marginTop: '8px', display: 'block' } }) : null,
+    h(ImagePicker, {
+      handle: cover, aspect: 16 / 10, currentUrl: initial?.cover_url || null,
+      hint: 'Format 16:10, celui des cartes du blog. Sur la page de l’article, le haut et le bas sont légèrement rognés.',
+    }),
     h('label', { class: 'field', style: { marginTop: '12px' } }, "Texte de l'article"),
     h('textarea', { ref: content, value: initial?.content || '', style: { minHeight: '320px', fontFamily: 'Consolas, monospace', fontSize: '.85rem' } }),
     h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '12px', fontWeight: '600' } },

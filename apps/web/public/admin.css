@@ -1042,3 +1042,74 @@ body.nav-open .nav-backdrop { display: block; }
   .mx-subject h1 { font-size: 1.12rem; }
   .mx-composer-foot .btn-row { width: 100%; }
 }
+
+/* ---------------------------------------------------------------------------
+   Sélecteur d'image (image-picker.jsx) : aperçu au format exact, cadrage,
+   glisser-déposer et collage.
+   ------------------------------------------------------------------------- */
+.ip { display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
+.ip-drop {
+  width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; padding: 16px; text-align: center; cursor: pointer;
+  background: #fafbfc; color: var(--muted); font: inherit; font-size: .85rem;
+  border: 2px dashed #d0d5dd; border-radius: 14px; transition: border-color .15s, background .15s;
+}
+.ip-drop b { color: var(--heading); font-size: .95rem; }
+.ip-drop:hover, .ip-drop:focus-visible { border-color: var(--accent); background: var(--accent-soft); outline: none; }
+.ip-drop.over, .ip-frame.over { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 4px var(--accent-ring); }
+.ip-icon { color: var(--accent); display: flex; margin-bottom: 4px; }
+.ip-small { font-size: .75rem; color: var(--faint); }
+.ip-frame {
+  position: relative; width: 100%; overflow: hidden; border-radius: 14px;
+  background: #eceef2; border: 2px solid transparent; touch-action: none; user-select: none;
+}
+.ip-frame.edit { cursor: grab; border-color: var(--line); }
+.ip-frame.edit:active { cursor: grabbing; }
+.ip-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ip-src { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; pointer-events: none; }
+/* Repères des tiers, pour placer un visage ou un titre. */
+.ip-grid {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.55) calc(33.33% - .5px), rgba(255,255,255,.55) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.55) calc(66.66% - .5px), rgba(255,255,255,.55) calc(66.66% + .5px), transparent calc(66.66% + .5px)),
+    linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255,255,255,.55) calc(33.33% - .5px), rgba(255,255,255,.55) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.55) calc(66.66% - .5px), rgba(255,255,255,.55) calc(66.66% + .5px), transparent calc(66.66% + .5px));
+  opacity: 0; transition: opacity .15s;
+}
+.ip-frame.edit:hover .ip-grid, .ip-frame.edit:active .ip-grid { opacity: 1; }
+.ip-badge {
+  position: absolute; left: 10px; top: 10px; padding: 3px 9px; border-radius: 99px;
+  background: rgba(13,15,20,.65); color: #fff; font-size: .72rem; font-weight: 600;
+}
+.ip-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ip-zoom-label { font-size: .8rem; font-weight: 600; color: var(--muted); }
+.ip-zoom { flex: 1; min-width: 120px; accent-color: var(--accent); }
+
+/* Visionneuse des photos des membres : plein écran, zoom, flèches. */
+.pv-wrap {
+  position: fixed; inset: 0; z-index: 56; background: rgba(8,10,14,.92);
+  display: flex; flex-direction: column; color: #fff;
+}
+.pv-top, .pv-bottom { display: flex; align-items: center; gap: 12px; padding: 12px 18px; flex-wrap: wrap; }
+.pv-top { justify-content: space-between; }
+.pv-title { display: flex; align-items: baseline; gap: 10px; }
+.pv-title b { font-size: 1rem; }
+.pv-muted { color: rgba(255,255,255,.65); font-size: .82rem; }
+.pv-close { background: none; border: 0; color: #fff; font-size: 2rem; line-height: 1; cursor: pointer; padding: 0 6px; }
+.pv-main { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 64px; }
+.pv-main .cmp-stage { width: 100%; height: 100%; }
+/* Photo entière, quelle que soit sa forme : l'image remplit la scène et object-fit la contient. */
+.pv-main .cmp-stage { position: relative; }
+.pv-main .cmp-stage img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; }
+.pv-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 1.6rem; cursor: pointer;
+}
+.pv-nav:hover { background: rgba(255,255,255,.26); }
+.pv-nav.prev { left: 12px; }
+.pv-nav.next { right: 12px; }
+.pv-bottom { justify-content: space-between; }
+.pv-bottom .btn.ghost { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.25); }
+.pv-bottom .btn.danger { background: rgba(217,45,32,.18); color: #fff; border-color: rgba(217,45,32,.6); }
+.photo-open { cursor: zoom-in; display: block; padding: 0; border: 0; background: none; width: 100%; }
+.photo-thumb .photo-open { position: static; background: none; color: inherit; padding: 0; border-radius: 8px; width: auto; }
+.photo-open:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; border-radius: 10px; }
