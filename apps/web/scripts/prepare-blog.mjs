@@ -12,7 +12,7 @@
 // Ces deux dossiers sont produits à chaque construction et ne sont pas
 // suivis par git.
 import { createHash } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { marked } from 'marked';
 import sanitizeHtml from 'sanitize-html';
@@ -49,9 +49,16 @@ async function getPosts() {
 async function coverSet(url) {
   if (!url) return null;
   const src = encodeURI(url);
-  const res = await fetch(src);
-  if (!res.ok) throw new Error('Couverture introuvable : ' + src);
-  const input = Buffer.from(await res.arrayBuffer());
+  // Une image du site lui-même (zola-rdc.com/img/...) est lue dans public/ :
+  // elle est livrée avec le site, inutile de la retélécharger.
+  const own = url.match(/^https:\/\/zola-rdc\.com(\/img\/[a-z0-9/_.-]+)$/i);
+  let input;
+  if (own) input = readFileSync('public' + own[1]);
+  else {
+    const res = await fetch(src);
+    if (!res.ok) throw new Error('Couverture introuvable : ' + src);
+    input = Buffer.from(await res.arrayBuffer());
+  }
   const upright = await sharp(input).rotate().toBuffer({ resolveWithObject: true });
   const width = upright.info.width;
   const id = createHash('sha1').update(src).digest('hex').slice(0, 10);
