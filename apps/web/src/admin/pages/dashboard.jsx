@@ -1,54 +1,112 @@
 // Backoffice Zola : Accueil (tableau de bord).
-import { useEffect, useState } from 'react';
-import {
-  h, rpc, ask, toast, errText, fmtDate, fmtFull, ago, num, pill, avatar, sharpImg, photoUrl, empty,
-  actionGroup, openDrawer, closeDrawer, go, state, set, isOwner, isAdminPlus, supabase, isPreview,
-  statCard, sectionHead, ICONS, iconSvg, csvCell, downloadText, toLocalInput,
-  REASONS, STATUSES, SEVERITIES, RESOLUTIONS, AUDIT_LABELS,
-} from '../core.jsx';
-import {
-  openUser, openConversation, openReport, actDeletePhoto, actGrantIncognito, incognitoActive,
-} from '../actions.jsx';
-import { paintCounts, paintVerifCount, paintMailCount, paintPartnerCount } from '../counts.jsx';
-import { openEventDetail, accessOpen, priceAccepted } from '../events.jsx';
-import { openPhotoViewer, photoButton } from '../photo-viewer.jsx';
+import { useState } from 'react';
+import { h, rpc, num, go, state, pageActions } from '../core.jsx';
+import { kpiStrip, blockHead } from '../ui.jsx';
+import { paintCounts, paintVerifCount, paintMailCount } from '../counts.jsx';
 
-const $ = (id) => document.getElementById(id);
+const dayLong = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+const asDate = (day) => new Date(`${day}T12:00:00`);
+const dayShort = (day) => `${day.slice(8)}/${day.slice(5, 7)}`;
+const plural = (n, one, many) => `${num(n)} ${n > 1 ? many : one}`;
 
-function barChart(series, key, label) {
-  const max = Math.max(1, ...series.map((d) => d[key]));
-  const total = series.reduce((t, d) => t + (Number(d[key]) || 0), 0);
-  return h('div', { class: 'card' },
-    h('div', { class: 'chart-head' },
-      h('div', {},
-        h('h2', { text: label }),
-        h('p', { class: 'hint' }, '14 derniers jours')),
-      h('div', { class: 'chart-total' }, num(total), h('small', {}, 'au total'))),
-    h('div', { class: 'bars' }, ...series.map((d) => h('div', {
-      class: 'b',
-      title: `${d.day} : ${d[key]}`,
-      style: { height: `${Math.round((d[key] / max) * 100)}%` },
-    }, d[key] ? h('span', { text: String(d[key]) }) : null))),
-    h('div', { class: 'bars-x' }, ...series.map((d, i) => h('div', {
-      text: i % 3 === 0 ? d.day.slice(8) + '/' + d.day.slice(5, 7) : '',
-    }))));
+// Ancienneté en heures, lisible : « 5 h », « 3 j ».
+const hoursLabel = (hrs) => (hrs >= 48 ? `${Math.round(hrs / 24)} j` : `${hrs} h`);
+
+// ---------------------------------------------------------------------------
+// Courbes des 14 derniers jours : inscriptions (accent) et signalements (gris)
+// sur un même axe. Le survol d'un jour affiche ses deux valeurs.
+// ---------------------------------------------------------------------------
+
+const LINES = [
+  { key: 'signups', label: 'Inscriptions', one: 'inscription', many: 'inscriptions' },
+  { key: 'reports', label: 'Signalements', one: 'signalement', many: 'signalements' },
+];
+
+function niceMax(v) {
+  if (v <= 4) return 4;
+  const step = 10 ** Math.floor(Math.log10(v));
+  return Math.ceil(v / step) * step;
 }
 
-// Une file de travail : son nombre, ce qu'il veut dire, et un clic pour
-// l'ouvrir. Une file vide passe au vert et ne réclame plus d'attention.
-const QUEUE_ICONS = { safety: 'shield', reports: 'flag', verifications: 'check', photos: 'photo', mail: 'mail' };
+function LineChart({ series }) {
+  const [hover, setHover] = useState(null);
+  const n = series.length;
+  const top = niceMax(Math.max(0, ...series.flatMap((d) => LINES.map((l) => Number(d[l.key]) || 0))));
+  const x = (i) => (n > 1 ? (i / (n - 1)) * 100 : 50);
+  const y = (v) => 100 - ((Number(v) || 0) / top) * 100;
+  const paths = LINES.map((l) => `<path class="ln ln-${l.key}" vector-effect="non-scaling-stroke" d="${
+    series.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(d[l.key]).toFixed(2)}`).join(' ')}"/>`).join('');
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>`;
+  const tip = (d) => `${dayLong.format(asDate(d.day))} : ${LINES.map((l) => plural(Number(d[l.key]) || 0, l.one, l.many)).join(', ')}`;
+  const cur = hover !== null ? series[hover] : null;
 
-function queueTile({ label, value, sub, page, tone }) {
-  const n = Number(value) || 0;
-  return h('button', {
-    type: 'button',
-    class: `queue${n ? ` ${tone || 'blue'}` : ' done'}`,
-    onclick: () => go(page),
+  return h('div', { class: 'lc' },
+    h('div', { class: 'lc-plot' },
+      h('div', { class: 'lc-grid' },
+        ...[top, top / 2, 0].map((v) => h('div', { class: 'lc-gl' }, h('span', { text: num(v) })))),
+      h('div', { class: 'lc-svg', svg }),
+      cur ? h('div', { class: 'lc-rule', style: { left: `${x(hover)}%` } }) : null,
+      cur ? LINES.map((l) => h('span', {
+        key: l.key, class: `lc-dot lc-${l.key}`, style: { left: `${x(hover)}%`, top: `${y(cur[l.key])}%` },
+      })) : null,
+      cur ? h('div', {
+        class: `lc-tip${x(hover) > 60 ? ' left' : ''}`, style: { left: `${x(hover)}%` },
+      },
+      h('div', { class: 'lc-tip-d', text: dayLong.format(asDate(cur.day)) }),
+      ...LINES.map((l) => h('div', { class: 'lc-tip-r' },
+        h('i', { class: `lc-sw lc-${l.key}` }), h('span', { text: l.label }), h('b', { text: num(cur[l.key]) })))) : null,
+      h('div', { class: 'lc-hit', onMouseLeave: () => setHover(null) },
+        ...series.map((d, i) => h('div', {
+          key: d.day, title: tip(d), 'aria-label': tip(d), tabIndex: 0, role: 'img',
+          onMouseEnter: () => setHover(i), onFocus: () => setHover(i), onBlur: () => setHover(null),
+        })))),
+    h('div', { class: 'lc-x' },
+      ...series.map((d, i) => (i % 3 === (n - 1) % 3 ? h('span', {
+        key: d.day, style: { left: `${x(i)}%` }, class: i === n - 1 ? 'last' : (i === 0 ? 'first' : undefined), text: dayShort(d.day),
+      }) : null))));
+}
+
+function chartCard(series) {
+  const totals = LINES.map((l) => series.reduce((t, d) => t + (Number(d[l.key]) || 0), 0));
+  return h('div', { class: 'card chart' },
+    blockHead('14 derniers jours', h('div', { class: 'lc-legend' },
+      ...LINES.map((l, i) => h('span', {},
+        h('i', { class: `lc-sw lc-${l.key}` }), `${l.label} `, h('b', { text: num(totals[i]) }))))),
+    series.length ? h(LineChart, { series }) : h('div', { class: 'empty', text: 'Pas encore de données.' }));
+}
+
+// ---------------------------------------------------------------------------
+// « À traiter » : une ligne par file, de la plus urgente à la moins urgente.
+// ---------------------------------------------------------------------------
+
+function queueRow({ id, label, count, tone, oldest, detail }) {
+  const n = Number(count) || 0;
+  return h('tr', {
+    key: id, class: `clickable${n ? '' : ' zero'}`, tabIndex: 0, role: 'link',
+    onclick: () => go(id), onkeydown: (e) => { if (e.key === 'Enter') go(id); },
   },
-    h('span', { class: 'q-icon', svg: iconSvg(ICONS[QUEUE_ICONS[page]] || ICONS.list) }),
-    h('span', { class: 'q-label', text: label }),
-    h('span', { class: 'q-value', text: num(n) }),
-    h('span', { class: 'q-sub', text: n ? sub : 'Rien en attente' }));
+  h('td', { class: 'q-name' },
+    h('span', { class: `q-dot ${n ? tone : 'none'}` }),
+    h('span', { text: label })),
+  h('td', { class: 'num q-count', 'data-l': 'Ouverts', text: num(n) }),
+  h('td', { class: 'num q-old', 'data-l': 'Plus ancien', text: n && oldest ? oldest : '' }),
+  h('td', { class: 'q-detail', 'data-l': 'Détail', title: n ? detail : undefined, text: n ? detail : 'Rien en attente' }),
+  h('td', { class: 'q-go', 'aria-hidden': 'true', text: '›' }));
+}
+
+function todoCard(rows, waiting) {
+  return h('div', { class: 'card todo' },
+    blockHead('À traiter', waiting
+      ? h('span', { class: 'hint', text: plural(waiting, 'dossier ouvert', 'dossiers ouverts') })
+      : null),
+    waiting
+      ? h('div', { class: 'table-wrap' },
+        h('table', {},
+          h('thead', {}, h('tr', {},
+            h('th', { text: 'File' }), h('th', { class: 'num', text: 'Ouverts' }),
+            h('th', { class: 'num', text: 'Plus ancien' }), h('th', { text: 'Détail' }), h('th', {}))),
+          h('tbody', {}, ...rows.map(queueRow))))
+      : h('p', { class: 'todo-none' }, h('span', { class: 'q-dot ok' }), 'Rien à traiter : toutes les files sont vides.'));
 }
 
 export async function pageDashboard(root) {
@@ -63,51 +121,69 @@ export async function pageDashboard(root) {
   paintVerifCount();
   paintMailCount();
 
+  pageActions(h('button', { key: 'audit', class: 'btn ghost sm', type: 'button', onclick: () => go('audit') }, 'Journal des actions'));
+
   const open = d.reports.pending + d.reports.in_review;
   const waiting = d.safety.csae_open + open + (verif?.pending || 0) + d.safety.photos_flagged + (mail?.new || 0);
+  const critical = d.reports.critical_open || 0;
 
-  root.append(
-    sectionHead('À traiter', waiting
-      ? 'Les files de travail, de la plus urgente à la moins urgente. Un clic ouvre la file.'
-      : 'Toutes les files sont vides. Rien ne vous attend.'),
-    h('div', { class: 'queues' },
-      queueTile({ label: 'Sécurité des enfants', value: d.safety.csae_open, sub: "Mineur suspecté, à traiter dans l'heure", page: 'safety', tone: 'red' }),
-      queueTile({
-        label: 'Signalements', value: open, page: 'reports', tone: 'orange',
-        sub: d.reports.oldest_pending_hours ? `Le plus ancien attend depuis ${d.reports.oldest_pending_hours} h` : 'En attente de décision',
-      }),
-      queueTile({ label: 'Vérifications', value: verif?.pending, sub: 'Selfies à comparer aux photos', page: 'verifications', tone: 'blue' }),
-      queueTile({ label: 'Photos', value: d.safety.photos_flagged, sub: 'Signalées par des membres', page: 'photos', tone: 'orange' }),
-      queueTile({
-        label: 'Courrier', value: mail?.new, page: 'mail', tone: mail?.securite_new ? 'red' : 'blue',
-        sub: mail?.securite_new ? `Dont ${mail.securite_new} sur securite@` : 'Messages non traités',
-      })),
+  // Le dossier mineur passe toujours en tête ; ensuite les files non vides.
+  const queues = [
+    { id: 'safety', label: 'Sécurité des enfants', count: d.safety.csae_open, tone: 'red', detail: "Mineur suspecté : à traiter dans l'heure" },
+    {
+      id: 'reports', label: 'Signalements', count: open, tone: critical ? 'red' : 'orange',
+      oldest: d.reports.oldest_pending_hours ? hoursLabel(d.reports.oldest_pending_hours) : null,
+      detail: [
+        critical ? plural(critical, 'critique', 'critiques') : null,
+        `${num(d.reports.pending)} en attente`,
+        d.reports.in_review ? `${num(d.reports.in_review)} en cours` : null,
+      ].filter(Boolean).join(' · '),
+    },
+    { id: 'verifications', label: 'Vérifications', count: verif?.pending, tone: 'orange', detail: 'Selfies à comparer aux photos' },
+    { id: 'photos', label: 'Photos', count: d.safety.photos_flagged, tone: 'orange', detail: 'Signalées par des membres' },
+    {
+      id: 'mail', label: 'Courrier', count: mail?.new, tone: mail?.securite_new ? 'red' : 'orange',
+      detail: mail?.securite_new ? `Dont ${num(mail.securite_new)} sur securite@` : 'Messages non traités',
+    },
+  ];
+  const [first, ...rest] = queues;
+  const rows = [first, ...rest.filter((q) => Number(q.count) > 0), ...rest.filter((q) => !(Number(q.count) > 0))];
 
-    sectionHead('Communauté'),
-    h('div', { class: 'grid k4' },
-      statCard('Comptes', num(d.users.total), `${num(d.users.onboarded)} profils complets`, null, 'users'),
-      statCard('Actifs sur 24 h', num(d.users.active_24h), `${num(d.users.new_24h)} inscription(s) aujourd'hui`, null, 'pulse'),
-      statCard("Liste d'attente", wait ? num(wait.total) : '…', wait ? `${num(wait.week)} cette semaine` : 'Indisponible', null, 'list'),
-      statCard('Soirées ouvertes', num(d.activity.events_active), 'En ce moment', null, 'calendar')),
-    h('div', { class: 'grid k2', style: { marginTop: '14px' } },
-      barChart(d.series, 'signups', 'Inscriptions'),
-      barChart(d.series, 'reports', 'Signalements')),
+  root.append(h('div', { class: 'dash' },
+    kpiStrip([
+      { label: 'Comptes', value: num(d.users.total), sub: `${num(d.users.onboarded)} profils complets`, onclick: () => go('users') },
+      {
+        label: "Inscrits aujourd'hui", value: num(d.users.new_24h),
+        sub: d.users.new_7d !== undefined ? `${num(d.users.new_7d)} sur 7 jours` : null,
+      },
+      { label: 'Actifs sur 24 h', value: num(d.users.active_24h) },
+      { label: 'Matchs sur 24 h', value: num(d.activity.matches_24h) },
+      { label: 'Messages sur 24 h', value: num(d.activity.messages_24h) },
+      {
+        label: "Liste d'attente", value: wait ? num(wait.total) : '—',
+        sub: wait ? `${num(wait.week)} cette semaine` : 'Indisponible', onclick: () => go('waitlist'),
+      },
+      { label: 'Soirées ouvertes', value: num(d.activity.events_active), onclick: () => go('events') },
+    ]),
 
-    sectionHead('Activité et modération'),
-    h('div', { class: 'grid k2' },
+    h('div', { class: 'dash-row' },
+      todoCard(rows, waiting),
+      chartCard(d.series || [])),
+
+    h('div', { class: 'grid k2 dash-row' },
       h('div', { class: 'card' },
-        h('h2', { text: 'Dernières 24 heures' }),
-        h('dl', { class: 'kv stats', style: { marginTop: '10px' } },
-          h('dt', {}, 'Swipes'), h('dd', { text: num(d.activity.swipes_24h) }),
-          h('dt', {}, 'Matchs'), h('dd', { text: num(d.activity.matches_24h) }),
-          h('dt', {}, 'Messages'), h('dd', { text: num(d.activity.messages_24h) }),
-          h('dt', {}, 'Photos en ligne'), h('dd', { text: num(d.activity.photos_total) }))),
+        blockHead('Activité'),
+        h('dl', { class: 'kv stats' },
+          h('dt', {}, 'Swipes sur 24 h'), h('dd', { text: num(d.activity.swipes_24h) }),
+          h('dt', {}, 'Photos en ligne'), h('dd', { text: num(d.activity.photos_total) }),
+          d.reports.actioned_7d !== undefined ? h('dt', {}, 'Signalements traités sur 7 jours') : null,
+          d.reports.actioned_7d !== undefined ? h('dd', { text: num(d.reports.actioned_7d) }) : null)),
       h('div', { class: 'card' },
-        h('h2', { text: 'Sanctions' }),
-        h('dl', { class: 'kv stats', style: { marginTop: '10px' } },
+        blockHead('Sanctions'),
+        h('dl', { class: 'kv stats' },
           h('dt', {}, 'Bannissements sur 7 jours'), h('dd', { text: num(d.safety.bans_7d) }),
           h('dt', {}, 'Avertissements sur 7 jours'), h('dd', { text: num(d.safety.warnings_7d) }),
-          h('dt', {}, 'Blocages entre membres, 7 jours'), h('dd', { text: num(d.safety.blocks_7d) }),
+          h('dt', {}, 'Blocages entre membres sur 7 jours'), h('dd', { text: num(d.safety.blocks_7d) }),
           h('dt', {}, 'Comptes bannis'), h('dd', { text: num(d.users.banned) }),
-          h('dt', {}, 'Comptes masqués'), h('dd', { text: num(d.users.shadowbanned) })))));
+          h('dt', {}, 'Comptes masqués'), h('dd', { text: num(d.users.shadowbanned) }))))));
 }

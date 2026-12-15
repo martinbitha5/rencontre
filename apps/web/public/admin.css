@@ -741,17 +741,6 @@ body.nav-open .nav-backdrop { display: block; }
   .page-head h1 { font-size: 1.15rem; }
   .ph-tabs { gap: 18px; margin-top: 10px; }
   .page { padding: 14px 14px 70px; }
-  /* Files de travail : une ligne par file, icône, intitulé, nombre à droite. */
-  .queues { grid-template-columns: 1fr; gap: 8px; }
-  .queue {
-    grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto;
-    align-items: center; column-gap: 12px; padding: 12px 14px;
-  }
-  .queue .q-icon { grid-column: 1; grid-row: 1 / span 2; width: 36px; height: 36px; }
-  .queue .q-label { grid-column: 2; grid-row: 1; font-weight: 600; color: var(--heading); }
-  .queue .q-sub { grid-column: 2; grid-row: 2; margin: 1px 0 0; padding: 0; border: 0; }
-  .queue .q-sub::before { display: none; }
-  .queue .q-value { grid-column: 3; grid-row: 1 / span 2; font-size: 1.5rem; margin: 0; }
   .tb-urgent { height: 32px; padding: 0 10px; font-size: .74rem; }
   .drawer-body { padding: 16px 14px 60px; }
   .drawer-head { padding: 14px 14px; }
@@ -824,8 +813,6 @@ body.nav-open .nav-backdrop { display: block; }
   .modal .btn-row { flex-wrap: wrap; }
   .toast { bottom: max(16px, env(safe-area-inset-bottom)); }
   .photo-thumb img { width: 74px; height: 94px; }
-  .bars { height: 100px; gap: 3px; background-size: auto; }
-  .bars .b span { display: none; }
 }
 
 /* Petit téléphone : le titre de la page passe avant le bouton Actualiser

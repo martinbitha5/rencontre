@@ -298,7 +298,7 @@ function Shell() {
             </nav>
           ) : null}
         </div>
-        <main className="page" id="page-root" key={u.contentKey}>{u.content}</main>
+        <main className="page" id="page-root" key={u.contentKey}>{Array.isArray(u.content) ? u.content.map((n, i) => <Fragment key={i}>{n}</Fragment>) : u.content}</main>
       </div>
     </div>
   );

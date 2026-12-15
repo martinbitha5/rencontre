@@ -1,66 +1,112 @@
 /* Backoffice Zola : styles propres à la zone « dashboard ». Les variables
    (couleurs, rayons, police) viennent de /admin.css. */
 
-/* Files de travail : la première chose qu'on voit en arrivant */
-.queues { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.queue {
-  display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto auto;
-  align-items: start; column-gap: 12px; text-align: left;
-  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 16px 16px 14px; cursor: pointer; position: relative; overflow: hidden;
-  box-shadow: var(--shadow-xs);
-  transition: border-color .12s ease, box-shadow .12s ease, transform .12s ease;
-}
-.queue:hover { border-color: #d4d4d8; box-shadow: var(--shadow-sm); transform: translateY(-1px); }
-.queue .q-icon {
-  grid-column: 2; grid-row: 1 / span 2;
-  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
-  background: #f4f4f5; color: var(--muted);
-}
-.queue .q-icon svg { width: 17px; height: 17px; }
-.queue .q-label { grid-column: 1; font-size: .8rem; font-weight: 500; color: var(--muted); }
-.queue .q-value {
-  grid-column: 1; font-size: 1.75rem; font-weight: 700; letter-spacing: -.025em;
-  color: var(--heading); line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums;
-}
-.queue .q-sub {
-  grid-column: 1 / -1; font-size: .76rem; color: var(--muted); margin-top: 10px;
-  padding-top: 10px; border-top: 1px solid var(--line-soft);
-  display: flex; align-items: center; gap: 6px;
-}
-.queue .q-sub::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: 0 0 6px; }
-.queue.red { border-color: var(--danger-line); background: linear-gradient(180deg, #fff 0%, #fff8f7 100%); }
-.queue.red .q-icon { background: var(--danger-soft); color: var(--danger); }
-.queue.red .q-value { color: var(--danger); }
-.queue.red .q-sub::before { background: var(--danger); }
-.queue.orange .q-icon { background: var(--warn-soft); color: #dc6803; }
-.queue.orange .q-sub::before { background: #f79009; }
-.queue.blue .q-icon { background: var(--accent-soft); color: var(--accent); }
-.queue.blue .q-sub::before { background: var(--accent); }
-.queue.done .q-icon { background: var(--ok-soft); color: var(--ok); }
-.queue.done .q-value { color: #a1a1aa; }
-.queue.done .q-sub { color: var(--ok); font-weight: 500; }
-.queue.done .q-sub::before { background: #17b26a; }
+.dash-row { margin-top: 16px; }
+.dash > .dash-row:not(.grid) { display: grid; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.dash > .grid.dash-row { align-items: start; }
+.dash > .dash-row > .card { margin-top: 0; }
 
-/* Histogrammes du tableau de bord */
-.chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.chart-total { font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; color: var(--heading); font-variant-numeric: tabular-nums; line-height: 1.1; text-align: right; }
-.chart-total small { display: block; font-size: .72rem; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-top: 3px; }
-.bars {
-  display: flex; align-items: flex-end; gap: 6px; height: 140px; margin-top: 22px;
-  padding-top: 4px;
-  background: repeating-linear-gradient(to top, var(--line-soft) 0 1px, transparent 1px 35px);
-  border-bottom: 1px solid var(--line);
+/* Bande d'indicateurs : filets entre lignes quand elle passe sur plusieurs
+   rangs (le dernier rang est rogné par le overflow du conteneur). */
+.dash .kpis .kpi { border-bottom: 1px solid var(--line-soft); margin-bottom: -1px; margin-right: -1px; }
+
+/* « À traiter » : une ligne par file */
+.todo .block-head .hint { font-size: .8rem; color: var(--muted); }
+.todo td { height: 42px; padding-top: 0; padding-bottom: 0; }
+.todo td.q-name { font-weight: 500; color: var(--heading); white-space: nowrap; }
+.todo td.q-name > span:last-child { vertical-align: middle; }
+.todo td.q-count { font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+.todo td.q-old { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.todo td.q-old:empty::after { content: "—"; color: var(--faint); }
+.todo td.q-detail { color: var(--muted); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
+.todo td.q-go { width: 28px; color: var(--faint); font-size: 1.1rem; text-align: right; }
+.todo tr.zero td.q-name, .todo tr.zero td.q-count { color: var(--muted); font-weight: 400; }
+.todo tr.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.q-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: 10px; vertical-align: middle; background: var(--faint);
 }
-.bars .b {
-  flex: 1; background: linear-gradient(180deg, #ff5c97 0%, var(--accent) 100%);
-  border-radius: 4px 4px 0 0; min-height: 2px; position: relative;
-  transition: filter .12s ease;
+.q-dot.red { background: var(--danger); }
+.q-dot.orange { background: #f79009; }
+.q-dot.ok { background: #17b26a; }
+.q-dot.none { background: #d4d4d8; }
+.todo-none { display: flex; align-items: center; font-size: .86rem; color: var(--muted); padding: 6px 0 2px; }
+
+/* Courbes : inscriptions (accent) et signalements (gris) */
+.lc-legend { display: flex; gap: 16px; font-size: .8rem; color: var(--muted); }
+.lc-legend b { color: var(--heading); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lc-sw { display: inline-block; width: 10px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 6px; }
+.lc-sw.lc-signups { background: var(--accent); }
+.lc-sw.lc-reports { background: #a1a1aa; }
+
+.lc { padding-left: 26px; }
+.lc-plot { position: relative; height: 168px; margin-top: 6px; }
+.lc-grid { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.lc-gl { position: relative; border-top: 1px solid var(--line-soft); height: 0; }
+.lc-gl:last-child { border-top-color: var(--line); }
+.lc-gl span {
+  position: absolute; right: calc(100% + 8px); top: -.55em; font-size: .68rem; line-height: 1;
+  color: var(--faint); font-variant-numeric: tabular-nums;
 }
-.bars .b:hover { filter: brightness(.9); }
-.bars .b span {
-  position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
-  font-size: .66rem; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums;
+.lc-svg, .lc-svg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.lc-svg .ln { fill: none; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+.lc-svg .ln-signups { stroke: var(--accent); }
+.lc-svg .ln-reports { stroke: #a1a1aa; }
+.lc-rule { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed #d4d4d8; pointer-events: none; }
+.lc-dot {
+  position: absolute; width: 8px; height: 8px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: #fff; border: 2px solid; pointer-events: none;
 }
-.bars-x { display: flex; gap: 6px; margin-top: 7px; }
-.bars-x div { flex: 1; text-align: center; font-size: .66rem; color: var(--faint); font-variant-numeric: tabular-nums; }
+.lc-dot.lc-signups { border-color: var(--accent); }
+.lc-dot.lc-reports { border-color: #a1a1aa; }
+.lc-tip {
+  position: absolute; top: 0; transform: translateX(10px); pointer-events: none; z-index: 2;
+  background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
+  font-size: .76rem; min-width: 150px; white-space: nowrap;
+}
+.lc-tip.left { transform: translateX(calc(-100% - 10px)); }
+.lc-tip-d { color: var(--muted); margin-bottom: 4px; }
+.lc-tip-r { display: flex; align-items: center; gap: 0; color: var(--heading); }
+.lc-tip-r span { flex: 1; }
+.lc-tip-r b { font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 14px; }
+.lc-hit { position: absolute; inset: 0 -8px; display: flex; }
+.lc-hit > div { flex: 1; cursor: default; outline: none; }
+.lc-x { position: relative; height: 18px; margin-top: 6px; }
+.lc-x span {
+  position: absolute; top: 0; transform: translateX(-50%);
+  font-size: .68rem; color: var(--faint); font-variant-numeric: tabular-nums;
+}
+.lc-x span.first { transform: none; }
+.lc-x span.last { transform: translateX(-100%); }
+
+@media (max-width: 1100px) {
+  .dash > .dash-row:not(.grid) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Téléphone : chaque file tient sur une ou deux lignes, sans carte dans la
+   carte (le tableau devient une pile, voir admin.css). */
+@media (max-width: 760px) {
+  .dash .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash .kpi { padding: 12px 14px; }
+  .dash .kpi .value { font-size: 1.3rem; }
+  .chart .block-head { flex-wrap: wrap; row-gap: 6px; }
+  .chart .block-head h2 { white-space: nowrap; }
+  .lc-legend { gap: 12px; }
+  .lc-plot { height: 140px; }
+
+  .todo .table-wrap tr {
+    grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px;
+    padding: 11px 0; align-items: center;
+  }
+  .todo .table-wrap tbody tr:first-child { padding-top: 2px; }
+  .todo td { height: auto; }
+  .todo td::before { display: none; }
+  .todo td.q-name { grid-column: 1; grid-row: 1; display: block; white-space: normal; }
+  .todo td.q-count { grid-column: 2; grid-row: 1; align-items: flex-end; font-size: 1rem; }
+  .todo td.q-detail { grid-column: 1 / -1; grid-row: 2; padding-left: 18px; font-size: .78rem; display: block; white-space: normal; max-width: none; }
+  .todo td.q-old { grid-column: 1 / -1; grid-row: 3; padding-left: 18px; font-size: .78rem; display: block; text-align: left; }
+  .todo td.q-old:not(:empty)::before { display: inline; content: "Plus ancien : "; font-size: inherit; color: var(--muted); }
+  .todo td.q-old:empty { display: none; }
+  .todo td.q-go { display: none; }
+}
