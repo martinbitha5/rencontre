@@ -15,8 +15,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
-  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -131,11 +129,10 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
     [top, onSwipe, translateX, leaving, decision, pop],
   );
 
-  // Envol de la carte, lancé par les boutons, en trois temps pour qu'on voie
-  // la décision : le tampon et la teinte paraissent aussitôt avec un rebond
-  // pendant que la carte bascule à peine, un court arrêt pour lire le tampon,
-  // puis l'envol (à droite pour un Like, à gauche pour un Passer). Un Passer
-  // reste plus sobre : moins de bascule, pause plus courte, sortie plus vive.
+  // Envol de la carte, lancé par les boutons, d'un seul geste continu : le
+  // tampon et la teinte paraissent dès l'appui, avec un rebond, pendant que
+  // la carte part en accélérant (à droite pour un Like, à gauche pour un
+  // Passer). Pas de temps d'arrêt. Un Passer est un peu plus vif.
   // Avec « réduire les animations », la carte part simplement, tampon visible.
   const swipeOut = useCallback(
     (liked: boolean) => {
@@ -152,19 +149,10 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
         return;
       }
       pop.set(withSpring(1, { damping: liked ? 9 : 14, stiffness: 340, mass: 0.7 }));
-      translateX.set(withSequence(
-        withTiming(dir * width * (liked ? 0.08 : 0.05), {
-          duration: 120,
-          easing: Easing.out(Easing.quad),
-        }),
-        withDelay(
-          liked ? 110 : 50,
-          withTiming(exit, {
-            duration: liked ? 320 : 260,
-            easing: Easing.in(Easing.cubic),
-          }, done),
-        ),
-      ));
+      translateX.set(withTiming(exit, {
+        duration: liked ? 380 : 330,
+        easing: Easing.bezier(0.45, 0, 0.75, 0.5),
+      }, done));
     },
     [top, width, translateX, leaving, decision, pop, reduceMotion, finishSwipe],
   );
