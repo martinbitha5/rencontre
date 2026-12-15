@@ -78,7 +78,10 @@ export const state = {
   page: 'dashboard',
   dashboard: null,
   reportFilter: { status: 'open', severity: null, reason: null, search: '' },
-  userFilter: { filter: 'all', search: '' },
+  userFilter: {
+    filter: 'all', search: '',
+    gender: null, country: null, cityId: null, age: null, goal: null, verified: null,
+  },
   photoFilter: null,
   verifFilter: 'pending',
   partnerFilter: 'pending',

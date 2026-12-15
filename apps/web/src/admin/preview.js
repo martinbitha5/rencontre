@@ -96,7 +96,17 @@ const allUsers = PREVIEW.admin_list_users.items;
 const allReports = PREVIEW.admin_list_reports.items;
 PREVIEW.admin_list_users = ({ p_search } = {}) => {
   const items = allUsers.filter((u) => match(p_search, u.display_name, u.public_id, u.city));
-  return { total: items.length, items: structuredClone(items) };
+  const count = (key) => items.reduce((o, u) => { const k = key(u) ?? 'none'; o[k] = (o[k] || 0) + 1; return o; }, {});
+  const byCity = count((u) => u.city);
+  return {
+    total: items.length,
+    items: structuredClone(items),
+    by_gender: count((u) => u.gender),
+    by_goal: { relation_serieuse: 3, amitie: 2, none: items.length - 5 > 0 ? items.length - 5 : 0 },
+    by_age: count((u) => (u.age < 25 ? '18-24' : u.age < 35 ? '25-34' : '35-44')),
+    by_city: Object.entries(byCity).map(([name, n], i) => ({ city_id: i + 1, name, country: 'CD', n })),
+    cities: Object.keys(byCity).map((name, i) => ({ id: i + 1, name, country: 'CD' })),
+  };
 };
 PREVIEW.admin_list_reports = ({ p_search } = {}) => {
   const items = allReports.filter((r) => match(p_search, r.reported.display_name));

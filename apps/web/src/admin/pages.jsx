@@ -211,6 +211,21 @@ export async function pageSafety(root) {
       h('div', { style: { marginTop: '12px' } }, done.length ? reportTable(done) : empty('Aucun dossier clos.'))));
 }
 
+// Tranches d'âge du filtre Utilisateurs : [âge min, âge max], bornes incluses.
+// Les clés doivent rester celles que renvoie by_age (migration 109).
+const AGE_BANDS = {
+  '18-24': [18, 24], '25-34': [25, 34], '35-44': [35, 44], '45-54': [45, 54], '55+': [55, null],
+};
+// Mêmes intentions que l'app (apps/mobile/src/profileOptions.ts).
+const GOAL_LABELS = {
+  relation_serieuse: 'Relation sérieuse',
+  mariage: 'Mariage',
+  amitie: 'Amitié',
+  rien_de_serieux: 'Rien de sérieux',
+  je_me_laisse_surprendre: 'Je me laisse surprendre',
+  none: 'Non renseignée',
+};
+
 export async function pageUsers(root) {
   const f = state.userFilter;
 
@@ -228,9 +243,79 @@ export async function pageUsers(root) {
     onclick: () => { f.filter = value; go('users'); },
   }, label));
 
+  const [ageMin, ageMax] = AGE_BANDS[f.age] || [null, null];
   const data = await rpc('admin_list_users', {
     p_search: f.search || null, p_filter: f.filter, p_limit: 100, p_offset: 0,
+    p_gender: f.gender, p_country: f.country, p_city_id: f.cityId,
+    p_age_min: ageMin, p_age_max: ageMax, p_goal: f.goal, p_verified: f.verified,
   });
+
+  // Un changement de filtre recharge la page : la base refait le compte.
+  const setF = (patch) => { Object.assign(f, patch); go('users'); };
+  const sel = (label, value, options, onPick) => h('div', {},
+    h('label', { class: 'field', text: label }),
+    h('select', { onchange: (e) => onPick(e.target.value === '' ? null : e.target.value) },
+      ...options.map(([v, l]) => h('option', { value: v ?? '', selected: String(value ?? '') === String(v ?? '') }, l))));
+
+  const cities = (data.cities || []).filter((c) => !f.country || c.country === f.country);
+  const filtersOn = f.gender || f.country || f.cityId != null || f.age || f.goal || f.verified != null;
+  const filters = h('div', { class: 'card users-filters' },
+    h('div', { class: 'form-row', style: { marginBottom: '0' } },
+      sel('Sexe', f.gender, [[null, 'Tous'], ['homme', 'Hommes'], ['femme', 'Femmes'], ['none', 'Non renseigné']],
+        (v) => setF({ gender: v })),
+      sel('Pays', f.country, [[null, 'Tous'], ['CD', 'RDC'], ['CG', 'Congo-Brazzaville']],
+        (v) => setF({ country: v, cityId: null })),
+      sel('Ville', f.cityId, [[null, 'Toutes'], ...cities.map((c) => [c.id, c.name]), [-1, 'Non renseignée']],
+        (v) => setF({ cityId: v == null ? null : Number(v) })),
+      sel('Âge', f.age, [[null, 'Tous'], ...Object.keys(AGE_BANDS).map((k) => [k, `${k} ans`])],
+        (v) => setF({ age: v })),
+      sel('Intention', f.goal, [[null, 'Toutes'], ...Object.entries(GOAL_LABELS)],
+        (v) => setF({ goal: v })),
+      sel('Vérifié', f.verified == null ? null : String(f.verified), [[null, 'Tous'], ['true', 'Vérifiés'], ['false', 'Non vérifiés']],
+        (v) => setF({ verified: v == null ? null : v === 'true' })),
+      filtersOn ? h('div', { style: { flex: '0 0 auto', minWidth: '0' } },
+        h('button', {
+          class: 'btn ghost',
+          onclick: () => setF({ gender: null, country: null, cityId: null, age: null, goal: null, verified: null }),
+        }, 'Effacer les filtres')) : null));
+
+  // Répartition des comptes filtrés : un clic sur une ligne applique le filtre.
+  const g = data.by_gender || {};
+  const total = Number(data.total) || 0;
+  const pct = (n) => (total ? `${Math.round((n / total) * 100)} % des comptes` : null);
+  const stats = h('div', { class: 'grid k4', style: { marginBottom: '14px' } },
+    statCard('Comptes', num(total), filtersOn || f.filter !== 'all' || f.search ? 'avec ces filtres' : 'au total', null, 'users'),
+    statCard('Hommes', num(g.homme || 0), pct(g.homme || 0)),
+    statCard('Femmes', num(g.femme || 0), pct(g.femme || 0)),
+    statCard('Sexe non renseigné', num(g.none || 0)));
+
+  const breakdown = (title, rows, onPick) => h('div', { class: 'card' },
+    h('h2', { text: title }),
+    rows.length
+      ? h('div', { class: 'breakdown' }, ...rows.map((r) => h('button', {
+          type: 'button', class: 'bd-row', onclick: () => onPick(r.key),
+        },
+          h('span', { class: 'bd-label', text: r.label }),
+          h('span', { class: 'bd-bar' }, h('i', { style: { width: `${total ? Math.max(2, Math.round((r.n / total) * 100)) : 0}%` } })),
+          h('span', { class: 'bd-n', text: num(r.n) }))))
+      : empty('Aucun compte.'));
+
+  const COUNTRY = { CD: 'RDC', CG: 'Congo' };
+  const cityRows = (data.by_city || []).map((c) => ({
+    key: c.city_id ?? -1,
+    label: c.name ? `${c.name}${f.country ? '' : ` (${COUNTRY[c.country] || c.country})`}` : 'Non renseignée',
+    n: c.n,
+  }));
+  const ageOrder = [...Object.keys(AGE_BANDS), 'none'];
+  const ageRows = ageOrder.filter((k) => data.by_age?.[k])
+    .map((k) => ({ key: k === 'none' ? null : k, label: k === 'none' ? 'Non renseigné' : `${k} ans`, n: data.by_age[k] }));
+  const goalRows = Object.entries(data.by_goal || {}).sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => ({ key: k, label: GOAL_LABELS[k] || (k === 'none' ? 'Non renseignée' : k), n }));
+
+  const charts = h('div', { class: 'grid k3', style: { marginBottom: '14px' } },
+    breakdown('Par ville', cityRows, (k) => setF({ cityId: k })),
+    breakdown("Par tranche d'âge", ageRows, (k) => setF({ age: k })),
+    breakdown('Par intention', goalRows, (k) => setF({ goal: k })));
 
   const rows = data.items.map((u) => h('tr', { class: 'clickable', onclick: () => openUser(u.user_id) },
     h('td', { 'data-l': 'Compte' }, h('div', { class: 'who-cell' }, avatar(u.photo),
@@ -252,9 +337,13 @@ export async function pageUsers(root) {
     h('p', { class: 'page-intro' },
       "Recherchez un compte, ouvrez sa fiche, agissez. La fiche réunit l'identité, les photos, l'activité, les signalements reçus et tout l'historique de modération."),
     h('div', { class: 'chips' }, ...chips),
+    filters,
+    stats,
+    charts,
     h('div', { class: 'form-row' },
       h('div', { class: 'hint', style: { flex: '1', textAlign: 'right' } },
-        f.search ? `${data.total} compte(s) pour « ${f.search} »` : `${data.total} compte(s)`)),
+        (f.search ? `${data.total} compte(s) pour « ${f.search} »` : `${data.total} compte(s)`)
+        + (data.total > data.items.length ? ` · les ${data.items.length} plus récents affichés` : ''))),
     h('div', { class: 'card' },
       data.items.length
         ? h('div', { class: 'table-wrap' }, h('table', {},
