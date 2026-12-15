@@ -4,8 +4,9 @@ import {
   h, rpc, ask, toast, errText, fmtDate, fmtFull, ago, num, pill, avatar, sharpImg, photoUrl, empty,
   actionGroup, openDrawer, closeDrawer, go, state, set, isOwner, isAdminPlus, supabase, isPreview,
   statCard, sectionHead, ICONS, iconSvg, csvCell, downloadText, toLocalInput,
-  REASONS, STATUSES, SEVERITIES, RESOLUTIONS, AUDIT_LABELS,
+  REASONS, STATUSES, SEVERITIES, RESOLUTIONS, AUDIT_LABELS, pageActions,
 } from '../core.jsx';
+import { kpiStrip, listFoot } from '../ui.jsx';
 import {
   openUser, openConversation, openReport, actDeletePhoto, actGrantIncognito, incognitoActive,
 } from '../actions.jsx';
@@ -56,34 +57,35 @@ export async function pageWaitlist(root) {
   };
 
   const rows = items.map((w) => h('tr', {},
-    h('td', { 'data-l': 'Adresse' }, h('b', { text: w.email })),
-    h('td', { 'data-l': 'Téléphone' }, w.platform ? pill(PLATFORM_LABEL[w.platform], 'grey') : h('span', { class: 'hint', text: 'Non précisé' })),
-    h('td', { 'data-l': 'Inscrit le', class: 'hint', text: fmtFull(w.created_at) }),
+    h('td', { 'data-l': 'Adresse' }, h('span', { class: 'wl-mail', text: w.email })),
+    h('td', { 'data-l': 'Téléphone' }, w.platform ? PLATFORM_LABEL[w.platform] : h('span', { class: 'hint', text: 'Non précisé' })),
+    h('td', { 'data-l': 'Inscrit le', class: 'hint nowrap', text: fmtFull(w.created_at) }),
     h('td', { 'data-l': 'Confirmation' }, w.welcome_sent_at ? pill('Envoyée', 'green') : pill('Non envoyée', 'grey')),
     h('td', { 'data-l': 'Prévenu' }, w.notified_at ? pill(`le ${fmtDate(w.notified_at)}`, 'green') : pill('Pas encore', 'orange')),
-    h('td', {}, isAdminPlus()
+    h('td', { class: 'row-act' }, isAdminPlus()
       ? h('button', { class: 'btn danger sm', onclick: () => remove(w) }, 'Retirer')
       : '')));
 
+  pageActions(
+    h('button', { class: 'btn ghost', onclick: copyEmails, disabled: !items.length }, 'Copier les adresses'),
+    h('button', { class: 'btn', onclick: exportCsv, disabled: !items.length }, 'Exporter CSV'));
+
   root.append(
-    h('p', { class: 'page-intro' },
-      "Les personnes qui ont laissé leur adresse sur le site pour être prévenues de la sortie de l'application. Une adresse par personne, jamais de doublon. Chacune reçoit un e-mail de confirmation à l'inscription (Brevo). Le jour du lancement : exporter la liste, envoyer un seul e-mail avec les liens des stores, puis supprimer les adresses, comme promis sur le site."),
-    h('div', { class: 'grid k4' },
-      h('div', { class: 'stat' }, h('div', { class: 'label kicker', text: 'Inscrits' }), h('div', { class: 'value', text: num(data.total) })),
-      h('div', { class: 'stat' }, h('div', { class: 'label kicker', text: '7 derniers jours' }), h('div', { class: 'value', text: num(data.week) })),
-      h('div', { class: 'stat' }, h('div', { class: 'label kicker', text: 'iPhone' }), h('div', { class: 'value', text: num(ios) })),
-      h('div', { class: 'stat' }, h('div', { class: 'label kicker', text: 'Android' }), h('div', { class: 'value', text: num(android) }))),
-    h('div', { class: 'card' },
-      h('div', { class: 'btn-row', style: { marginBottom: items.length ? '16px' : '0' } },
-        h('button', { class: 'btn sm', onclick: exportCsv, disabled: !items.length }, 'Exporter en CSV'),
-        h('button', { class: 'btn ghost sm', onclick: copyEmails, disabled: !items.length }, 'Copier les adresses')),
-      items.length
-        ? h('div', { class: 'table-wrap' }, h('table', {},
-            h('thead', {}, h('tr', {},
-              h('th', {}, 'Adresse'), h('th', {}, 'Téléphone'), h('th', {}, 'Inscrit le'),
-              h('th', {}, 'Confirmation'), h('th', {}, 'Prévenu'), h('th', {}))),
-            h('tbody', {}, ...rows)))
-        : empty("Personne pour le moment. Le formulaire est en bas de la page d'accueil du site.")));
+    kpiStrip([
+      { label: 'Inscrits', value: num(data.total) },
+      { label: '7 derniers jours', value: num(data.week) },
+      { label: 'iPhone', value: num(ios) },
+      { label: 'Android', value: num(android) },
+    ]),
+    h('p', { class: 'hint wl-rule', text: 'Jour du lancement : un seul e-mail avec les liens des stores, puis suppression des adresses, comme promis sur le site.' }),
+    items.length
+      ? h('div', { class: 'table-wrap' }, h('table', { class: 'wl-table' },
+          h('thead', {}, h('tr', {},
+            h('th', {}, 'Adresse'), h('th', {}, 'Téléphone'), h('th', {}, 'Inscrit le'),
+            h('th', {}, 'Confirmation'), h('th', {}, 'Prévenu'), h('th', {}))),
+          h('tbody', {}, ...rows)))
+      : h('div', { class: 'card' }, empty("Personne pour le moment. Le formulaire est en bas de la page d'accueil du site.")),
+    items.length ? listFoot(`${num(items.length)} adresse${items.length > 1 ? 's' : ''}`) : null);
 }
 
 // ---------------------------------------------------------------------------

@@ -1,2 +1,59 @@
 /* Backoffice Zola : styles propres à la zone « settings » (administrateurs,
    journal, économie, guide). Les variables viennent de /admin.css. */
+
+/* Tableaux denses de la zone : lignes de 40–44 px, chiffres tabulaires. */
+.st-table td { height: 42px; padding-top: 6px; padding-bottom: 6px; }
+.st-table td.num, .st-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.st-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st-row-act { text-align: right; width: 1%; white-space: nowrap; }
+.st-row-act .btn-row { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
+.st-rule { margin-bottom: 12px; }
+
+/* Administrateurs : pastille d'initiales neutre. */
+.st-initials {
+  width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%;
+  display: grid; place-items: center; background: #f4f4f5; color: #52525b;
+  font-size: .7rem; font-weight: 600;
+}
+
+/* Journal des actions : lecture façon journal. */
+.st-log td.st-when { color: var(--muted); font-size: .8rem; }
+.st-log td.st-actor { color: var(--text); font-size: .82rem; white-space: nowrap; }
+.st-log td.st-target { font-weight: 500; color: var(--heading); }
+
+/* Économie */
+.eco-pause { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: .82rem; color: var(--muted); }
+.eco-grid { margin: 16px 0; }
+.st-amount { font-weight: 600; }
+.st-amount.neg { color: var(--danger); }
+.st-amount.pos { color: var(--ok); }
+
+/* Guide de modération : un document lisible, pas une carte. */
+.st-guide { max-width: 760px; padding: 4px 0 24px; }
+.st-guide h3 {
+  font-size: .95rem; font-weight: 600; color: var(--heading); letter-spacing: -.005em;
+  margin: 28px 0 8px; padding-top: 18px; border-top: 1px solid var(--line-soft);
+}
+.st-guide h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.st-guide p, .st-guide li { font-size: .88rem; line-height: 1.6; color: #3f3f46; }
+.st-guide p + p { margin-top: 8px; }
+.st-guide ul, .st-guide ol { margin: 8px 0 8px 20px; }
+.st-guide li { margin-bottom: 6px; }
+.st-guide li b { color: var(--heading); font-weight: 600; }
+.st-guide .table-wrap { margin: 10px 0; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+.st-guide table { margin: 0; border: 0; border-radius: 0; overflow: visible; }
+.st-guide .st-table td { height: auto; padding-top: 9px; padding-bottom: 9px; vertical-align: top; line-height: 1.5; }
+
+@media (max-width: 760px) {
+  .st-table td { height: auto; }
+  .st-row-act { text-align: left; width: auto; }
+  .st-row-act .btn-row { flex-wrap: wrap; justify-content: flex-start; }
+  .st-guide .table-wrap { border: 0; background: none; }
+}
+
+/* Administrateurs : nom et adresse sur une ligne, date d'incognito aussi. */
+.st-table .who-cell .nm, .st-table .who-cell .meta { white-space: nowrap; }
+.st-table td .hint { white-space: nowrap; }
+@media (max-width: 760px) {
+  .st-table .who-cell .nm, .st-table .who-cell .meta { white-space: normal; overflow-wrap: anywhere; }
+}

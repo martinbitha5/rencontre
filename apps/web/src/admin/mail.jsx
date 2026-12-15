@@ -22,16 +22,6 @@ const MAIL_CATEGORY = {
   other: ['Autre', 'grey'],
 };
 
-// Couleur de la pastille d'initiales, par catégorie.
-const MAIL_TINT = {
-  securite: ['#fef2f2', '#dc2626'],
-  partenaires: ['#fff7ed', '#c2410c'],
-  contact: ['#eff6ff', '#2563eb'],
-  support: ['#f3f4f6', '#374151'],
-  waitlist_reply: ['#f0fdf4', '#15803d'],
-  other: ['#f3f4f6', '#374151'],
-};
-
 const MAIL_FOLDERS = [
   { key: 'inbox', label: 'À traiter', test: (m) => m.status === 'new' },
   { key: 'unread', label: 'Non lus', test: (m) => !m.read_at },
@@ -75,9 +65,9 @@ function mailWhen(v) {
   return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }).format(d);
 }
 
+// Pastille d'initiales neutre ; seule la sécurité des enfants passe en rouge.
 function mailAvatar(m, big) {
-  const [bg, fg] = MAIL_TINT[m.category] || MAIL_TINT.other;
-  return h('div', { class: `mx-avatar${big ? ' lg' : ''}`, style: { background: bg, color: fg }, text: mailInitials(m) });
+  return h('div', { class: `mx-avatar${big ? ' lg' : ''}${m.category === 'securite' ? ' alert' : ''}`, text: mailInitials(m) });
 }
 
 const FORM_FIELDS = { phone: 'Téléphone', topic: 'Sujet choisi' };

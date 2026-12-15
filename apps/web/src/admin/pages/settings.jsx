@@ -4,8 +4,9 @@ import {
   h, rpc, ask, toast, errText, fmtDate, fmtFull, ago, num, pill, avatar, sharpImg, photoUrl, empty,
   actionGroup, openDrawer, closeDrawer, go, state, set, isOwner, isAdminPlus, supabase, isPreview,
   statCard, sectionHead, ICONS, iconSvg, csvCell, downloadText, toLocalInput,
-  REASONS, STATUSES, SEVERITIES, RESOLUTIONS, AUDIT_LABELS,
+  REASONS, STATUSES, SEVERITIES, RESOLUTIONS, AUDIT_LABELS, pageActions,
 } from '../core.jsx';
+import { kpiStrip, listFoot } from '../ui.jsx';
 import {
   openUser, openConversation, openReport, actDeletePhoto, actGrantIncognito, incognitoActive,
 } from '../actions.jsx';
@@ -25,6 +26,7 @@ export async function pageEconomy(root) {
   };
 
   const CONFIG_LABELS = {
+    free_mode: 'Mode gratuit (paiement en pause)',
     like_back_cost: 'Liker en retour depuis Activité',
     dm_cost: 'Message direct après le quota gratuit',
     free_dm_quota: 'Messages directs offerts (au total)',
@@ -40,100 +42,181 @@ export async function pageEconomy(root) {
   };
 
   // Toutes les clés sont en pièces, sauf celles-ci.
-  const CONFIG_UNITS = { free_dm_quota: 'messages', pack_prestige_days: 'jours' };
+  const CONFIG_UNITS = { free_mode: '', free_dm_quota: 'messages', pack_prestige_days: 'jours' };
+  // Mode gratuit (migration 052) : la monétisation est en pause, pas supprimée.
+  const freeMode = Number(d.config.free_mode) === 1;
+  const configValue = (k, v) => (k === 'free_mode'
+    ? (Number(v) === 1 ? 'Actif' : 'Inactif')
+    : `${num(v)} ${CONFIG_UNITS[k] ?? 'pièces'}`);
 
   root.append(
-    h('p', { class: 'page-intro' },
-      "Les pièces sont la monnaie de l'application. Les prix ci-dessous s'appliquent automatiquement dans l'application."),
-    h('div', { class: 'grid k4' },
-      statCard('En circulation', num(d.totals.circulating), `${num(d.totals.wallets)} portefeuille(s)`),
-      statCard('Dépensées (30 j)', num(d.totals.spent_30d)),
-      statCard('Créditées (30 j)', num(d.totals.granted_30d)),
-      statCard('Prix du like retour', num(d.config.like_back_cost || 0), 'pièces')),
-    h('div', { class: 'grid k2', style: { marginTop: '16px' } },
+    kpiStrip([
+      { label: 'En circulation', value: num(d.totals.circulating), sub: `${num(d.totals.wallets)} portefeuille(s)` },
+      { label: 'Dépensées (30 j)', value: num(d.totals.spent_30d) },
+      { label: 'Créditées (30 j)', value: num(d.totals.granted_30d) },
+      { label: 'Prix du like retour', value: num(d.config.like_back_cost || 0), sub: 'pièces' },
+    ]),
+    freeMode
+      ? h('p', { class: 'eco-pause' }, pill('Mode gratuit', 'orange'),
+          h('span', { text: 'Monétisation en pause : tous les coûts sont à 0 pièce.' }))
+      : null,
+    h('div', { class: 'grid k2 eco-grid' },
       h('div', { class: 'card' },
         h('h2', { text: 'Répartition sur 30 jours' }),
         d.by_kind.length
-          ? h('div', { class: 'table-wrap', style: { marginTop: '10px' } }, h('table', {},
-              h('thead', {}, h('tr', {}, h('th', {}, 'Type'), h('th', {}, 'Opérations'), h('th', {}, 'Volume'))),
+          ? h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
+              h('thead', {}, h('tr', {}, h('th', {}, 'Type'), h('th', { class: 'num' }, 'Opérations'), h('th', { class: 'num' }, 'Volume'))),
               h('tbody', {}, ...d.by_kind.map((k) => h('tr', {},
                 h('td', { 'data-l': 'Type', text: KINDS[k.kind] || k.kind }),
-                h('td', { 'data-l': 'Opérations', text: num(k.count) }),
-                h('td', { 'data-l': 'Volume', text: num(k.volume) }))))))
+                h('td', { 'data-l': 'Opérations', class: 'num', text: num(k.count) }),
+                h('td', { 'data-l': 'Volume', class: 'num', text: num(k.volume) }))))))
           : empty('Aucune opération récente.')),
       h('div', { class: 'card' },
         h('h2', { text: 'Plus gros dépensiers (30 j)' }),
         d.top_spenders.length
-          ? h('div', { class: 'table-wrap', style: { marginTop: '10px' } }, h('table', {},
+          ? h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
+              h('thead', {}, h('tr', {}, h('th', {}, 'Compte'), h('th', { class: 'num' }, 'Dépensé'))),
               h('tbody', {}, ...d.top_spenders.map((s) => h('tr', { class: 'clickable', onclick: () => openUser(s.user_id) },
-                h('td', { text: s.display_name || 'Sans nom' }),
-                h('td', { text: `${num(s.spent)} pièces` }))))))
+                h('td', { 'data-l': 'Compte', text: s.display_name || 'Sans nom' }),
+                h('td', { 'data-l': 'Dépensé', class: 'num', text: `${num(s.spent)} pièces` }))))))
           : empty('Aucune dépense.'))),
     h('div', { class: 'card' },
       h('h2', { text: 'Tarifs en vigueur' }),
-      h('p', { class: 'hint' }, "Ces tarifs ne se changent pas depuis cette page : demandez au responsable technique, pour éviter toute erreur de prix."),
-      h('div', { class: 'table-wrap', style: { marginTop: '10px' } }, h('table', {},
+      h('p', { class: 'hint' }, 'Modifiables seulement par le responsable technique, pour éviter toute erreur de prix.'),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Réglage'), h('th', { class: 'num' }, 'Valeur'))),
         h('tbody', {}, ...Object.entries(d.config).map(([k, v]) => h('tr', {},
-          h('td', {}, h('b', { text: CONFIG_LABELS[k] || k })),
-          h('td', { text: `${num(v)} ${CONFIG_UNITS[k] || 'pièces'}` }))))))),
+          h('td', { 'data-l': 'Réglage', text: CONFIG_LABELS[k] || k }),
+          h('td', { 'data-l': 'Valeur', class: 'num', text: configValue(k, v) }))))))),
     h('div', { class: 'card' },
       h('h2', { text: 'Dernières transactions' }),
       d.items.length
-        ? h('div', { class: 'table-wrap', style: { marginTop: '10px' } }, h('table', {},
+        ? h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
             h('thead', {}, h('tr', {},
               h('th', {}, 'Quand'), h('th', {}, 'Compte'), h('th', {}, 'Type'),
-              h('th', {}, 'Montant'), h('th', {}, 'Solde'))),
+              h('th', { class: 'num' }, 'Montant'), h('th', { class: 'num' }, 'Solde'))),
             h('tbody', {}, ...d.items.map((t) => h('tr', { class: 'clickable', onclick: () => openUser(t.user_id) },
-              h('td', { 'data-l': 'Quand', class: 'hint', text: fmtFull(t.created_at) }),
+              h('td', { 'data-l': 'Quand', class: 'hint st-when', text: fmtFull(t.created_at) }),
               h('td', { 'data-l': 'Compte', text: t.display_name || 'Sans nom' }),
               h('td', { 'data-l': 'Type', text: KINDS[t.kind] || t.kind }),
-              h('td', { 'data-l': 'Montant', style: { color: t.amount < 0 ? '#dc2626' : '#16a34a', fontWeight: '600' }, text: `${t.amount > 0 ? '+' : ''}${num(t.amount)}` }),
-              h('td', { 'data-l': 'Solde', class: 'hint', text: num(t.balance) }))))))
+              h('td', { 'data-l': 'Montant', class: `num st-amount ${t.amount < 0 ? 'neg' : 'pos'}`, text: `${t.amount > 0 ? '+' : ''}${num(t.amount)}` }),
+              h('td', { 'data-l': 'Solde', class: 'num hint', text: num(t.balance) }))))))
         : empty('Aucune transaction.')));
 }
 
 export async function pageAudit(root) {
   const data = await rpc('admin_list_audit', { p_limit: 200, p_offset: 0, p_action: null });
+  const tone = (action) => (action.includes('ban') || action.includes('deleted') || action.includes('csae') ? 'red'
+    : action.includes('warn') ? 'orange' : 'grey');
 
   root.append(
-    h('p', { class: 'page-intro' },
-      "Tout ce que l'équipe a fait, avec la date, le motif et le nom de la personne, y compris la simple lecture d'une conversation. Cet historique ne peut être ni modifié ni effacé."),
-    h('div', { class: 'card' },
-      data.items.length
-        ? h('div', { class: 'table-wrap' }, h('table', {},
-            h('thead', {}, h('tr', {},
-              h('th', {}, 'Quand'), h('th', {}, 'Action'), h('th', {}, 'Cible'),
-              h('th', {}, 'Motif'), h('th', {}, 'Par'))),
-            h('tbody', {}, ...data.items.map((a) => h('tr', {
-              class: a.target_user_id ? 'clickable' : '',
-              onclick: () => a.target_user_id && openUser(a.target_user_id),
-            },
-              h('td', { 'data-l': 'Quand', class: 'hint', text: fmtFull(a.created_at) }),
-              h('td', { 'data-l': 'Action' }, pill(AUDIT_LABELS[a.action] || a.action,
-                a.action.includes('ban') || a.action.includes('deleted') ? 'red'
-                  : a.action.includes('csae') ? 'red'
-                  : a.action.includes('warn') ? 'orange' : 'grey')),
-              h('td', { 'data-l': 'Cible', text: a.target_name || a.metadata?.name || (a.target_id ? a.target_id.slice(0, 8) : '—') }),
-              h('td', { 'data-l': 'Motif', class: 'hint', text: a.reason || '—' }),
-              h('td', { 'data-l': 'Par', class: 'hint', text: a.actor }))))))
-        : empty('Aucune action enregistrée pour le moment.')));
+    data.items.length
+      ? h('div', { class: 'table-wrap' }, h('table', { class: 'st-table st-log' },
+          h('thead', {}, h('tr', {},
+            h('th', {}, 'Quand'), h('th', {}, 'Auteur'), h('th', {}, 'Action'),
+            h('th', {}, 'Compte concerné'), h('th', {}, 'Motif'))),
+          h('tbody', {}, ...data.items.map((a) => h('tr', {
+            class: a.target_user_id ? 'clickable' : '',
+            onclick: () => a.target_user_id && openUser(a.target_user_id),
+          },
+            h('td', { 'data-l': 'Quand', class: 'st-when', title: fmtFull(a.created_at), text: fmtFull(a.created_at) }),
+            h('td', { 'data-l': 'Auteur', class: 'st-actor', text: a.actor }),
+            h('td', { 'data-l': 'Action' }, pill(AUDIT_LABELS[a.action] || a.action, tone(a.action))),
+            h('td', { 'data-l': 'Compte concerné', class: 'st-target', text: a.target_name || a.metadata?.name || (a.target_id ? a.target_id.slice(0, 8) : '—') }),
+            h('td', { 'data-l': 'Motif', class: 'hint', text: a.reason || '—' }))))))
+      : h('div', { class: 'card' }, empty('Aucune action enregistrée pour le moment.')),
+    data.items.length
+      ? listFoot(`${num(data.items.length)} action(s), les plus récentes d'abord. Cet historique ne peut être ni modifié ni effacé.`)
+      : null);
 }
 
 export async function pageTeam(root) {
   const admins = await rpc('admin_list_admins');
 
   const ROLES = { owner: 'Propriétaire', admin: 'Administrateur', moderator: 'Modérateur' };
+  const ROLE_HELP = "Modérateur : signalements, sanctions, photos. Administrateur : en plus, l'économie et la suppression de comptes. Propriétaire : en plus, la gestion de l'équipe.";
+  const initials = (a) => (a.full_name || a.email || '?').replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean)
+    .slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+
+  const changeRole = async (a) => {
+    const v = await ask({
+      title: 'Changer le rôle',
+      text: ROLE_HELP,
+      confirmLabel: 'Enregistrer',
+      fields: [{
+        name: 'role', label: 'Rôle', type: 'select',
+        options: Object.entries(ROLES).map(([value, label]) => ({ value, label })), value: a.role,
+      }],
+    });
+    if (!v) return;
+    try { await rpc('admin_set_admin_role', { p_user_id: a.user_id, p_role: v.role }); toast('Rôle modifié.'); go('team'); }
+    catch (e) { toast(errText(e), true); }
+  };
+  const toggleActive = async (a) => {
+    try {
+      await rpc('admin_set_admin_active', { p_user_id: a.user_id, p_active: !a.is_active });
+      toast(a.is_active ? 'Accès désactivé.' : 'Accès réactivé.');
+      go('team');
+    } catch (e) { toast(errText(e), true); }
+  };
+  const removeAdmin = async (a) => {
+    const v = await ask({
+      title: "Retirer de l'équipe",
+      text: "Le compte utilisateur reste, seul son accès à cet espace d'administration est retiré.",
+      confirmLabel: 'Retirer', danger: true,
+    });
+    if (!v) return;
+    try { await rpc('admin_remove_admin', { p_user_id: a.user_id }); toast('Retiré.'); go('team'); }
+    catch (e) { toast(errText(e), true); }
+  };
+  // Ajout réservé au propriétaire : la personne doit déjà avoir un compte Zola.
+  const addAdmin = async () => {
+    const v = await ask({
+      title: 'Ajouter un administrateur',
+      text: 'La personne doit déjà avoir un compte Zola créé avec cette adresse e-mail.',
+      confirmLabel: 'Ajouter',
+      fields: [
+        { name: 'email', label: 'Adresse e-mail', type: 'email', required: true },
+        {
+          name: 'role', label: 'Rôle', type: 'select', value: 'moderator',
+          options: [
+            { value: 'moderator', label: 'Modérateur' },
+            { value: 'admin', label: 'Administrateur' },
+            { value: 'owner', label: 'Propriétaire' },
+          ],
+        },
+        { name: 'name', label: 'Nom (optionnel)', type: 'text' },
+      ],
+    });
+    if (!v) return;
+    const email = (v.email || '').trim();
+    if (!email) { toast('Indiquez une adresse e-mail.', true); return; }
+    try {
+      await rpc('admin_add_admin', {
+        p_email: email,
+        p_role: v.role,
+        p_full_name: (v.name || '').trim() || null,
+      });
+      toast('Membre ajouté.');
+      go('team');
+    } catch (e) { toast(errText(e), true); }
+  };
+
+  if (isOwner()) pageActions(h('button', { class: 'btn', onclick: addAdmin }, 'Ajouter un administrateur'));
 
   const rows = admins.map((a) => h('tr', {},
     h('td', { 'data-l': 'Membre' },
-      h('div', { class: 'nm', text: a.full_name || a.email }),
-      h('div', { class: 'meta hint', text: a.full_name ? a.email : '' })),
-    h('td', { 'data-l': 'Rôle' }, pill(ROLES[a.role] || a.role, a.role === 'owner' ? 'lime' : 'grey')),
-    h('td', { 'data-l': 'Accès' }, a.is_active ? pill('Actif', 'green') : pill('Désactivé', 'grey')),
+      h('div', { class: 'who-cell' },
+        h('span', { class: 'st-initials', text: initials(a) }),
+        h('div', { style: { minWidth: '0' } },
+          h('div', { class: 'nm', text: a.full_name || a.email }),
+          a.full_name ? h('div', { class: 'meta', text: a.email }) : null))),
+    h('td', { 'data-l': 'Rôle' }, pill(ROLES[a.role] || a.role, a.role === 'owner' ? 'blue' : 'grey')),
+    h('td', { 'data-l': 'Statut' }, a.is_active ? pill('Actif', 'green dot') : pill('Désactivé', 'grey dot')),
     h('td', { 'data-l': 'Incognito' },
       incognitoActive(a.incognito_until)
         ? h('div', {},
-            pill(a.incognito_on ? 'Actif' : 'Offert, éteint', 'lime'),
+            pill(a.incognito_on ? 'Actif' : 'Offert, éteint', 'blue'),
             h('div', { class: 'hint', text: `jusqu'au ${fmtDate(a.incognito_until)}` }))
         : isAdminPlus()
           ? h('button', {
@@ -141,94 +224,25 @@ export async function pageTeam(root) {
               onclick: () => actGrantIncognito(a.user_id, () => go('team')),
             }, 'Offrir')
           : h('span', { class: 'hint' }, 'Aucun')),
-    h('td', { 'data-l': 'Activité', class: 'hint', text: `${a.actions_30d} action(s) sur 30 j` }),
-    h('td', { 'data-l': 'Connexion', class: 'hint', text: a.last_sign_in_at ? ago(a.last_sign_in_at) : 'jamais' }),
-    h('td', {}, isOwner() && a.user_id !== state.me.user_id
+    h('td', { 'data-l': 'Actions (30 j)', class: 'num', text: num(a.actions_30d) }),
+    h('td', { 'data-l': 'Connexion', class: 'hint st-when', text: a.last_sign_in_at ? ago(a.last_sign_in_at) : 'jamais' }),
+    h('td', { 'data-l': 'Ajouté le', class: 'hint st-when', text: a.created_at ? fmtDate(a.created_at) : '—' }),
+    h('td', { class: 'st-row-act' }, isOwner() && a.user_id !== state.me.user_id
       ? h('div', { class: 'btn-row' },
-          h('button', {
-            class: 'btn ghost sm',
-            onclick: async () => {
-              const v = await ask({
-                title: 'Changer le rôle',
-                text: `Modérateur : signalements, sanctions, photos. Administrateur : en plus, l'économie et la suppression de comptes. Propriétaire : en plus, la gestion de l'équipe.`,
-                confirmLabel: 'Enregistrer',
-                fields: [{
-                  name: 'role', label: 'Rôle', type: 'select',
-                  options: Object.entries(ROLES).map(([value, label]) => ({ value, label })), value: a.role,
-                }],
-              });
-              if (!v) return;
-              try { await rpc('admin_set_admin_role', { p_user_id: a.user_id, p_role: v.role }); toast('Rôle modifié.'); go('team'); }
-              catch (e) { toast(errText(e), true); }
-            },
-          }, 'Rôle'),
-          h('button', {
-            class: 'btn ghost sm',
-            onclick: async () => {
-              try {
-                await rpc('admin_set_admin_active', { p_user_id: a.user_id, p_active: !a.is_active });
-                toast(a.is_active ? 'Accès désactivé.' : 'Accès réactivé.');
-                go('team');
-              } catch (e) { toast(errText(e), true); }
-            },
-          }, a.is_active ? 'Désactiver' : 'Réactiver'),
-          h('button', {
-            class: 'btn danger sm',
-            onclick: async () => {
-              const v = await ask({
-                title: "Retirer de l'équipe",
-                text: "Le compte utilisateur reste, seul son accès à cet espace d'administration est retiré.",
-                confirmLabel: 'Retirer', danger: true,
-              });
-              if (!v) return;
-              try { await rpc('admin_remove_admin', { p_user_id: a.user_id }); toast('Retiré.'); go('team'); }
-              catch (e) { toast(errText(e), true); }
-            },
-          }, 'Retirer'))
+          h('button', { class: 'btn ghost sm', onclick: () => changeRole(a) }, 'Rôle'),
+          h('button', { class: 'btn ghost sm', onclick: () => toggleActive(a) }, a.is_active ? 'Désactiver' : 'Réactiver'),
+          h('button', { class: 'btn danger sm', onclick: () => removeAdmin(a) }, 'Retirer'))
       : h('span', { class: 'hint' }, a.user_id === state.me.user_id ? 'Vous' : '—'))));
 
   root.append(
-    h('p', { class: 'page-intro' },
-      "Trois rôles. Modérateur : signalements, sanctions, photos, conversations. Administrateur : en plus, l'économie et la suppression définitive de comptes. Propriétaire : en plus, la gestion de l'équipe."),
-    h('div', { class: 'callout', style: { marginBottom: '16px' } },
-      h('b', {}, "Incognito offert. "),
-      "Un modérateur qui utilise l'application avec son vrai compte finit par être reconnu, puis pris à partie. Offrez-lui l'abonnement Incognito : son profil n'apparaît plus chez les autres, et lui continue de tout voir."),
-    isOwner()
-      ? h('div', { class: 'card' },
-          h('h2', { text: 'Ajouter un membre' }),
-          h('p', { class: 'hint' }, "La personne doit déjà avoir un compte Zola créé avec cette adresse e-mail."),
-          h('div', { class: 'form-row', style: { marginTop: '12px', marginBottom: '0' } },
-            h('div', {}, h('label', { class: 'field' }, 'Adresse e-mail'), h('input', { type: 'email', id: 'new-admin-email' })),
-            h('div', { style: { maxWidth: '190px' } }, h('label', { class: 'field' }, 'Rôle'),
-              h('select', { id: 'new-admin-role' },
-                h('option', { value: 'moderator' }, 'Modérateur'),
-                h('option', { value: 'admin' }, 'Administrateur'),
-                h('option', { value: 'owner' }, 'Propriétaire'))),
-            h('div', { style: { maxWidth: '200px' } }, h('label', { class: 'field' }, 'Nom (optionnel)'),
-              h('input', { type: 'text', id: 'new-admin-name' })),
-            h('div', { style: { flex: '0 0 auto' } }, h('button', {
-              class: 'btn',
-              onclick: async () => {
-                const email = $('new-admin-email').value.trim();
-                if (!email) { toast('Indiquez une adresse e-mail.', true); return; }
-                try {
-                  await rpc('admin_add_admin', {
-                    p_email: email,
-                    p_role: $('new-admin-role').value,
-                    p_full_name: $('new-admin-name').value.trim() || null,
-                  });
-                  toast('Membre ajouté.');
-                  go('team');
-                } catch (e) { toast(errText(e), true); }
-              },
-            }, 'Ajouter'))))
-      : null,
-    h('div', { class: 'card' },
-      h('div', { class: 'table-wrap' }, h('table', {},
-        h('thead', {}, h('tr', {},
-          h('th', {}, 'Membre'), h('th', {}, 'Rôle'), h('th', {}, 'Accès'), h('th', {}, 'Incognito'),
-          h('th', {}, 'Activité'), h('th', {}, 'Dernière connexion'), h('th', {}, ''))),
-        h('tbody', {}, ...rows)))));
+    h('p', { class: 'hint st-rule' },
+      "Offrez l'incognito aux modérateurs qui utilisent l'application avec leur vrai compte : ils ne sont plus vus, mais voient tout."),
+    h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
+      h('thead', {}, h('tr', {},
+        h('th', {}, 'Membre'), h('th', {}, 'Rôle'), h('th', {}, 'Statut'), h('th', {}, 'Incognito'),
+        h('th', { class: 'num' }, 'Actions (30 j)'), h('th', {}, 'Dernière connexion'), h('th', {}, 'Ajouté le'), h('th', {}, ''))),
+      h('tbody', {}, ...rows))),
+    listFoot(`${num(admins.length)} membre${admins.length > 1 ? 's' : ''}`));
 }
 
 // ---------------------------------------------------------------------------
@@ -237,21 +251,18 @@ export async function pageTeam(root) {
 
 export function pageGuide(root) {
   const rule = (motif, delai, quoi) => h('tr', {},
-    h('td', {}, h('b', { text: motif })),
-    h('td', {}, pill(delai, delai === '1 heure' ? 'red' : delai === '24 heures' ? 'orange' : 'grey')),
-    h('td', { text: quoi }));
+    h('td', { 'data-l': 'Motif' }, h('b', { text: motif })),
+    h('td', { 'data-l': 'Délai' }, pill(delai, delai === '1 heure' ? 'red' : delai === '24 heures' ? 'orange' : 'grey')),
+    h('td', { 'data-l': 'Première réaction', text: quoi }));
 
   root.append(
-    h('p', { class: 'page-intro' },
-      "Ce que l'équipe doit faire, dans quel ordre, et avec quel délai. À lire une fois en entier avant de traiter son premier signalement."),
-
-    h('div', { class: 'card doc' },
+    h('article', { class: 'doc st-guide' },
       h('h3', {}, 'Le principe'),
       h('p', {}, "Un signalement n'est pas une preuve. Votre travail est de vérifier, puis de choisir la mesure la plus légère qui règle réellement le problème. Une sanction trop lourde fait fuir un utilisateur honnête, une sanction trop faible laisse un prédateur en place."),
       h('p', {}, "Une seule exception à cette règle de proportionnalité : les mineurs. Là, on suspend d'abord, on vérifie ensuite."),
 
       h('h3', {}, 'Délais à respecter'),
-      h('div', { class: 'table-wrap' }, h('table', {},
+      h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Motif'), h('th', {}, 'Délai'), h('th', {}, 'Première réaction'))),
         h('tbody', {},
           rule('Mineur suspecté', '1 heure', 'Suspendre immédiatement, conserver les preuves, transmettre aux autorités.'),
