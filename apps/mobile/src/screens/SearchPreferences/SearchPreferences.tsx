@@ -30,7 +30,7 @@ import { countryName, useCitiesOf, useMyCities } from '@/utils/countries';
 import { takeCityChoice } from '@/utils/citySearchBridge';
 import { colors, spacing } from '@/theme';
 import { styles } from './SearchPreferences.styles';
-import { safeBack } from '@/utils/safeBack';
+import { notifyFeedFiltersChanged } from '@/utils/feedSignal';
 
 type TriState = 'oui' | 'non' | null;
 
@@ -284,15 +284,11 @@ export default function SearchPreferences() {
       }
       apply({ balance: result.balance });
       await refreshProfile();
-      // Une fois enregistré, l'écran se referme de lui-même : on revient là
-      // d'où l'on venait (Rencontres ou Paramètres) sans chercher la sortie.
-      Alert.alert(
-        'Filtres enregistrés',
-        result.charged > 0
-          ? `Ton deck Rencontres est mis à jour (${result.charged} pièces débitées).`
-          : 'Ton deck Rencontres est mis à jour.',
-        [{ text: 'OK', onPress: () => safeBack(router) }],
-      );
+      // Une fois enregistré, pas d'alerte : Rencontres vide ses cartes et
+      // recharge le fil avec les nouveaux critères, et l'écran ramène
+      // directement sur l'onglet Rencontres, d'où que l'on vienne.
+      notifyFeedFiltersChanged();
+      router.dismissTo('/(tabs)');
     } catch {
       Alert.alert('Erreur', "Impossible d'enregistrer.");
     } finally {

@@ -28,6 +28,7 @@ import { cacheGet, cacheSet } from '@/utils/cache';
 import { prefetchPhotos } from '@/utils/preload';
 import { onReconnect } from '@/utils/network';
 import { onPartyAccessChanged } from '@/utils/partySignal';
+import { onFeedFiltersChanged } from '@/utils/feedSignal';
 import { DirectMessageModal } from '@/components/DirectMessageModal';
 import { FingerprintDraw } from '@/components/ZolaLogo';
 import { PressableScale } from '@/components/motion';
@@ -141,6 +142,10 @@ export default function Discover() {
   // mobile lent. Le cas courant (aucune soirée) consomme ce paquet ; en
   // soirée, il est simplement ignoré.
   const firstFeed = useRef<Promise<FeedProfile[]> | null>(null);
+  // Rafraîchissement au retour sur l'onglet (voir plus bas) : un seul à la
+  // fois, et pas plus d'un par FOCUS_REFRESH_MIN_MS.
+  const focusRefreshing = useRef(false);
+  const lastFocusRefreshAt = useRef(0);
 
   // Cartes affichées en ce moment, pour décider sans attendre l'état React.
   const shownCount = useRef(0);
@@ -280,6 +285,26 @@ export default function Discover() {
     if (eventsReady) loadFeed();
   }, [eventsReady, loadFeed]);
 
+  // Filtres de recherche enregistrés : les cartes affichées ne correspondent
+  // plus. On les retire tout de suite (écran de chargement, jamais l'ancien
+  // paquet) et on recharge le fil avec les nouveaux critères. Le retour sur
+  // l'onglet qui suit ne relance pas de requête en double. En soirée, les
+  // filtres ne s'appliquent pas : rien à recharger.
+  useEffect(
+    () =>
+      onFeedFiltersChanged(() => {
+        if (eventId) return;
+        firstFeed.current = null;
+        shownCount.current = 0;
+        lastFocusRefreshAt.current = Date.now();
+        setDetailProfile(null);
+        setProfiles([]);
+        setLoading(true);
+        loadFeed();
+      }),
+    [eventId, loadFeed],
+  );
+
   // Retour dans l'app après une longue absence : la soirée a pu se terminer et
   // les profils servis datent, on repart de zéro. Une absence courte, et à plus
   // forte raison une navigation entre onglets, ne déclenchent rien.
@@ -418,8 +443,6 @@ export default function Discover() {
   // ajoute DERRIÈRE les cartes déjà là. Rien n'est retiré ni réordonné : le
   // profil en cours reste à l'écran. Un fil vide se remplit directement, sans
   // écran d'attente.
-  const focusRefreshing = useRef(false);
-  const lastFocusRefreshAt = useRef(0);
   const firstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {

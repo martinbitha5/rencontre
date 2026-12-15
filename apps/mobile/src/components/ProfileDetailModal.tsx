@@ -591,7 +591,13 @@ export function ProfileDetailModal({
                 Like, icônes à l'encre. Une seule façon de décider, où qu'on
                 soit dans l'app. */}
             {hasActions && (
-              <View style={styles.actions} pointerEvents="box-none">
+              // Au-dessus de la barre de navigation Android (et de la barre
+              // d'accueil sur iPhone) : la fiche s'affiche bord à bord, les
+              // boutons ne doivent jamais passer dessous.
+              <View
+                style={[styles.actions, { bottom: spacing.lg + insets.bottom }]}
+                pointerEvents="box-none"
+              >
                 {onDislike && (
                   <PressableScale
                     style={styles.actionBtn}
