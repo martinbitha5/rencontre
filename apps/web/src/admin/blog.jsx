@@ -1,7 +1,8 @@
 // Backoffice Zola : articles du blog.
 import { useRef, useState } from 'react';
 import {
-  h, toast, ago, pill, empty, openDrawer, closeDrawer, go, supabase, COVER_CACHE_SECONDS,
+  h, toast, ago, fmtDate, pill, empty, openDrawer, closeDrawer, go, supabase, COVER_CACHE_SECONDS,
+  pageActions, state, isPreview, preview,
 } from './core.jsx';
 import { ImagePicker } from './image-picker.jsx';
 
@@ -14,26 +15,44 @@ function slugify(text) {
 }
 
 export async function pageBlog(root) {
-  const { data: posts, error } = await supabase
-    .from('posts')
-    .select('id, slug, title, published, published_at, updated_at')
-    .order('updated_at', { ascending: false });
+  pageActions(h('button', { key: 'new', class: 'btn', onclick: () => openPostEditor(null) }, 'Nouvel article'));
 
-  root.append(
-    h('p', { class: 'page-intro' }, "Les articles publiés apparaissent sur zola-rdc.com/blog. Lien à partager pour un article : zola-rdc.com/article/son-identifiant. Le site les affiche aussitôt, et les rend plus rapides à la prochaine construction."),
-    h('div', { class: 'card' },
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
-        h('h2', { text: 'Articles', style: { flex: '1' } }),
-        h('button', { class: 'btn sm', onclick: () => openPostEditor(null) }, 'Nouvel article')),
-      error
-        ? empty('Erreur de chargement.')
-        : (posts || []).length
-          ? h('div', { class: 'table-wrap', style: { marginTop: '12px' } }, h('table', {},
-              h('tbody', {}, ...posts.map((p) => h('tr', { class: 'clickable', onclick: () => openPostEditor(p.id) },
-                h('td', { 'data-l': 'Article' }, h('b', { text: p.title }), h('div', { class: 'hint', text: `/${p.slug}` })),
-                h('td', { 'data-l': 'Modifié', class: 'hint', text: ago(p.updated_at) }),
-                h('td', { 'data-l': 'État' }, pill(p.published ? 'Publié' : 'Brouillon', p.published ? 'green' : 'grey')))))))
-          : empty('Aucun article. Créez le premier.')));
+  const { data: posts, error } = isPreview()
+    ? { data: structuredClone(preview.data.posts || []), error: null }
+    : await supabase
+      .from('posts')
+      .select('id, slug, title, published, published_at, updated_at')
+      .order('updated_at', { ascending: false });
+
+  if (error) { root.append(h('div', { class: 'card' }, empty('Erreur de chargement.'))); return; }
+  root.append(h(PostList, { posts: posts || [] }));
+}
+
+const POST_TABS = [['all', 'Tous'], ['published', 'Publiés'], ['draft', 'Brouillons']];
+
+function PostList({ posts }) {
+  const [tab, setTab] = useState(state.blogFilter || 'all');
+  const by = { all: posts.length, published: posts.filter((p) => p.published).length };
+  by.draft = posts.length - by.published;
+  const shown = tab === 'all' ? posts : posts.filter((p) => (tab === 'published') === !!p.published);
+  const pick = (v) => { state.blogFilter = v; setTab(v); };
+
+  const rows = shown.map((p) => h('tr', { key: p.id, class: 'clickable', onclick: () => openPostEditor(p.id) },
+    h('td', { 'data-l': 'Article', class: 'bl-name' }, h('b', { text: p.title }),
+      h('div', { class: 'bl-slug', text: `zola-rdc.com/article/${p.slug}` })),
+    h('td', { 'data-l': 'Statut' }, pill(p.published ? 'Publié' : 'Brouillon', p.published ? 'green dot' : 'grey dot')),
+    h('td', { 'data-l': 'Publié le', class: 'ev-date', text: p.published_at ? fmtDate(p.published_at) : '—' }),
+    h('td', { 'data-l': 'Modifié', class: 'ev-date', text: ago(p.updated_at) })));
+
+  return h('div', {},
+    h('div', { class: 'chips' },
+      ...POST_TABS.map(([v, label]) => h('button', { key: v, class: `chip${tab === v ? ' on' : ''}`, onclick: () => pick(v) },
+        label, h('span', { class: 'chip-n', text: ` ${by[v]}` })))),
+    rows.length
+      ? h('div', { class: 'table-wrap' }, h('table', { class: 'bl-table' },
+          h('thead', {}, h('tr', {}, h('th', {}, 'Article'), h('th', {}, 'Statut'), h('th', {}, 'Publié le'), h('th', {}, 'Modifié'))),
+          h('tbody', {}, ...rows)))
+      : h('div', { class: 'card' }, empty(posts.length ? 'Aucun article dans cette liste.' : 'Aucun article. Créez le premier.')));
 }
 
 function PostEditor({ initial }) {
@@ -102,37 +121,48 @@ function PostEditor({ initial }) {
     go('blog');
   };
 
-  return h('div', { class: 'card' },
-    h('label', { class: 'field' }, 'Titre'),
-    h('input', { type: 'text', maxLength: 200, value: title, onChange: onTitle }),
-    h('label', { class: 'field', style: { marginTop: '12px' } }, "Adresse de l'article dans le lien"),
-    h('input', { type: 'text', maxLength: 200, value: slug, onChange: (e) => setSlug(e.target.value) }),
-    h('p', { class: 'hint' }, 'Minuscules, chiffres et tirets. Exemple : reussir-son-premier-rendez-vous'),
-    h('label', { class: 'field', style: { marginTop: '12px' } }, 'Extrait'),
-    h('input', { ref: excerpt, type: 'text', maxlength: '400', value: initial?.excerpt || '' }),
-    h('label', { class: 'field', style: { marginTop: '12px' } }, 'Image de couverture'),
-    h(ImagePicker, {
-      handle: cover, aspect: 16 / 10, currentUrl: initial?.cover_url || null,
-      hint: 'Format 16:10, celui des cartes du blog. Sur la page de l’article, le haut et le bas sont légèrement rognés.',
-    }),
-    h('label', { class: 'field', style: { marginTop: '12px' } }, "Texte de l'article"),
-    h('textarea', { ref: content, value: initial?.content || '', style: { minHeight: '320px', fontFamily: 'Consolas, monospace', fontSize: '.85rem' } }),
-    h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '12px', fontWeight: '600' } },
-      h('input', { ref: published, type: 'checkbox', checked: !!initial?.published }), 'Publié (visible sur le site)'),
-    h('div', { class: 'btn-row', style: { marginTop: '16px' } },
-      h('button', { class: 'btn', onclick: save }, 'Enregistrer'),
-      initial ? h('button', { class: 'btn danger sm', onclick: remove }, "Supprimer l'article") : null));
+  return h('div', { class: 'card bl-editor' },
+    h('div', { class: 'bl-f' },
+      h('label', { class: 'field' }, 'Titre'),
+      h('input', { type: 'text', maxLength: 200, value: title, onChange: onTitle })),
+    h('div', { class: 'bl-f' },
+      h('label', { class: 'field' }, "Adresse de l'article dans le lien"),
+      h('input', { type: 'text', maxLength: 200, value: slug, onChange: (e) => setSlug(e.target.value) }),
+      h('p', { class: 'hint', text: slug ? `Lien : zola-rdc.com/article/${slug} · minuscules, chiffres et tirets` : 'Minuscules, chiffres et tirets. Exemple : reussir-son-premier-rendez-vous' })),
+    h('div', { class: 'bl-f' },
+      h('label', { class: 'field' }, 'Extrait'),
+      h('input', { ref: excerpt, type: 'text', maxlength: '400', value: initial?.excerpt || '' })),
+    h('div', { class: 'bl-f' },
+      h('label', { class: 'field' }, 'Image de couverture'),
+      h(ImagePicker, {
+        handle: cover, aspect: 16 / 10, currentUrl: initial?.cover_url || null,
+        hint: 'Format 16:10, celui des cartes du blog. Sur la page de l’article, le haut et le bas sont légèrement rognés.',
+      })),
+    h('div', { class: 'bl-f' },
+      h('label', { class: 'field' }, "Texte de l'article"),
+      h('textarea', { ref: content, class: 'bl-text', value: initial?.content || '' })),
+    h('div', { class: 'bl-f' },
+      h('label', { class: 'bl-check' },
+        h('input', { ref: published, type: 'checkbox', checked: !!initial?.published }), 'Publié (visible sur le site)')),
+    h('div', { class: 'bl-foot' },
+      initial ? h('button', { class: 'btn danger sm', onclick: remove }, "Supprimer l'article") : null,
+      h('span', { class: 'sp' }),
+      h('button', { class: 'btn ghost', onclick: closeDrawer }, 'Annuler'),
+      h('button', { class: 'btn', onclick: save }, 'Enregistrer')));
 }
 
 async function openPostEditor(postId) {
   let post = null;
   if (postId) {
-    const { data, error } = await supabase.from('posts').select('*').eq('id', postId).single();
+    const { data, error } = isPreview()
+      ? { data: structuredClone((preview.data.posts || []).find((p) => p.id === postId) || null), error: null }
+      : await supabase.from('posts').select('*').eq('id', postId).single();
     if (error) { toast('Chargement impossible.', true); return; }
     post = data;
   }
   openDrawer(
-    [h('div', {}, h('div', { style: { fontWeight: '700', fontSize: '1.02rem' } }, post ? "Modifier l'article" : 'Nouvel article'))],
+    [h('div', {}, h('h2', { text: post ? "Modifier l'article" : 'Nouvel article' }),
+      post ? h('div', { class: 'hint', text: post.published ? 'Publié' : 'Brouillon' }) : null)],
     [h(PostEditor, { initial: post })],
   );
 }

@@ -1,13 +1,110 @@
-/* Backoffice Zola : styles propres à la zone « events ». Les variables
-   (couleurs, rayons, police) viennent de /admin.css. */
+/* Backoffice Zola : styles propres à la zone « events » (soirées,
+   partenaires, blog, sélecteur d'image). Les variables (couleurs, rayons,
+   police) viennent de /admin.css. */
+
+/* ---------- Soirées : liste ---------- */
+.chip-n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.chip.on .chip-n { color: var(--heading); }
+.ev-table td { padding-top: 0; padding-bottom: 0; height: 44px; }
+.ev-name b, .pt-name b { font-weight: 500; color: var(--heading); }
+.ev-date { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ev-table td.num, .pt-table td.num { white-space: nowrap; }
+
+/* ---------- Soirées : création et fiche ---------- */
+.ev-head .hint { margin-top: 2px; }
+
+.ev-form { display: flex; flex-direction: column; gap: 14px; }
+.ev-form-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ev-form .hint { margin-top: -6px; }
+.ev-form-foot { justify-content: flex-end; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.ev-warn { color: var(--warn); font-size: .8rem; margin-top: 6px; }
+.ev-form .ev-warn { margin-top: -6px; }
+
+.ev-actions { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.ev-actions-sp { flex: 1; }
+.ev-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ev-status .hint { font-weight: 400; }
+.ev-kv { margin-top: 8px; }
+.ev-detail .card h2 { margin-bottom: 4px; }
+
+/* Réglage : champ et bouton sur une ligne, consigne dessous. */
+.ev-set { padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.ev-detail .card h2 + .ev-set, .ev-detail .card h2 + .hint + .ev-set { border-top: 0; padding-top: 8px; }
+.ev-detail .card h2 + .hint { margin-top: 4px; margin-bottom: 0; }
+.ev-set:last-child { padding-bottom: 0; }
+.ev-set-row { display: flex; align-items: flex-end; gap: 10px; }
+.ev-set-field { flex: 1; min-width: 0; max-width: 340px; }
+.ev-set-row .btn { height: 34px; }
+.ev-set .hint { margin-top: 6px; }
+
+.ev-attendees { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.ev-gap { margin-top: 12px; }
+.ev-detail .kpis .kpi .value { font-size: 1.25rem; }
 
 /* Affiche d'une soirée : aperçu à gauche, réglages à droite */
-.poster-layout { display: flex; gap: 20px; align-items: flex-start; margin-top: 14px; flex-wrap: wrap; }
+.poster-layout { display: flex; gap: 20px; align-items: flex-start; margin-top: 12px; flex-wrap: wrap; }
 .poster-preview {
-  width: 210px; height: auto; flex: 0 0 210px; border-radius: 10px;
-  box-shadow: 0 12px 30px rgba(16, 24, 40, .22);
+  width: 200px; height: auto; flex: 0 0 200px; border-radius: 6px;
+  border: 1px solid var(--line);
 }
 .poster-form { flex: 1; min-width: 220px; }
+
+/* ---------- Partenaires ---------- */
+.pt-kpis { margin-bottom: 16px; }
+.pt-table td { padding-top: 8px; padding-bottom: 8px; height: 44px; }
+.pt-sub { color: var(--muted); font-size: .78rem; margin-top: 1px; }
+.pt-block + .pt-block { margin-top: 24px; }
+.pt-none { color: var(--muted); font-size: .84rem; padding: 14px 16px; border: 1px dashed var(--line); border-radius: var(--radius); background: #fff; }
+.pt-h { display: flex; align-items: center; gap: 8px; }
+.pt-row-actions { justify-content: flex-end; flex-wrap: nowrap; }
+
+/* ---------- Blog ---------- */
+.bl-table td { padding-top: 8px; padding-bottom: 8px; height: 44px; }
+.bl-slug { color: var(--muted); font-size: .78rem; margin-top: 1px; }
+.bl-editor { display: flex; flex-direction: column; gap: 0; }
+.bl-editor .bl-f + .bl-f { margin-top: 14px; }
+.bl-editor .hint { margin-top: 6px; }
+.bl-check { display: flex; gap: 8px; align-items: center; font-size: .85rem; font-weight: 500; color: var(--heading); }
+.bl-foot { display: flex; gap: 8px; align-items: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.bl-foot .sp { flex: 1; }
+.bl-text { min-height: 320px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .82rem; }
+
+/* ---------- Sélecteur d'image (image-picker.jsx) ----------
+   Zone de dépôt grise et sobre, accent bleu au survol seulement. Ces règles
+   priment sur celles de /admin.css (feuille chargée après). */
+.ip-drop {
+  background: var(--subtle); color: var(--muted);
+  border: 1px dashed #d4d4d8; border-radius: var(--radius);
+  gap: 2px; font-size: .8rem;
+}
+.ip-drop b { font-size: .85rem; font-weight: 500; }
+.ip-icon { color: var(--faint); margin-bottom: 6px; }
+.ip-drop:hover, .ip-drop:focus-visible { border-color: var(--accent); background: #fff; }
+.ip-drop:hover .ip-icon, .ip-drop:focus-visible .ip-icon { color: var(--accent); }
+.ip-drop.over, .ip-frame.over { border-color: var(--accent); background: var(--accent-soft); box-shadow: none; }
+.ip-frame { border-radius: var(--radius); border: 1px solid var(--line); background: var(--hover); }
+.ip-badge { border-radius: 4px; background: rgba(24, 24, 27, .7); font-weight: 500; }
+.ip-zoom-label { font-weight: 500; }
+
+@media (max-width: 760px) {
+  .ev-table td, .pt-table td, .bl-table td { height: auto; padding: 0; }
+  .ev-table td.ev-name, .pt-table td.pt-name, .bl-table td.bl-name { grid-column: 1 / -1; }
+  .ev-form-2 { grid-template-columns: 1fr; }
+  .ev-date { white-space: normal; }
+  .pt-row-actions { justify-content: flex-start; }
+  .ev-set-row { flex-wrap: wrap; }
+  .ev-set-field { max-width: none; flex-basis: 100%; }
+  .ev-set-row .btn { flex: 1 1 auto; }
+  .ev-attendees { border: 0; background: none; }
+}
 @media (max-width: 520px) {
-  .poster-preview { width: 100%; flex-basis: 100%; max-width: 320px; margin: 0 auto; }
+  .poster-preview { width: 100%; flex-basis: 100%; max-width: 280px; margin: 0 auto; }
+}
+
+/* Bilan : quatre chiffres sur une ligne, deux par deux au téléphone. */
+.ev-detail .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .ev-detail .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ev-detail .kpi:nth-child(2) { border-right: 0; }
+  .ev-detail .kpi:nth-child(-n+2) { border-bottom: 1px solid var(--line-soft); }
 }

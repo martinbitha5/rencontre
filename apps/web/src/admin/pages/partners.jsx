@@ -10,7 +10,8 @@ import {
   openUser, openConversation, openReport, actDeletePhoto, actGrantIncognito, incognitoActive,
 } from '../actions.jsx';
 import { paintCounts, paintVerifCount, paintMailCount, paintPartnerCount } from '../counts.jsx';
-import { openEventDetail, accessOpen, priceAccepted } from '../events.jsx';
+import { openEventDetail, eventStatus, priceAccepted } from '../events.jsx';
+import { kpiStrip, blockHead } from '../ui.jsx';
 import { openPhotoViewer, photoButton } from '../photo-viewer.jsx';
 
 const $ = (id) => document.getElementById(id);
@@ -70,15 +71,15 @@ async function handleRequest(r, action) {
 function requestRow(r, after) {
   const when = `${fmtFull(r.starts_at)}${r.ends_at ? ` → ${fmtFull(r.ends_at)}` : ''}`;
   return h('tr', {},
-    h('td', { 'data-l': 'Soirée' }, h('b', { text: r.name }),
-      r.notes ? h('div', { class: 'hint', text: r.notes }) : null),
-    h('td', { 'data-l': 'Partenaire' }, h('b', { text: r.venue_name }),
-      h('div', { class: 'hint', text: `${r.city} · ${r.contact_name} · ${r.phone}` })),
-    h('td', { 'data-l': 'Date', class: 'hint', text: when }),
-    h('td', { 'data-l': 'Entrée', text: r.price > 0 ? `${num(r.price)} ${r.currency}` : 'Libre' }),
-    h('td', { 'data-l': 'Attendus', text: r.expected_guests ? num(r.expected_guests) : '—' }),
+    h('td', { 'data-l': 'Soirée', class: 'pt-name' }, h('b', { text: r.name }),
+      r.notes ? h('div', { class: 'pt-sub', text: r.notes }) : null),
+    h('td', { 'data-l': 'Partenaire' }, r.venue_name,
+      h('div', { class: 'pt-sub', text: `${r.city} · ${r.contact_name} · ${r.phone}` })),
+    h('td', { 'data-l': 'Date', class: 'ev-date', text: when }),
+    h('td', { 'data-l': 'Entrée', class: 'num', text: r.price > 0 ? `${num(r.price)} ${r.currency}` : 'Libre' }),
+    h('td', { 'data-l': 'Attendus', class: 'num', text: r.expected_guests ? num(r.expected_guests) : '—' }),
     h('td', { 'data-l': 'Action' },
-      h('div', { class: 'btn-row' },
+      h('div', { class: 'btn-row pt-row-actions' },
         h('button', { class: 'btn sm', onclick: async () => { if (await handleRequest(r, 'create')) after(); } }, 'Créer la soirée'),
         h('button', { class: 'btn ghost sm', onclick: async () => { if (await handleRequest(r, 'decline')) after(); } }, 'Refuser'))));
 }
@@ -91,49 +92,50 @@ export async function pagePartners(root) {
   ]);
   const c = d.counts || {};
   const reload = () => go('partners');
+  const setFilter = (value) => { state.partnerFilter = value; go('partners'); };
 
   const chips = [
-    ['pending', `En attente (${num(c.pending)})`], ['approved', `Validés (${num(c.approved)})`],
-    ['rejected', `Refusés (${num(c.rejected)})`], ['suspended', `Suspendus (${num(c.suspended)})`], ['all', 'Tous'],
-  ].map(([value, label]) => h('button', {
+    ['pending', 'En attente', c.pending], ['approved', 'Validés', c.approved],
+    ['rejected', 'Refusés', c.rejected], ['suspended', 'Suspendus', c.suspended], ['all', 'Tous', null],
+  ].map(([value, label, n]) => h('button', {
     class: `chip${state.partnerFilter === value ? ' on' : ''}`,
-    onclick: () => { state.partnerFilter = value; go('partners'); },
-  }, label));
+    onclick: () => setFilter(value),
+  }, label, n !== null ? h('span', { class: 'chip-n', text: ` ${num(n)}` }) : null));
 
   const rows = (d.items || []).map((p) => h('tr', { class: 'clickable', onclick: () => openPartner(p) },
-    h('td', { 'data-l': 'Partenaire' }, h('b', { text: p.venue_name }),
-      h('div', { class: 'hint', text: PARTNER_TYPES[p.venue_type] || p.venue_type })),
+    h('td', { 'data-l': 'Partenaire', class: 'pt-name' }, h('b', { text: p.venue_name }),
+      h('div', { class: 'pt-sub', text: PARTNER_TYPES[p.venue_type] || p.venue_type })),
     h('td', { 'data-l': 'Ville', text: `${p.city}, ${PARTNER_COUNTRY[p.country] || p.country}` }),
-    h('td', { 'data-l': 'Contact' }, p.contact_name, h('div', { class: 'hint', text: `${p.phone} · ${p.email}` })),
-    h('td', { 'data-l': 'Soirées', text: `${num(p.events)}${p.pending_requests ? ` (+${p.pending_requests} demandée${p.pending_requests > 1 ? 's' : ''})` : ''}` }),
-    h('td', { 'data-l': 'Dossier', class: 'hint', text: fmtFull(p.created_at) }),
+    h('td', { 'data-l': 'Contact' }, p.contact_name, h('div', { class: 'pt-sub', text: `${p.phone} · ${p.email}` })),
+    h('td', { 'data-l': 'Soirées', class: 'num' }, num(p.events),
+      p.pending_requests ? h('div', { class: 'pt-sub', text: `+${p.pending_requests} demandée${p.pending_requests > 1 ? 's' : ''}` }) : null),
+    h('td', { 'data-l': 'Dossier', class: 'ev-date', text: fmtFull(p.created_at) }),
     h('td', { 'data-l': 'Statut' }, pill(...(PARTNER_STATUS[p.status] || [p.status, 'grey'])))));
 
   root.append(
-    h('p', { class: 'page-intro' },
-      "Les partenaires créent leur compte sur zola-rdc.com/partenaires et déposent un dossier. Une fois validé ici, le partenaire voit dans son espace ses soirées, leur affiche avec le code QR, et leurs chiffres (entrées, likes, matchs, profils vérifiés), jamais l'identité des participants. Il y demande aussi ses soirées : elles arrivent ci-dessous."),
-    h('div', { class: 'grid k4' },
-      statCard('Dossiers en attente', num(c.pending), 'à valider ou refuser', c.pending ? 'alert' : null),
-      statCard('Demandes de soirée', num(c.requests), 'à créer ou refuser', c.requests ? 'alert' : null),
-      statCard('Partenaires validés', num(c.approved), 'accès à leur espace'),
-      statCard('Refusés ou suspendus', num((c.rejected || 0) + (c.suspended || 0)), 'sans accès')),
-    h('div', { class: 'card' },
-      h('h2', { text: 'Demandes de soirée' }),
+    h('div', { class: 'pt-kpis' }, kpiStrip([
+      { label: 'Dossiers en attente', value: num(c.pending), sub: 'à valider ou refuser', alert: !!c.pending, onclick: () => setFilter('pending') },
+      { label: 'Demandes de soirée', value: num(c.requests), sub: 'à créer ou refuser', alert: !!c.requests },
+      { label: 'Partenaires validés', value: num(c.approved), sub: 'accès à leur espace', onclick: () => setFilter('approved') },
+      { label: 'Refusés ou suspendus', value: num((c.rejected || 0) + (c.suspended || 0)), sub: 'sans accès' },
+    ])),
+    h('section', { class: 'pt-block' },
+      blockHead(`Demandes de soirée en attente${requests.length ? ` (${num(requests.length)})` : ''}`),
       requests.length
-        ? h('div', { class: 'table-wrap' }, h('table', {},
+        ? h('div', { class: 'table-wrap' }, h('table', { class: 'pt-table' },
             h('thead', {}, h('tr', {}, h('th', {}, 'Soirée'), h('th', {}, 'Partenaire'), h('th', {}, 'Date'),
-              h('th', {}, 'Entrée'), h('th', {}, 'Attendus'), h('th', {}, 'Action'))),
+              h('th', { class: 'num' }, 'Entrée'), h('th', { class: 'num' }, 'Attendus'), h('th', {}, ''))),
             h('tbody', {}, ...requests.map((r) => requestRow(r, reload)))))
-        : empty('Aucune demande en attente.')),
-    h('div', { class: 'card' },
-      h('h2', { text: 'Dossiers' }),
-      h('div', { class: 'chips', style: { margin: '8px 0 12px' } }, ...chips),
+        : h('p', { class: 'pt-none', text: 'Aucune demande en attente.' })),
+    h('section', { class: 'pt-block' },
+      blockHead('Partenaires'),
+      h('div', { class: 'chips' }, ...chips),
       rows.length
-        ? h('div', { class: 'table-wrap' }, h('table', {},
+        ? h('div', { class: 'table-wrap' }, h('table', { class: 'pt-table' },
             h('thead', {}, h('tr', {}, h('th', {}, 'Partenaire'), h('th', {}, 'Ville'), h('th', {}, 'Contact'),
-              h('th', {}, 'Soirées'), h('th', {}, 'Dossier'), h('th', {}, 'Statut'))),
+              h('th', { class: 'num' }, 'Soirées'), h('th', {}, 'Dossier'), h('th', {}, 'Statut'))),
             h('tbody', {}, ...rows)))
-        : empty('Aucun dossier dans cette liste.')));
+        : h('p', { class: 'pt-none', text: 'Aucun dossier dans cette liste.' })));
   paintPartnerCount();
 }
 
@@ -158,7 +160,6 @@ async function reviewPartner(p, status) {
 }
 
 async function openPartner(p) {
-  const line = (k, v) => (v ? h('p', {}, h('b', { text: `${k} : ` }), String(v)) : null);
   const { data: evs } = isPreview() ? { data: [] } : await supabase
     .from('events').select('id, name, price_cdf, currency, qr_token, is_active, ends_at, created_at')
     .eq('partner_id', p.user_id).order('created_at', { ascending: false });
@@ -172,34 +173,42 @@ async function openPartner(p) {
   const btnLabel = { approved: 'Valider', rejected: 'Refuser', suspended: 'Suspendre', pending: 'Remettre en attente' };
   const btnClass = { approved: 'btn sm', rejected: 'btn danger sm', suspended: 'btn danger sm', pending: 'btn ghost sm' };
 
+  const kv = (k, v) => (v ? [h('dt', { text: k }), h('dd', { text: String(v) })] : []);
   openDrawer(
-    [h('div', {}, h('div', { style: { fontWeight: '700', fontSize: '1.02rem' }, text: p.venue_name }),
+    [h('div', {}, h('h2', { text: p.venue_name }),
       h('div', { class: 'hint', text: `${PARTNER_TYPES[p.venue_type] || p.venue_type} · ${p.city}, ${PARTNER_COUNTRY[p.country] || p.country}` }))],
     [
+      actions.length
+        ? h('div', { class: 'ev-actions' },
+            ...actions.map((st) => h('button', { class: btnClass[st], onclick: () => reviewPartner(p, st) }, btnLabel[st])))
+        : null,
       h('div', { class: 'card' },
-        h('h2', {}, 'Dossier ', pill(...(PARTNER_STATUS[p.status] || [p.status, 'grey']))),
-        line('Compte', p.email),
-        line('Responsable', p.contact_name),
-        line('Téléphone', p.phone),
-        line('Adresse', p.address),
-        line('Site', p.website),
-        line('Public habituel', p.expected_guests ? `${num(p.expected_guests)} personnes` : null),
-        line('Présentation', p.description),
-        line('Déposé le', fmtFull(p.created_at)),
-        p.reviewed_at ? line('Dernière décision', `${fmtFull(p.reviewed_at)}${p.reviewer_email ? ` par ${p.reviewer_email}` : ''}`) : null,
-        line('Motif ou note', p.review_note),
-        h('div', { class: 'btn-row', style: { marginTop: '12px' } },
-          ...actions.map((st) => h('button', { class: btnClass[st], onclick: () => reviewPartner(p, st) }, btnLabel[st])))),
+        h('h2', { class: 'pt-h' }, 'Dossier ', pill(...(PARTNER_STATUS[p.status] || [p.status, 'grey']))),
+        h('dl', { class: 'kv ev-kv' },
+          ...kv('Compte', p.email),
+          ...kv('Responsable', p.contact_name),
+          ...kv('Téléphone', p.phone),
+          ...kv('Adresse', p.address),
+          ...kv('Site', p.website),
+          ...kv('Public habituel', p.expected_guests ? `${num(p.expected_guests)} personnes` : null),
+          ...kv('Présentation', p.description),
+          ...kv('Déposé le', fmtFull(p.created_at)),
+          ...(p.reviewed_at ? kv('Dernière décision', `${fmtFull(p.reviewed_at)}${p.reviewer_email ? ` par ${p.reviewer_email}` : ''}`) : []),
+          ...kv('Motif ou note', p.review_note))),
       h('div', { class: 'card' },
         h('h2', { text: 'Soirées rattachées' }),
         h('p', { class: 'hint' }, 'Une soirée existante se rattache depuis sa fiche, dans Soirées.'),
         (evs || []).length
           ? h('div', { class: 'table-wrap' }, h('table', {},
-              h('tbody', {}, ...(evs || []).map((ev) => h('tr', { class: 'clickable', onclick: () => openEventDetail(ev, 0) },
-                h('td', {}, h('b', { text: ev.name })),
-                h('td', { class: 'hint', text: fmtFull(ev.created_at) }),
-                h('td', {}, pill(accessOpen(ev) ? 'Accès ouvert' : 'Accès fermé', accessOpen(ev) ? 'green' : 'grey')))))))
-          : empty('Aucune soirée pour ce partenaire.')),
+              h('thead', {}, h('tr', {}, h('th', {}, 'Soirée'), h('th', {}, 'Créée le'), h('th', {}, 'Statut'))),
+              h('tbody', {}, ...(evs || []).map((ev) => {
+                const s = eventStatus(ev);
+                return h('tr', { class: 'clickable', onclick: () => openEventDetail(ev, 0) },
+                  h('td', { 'data-l': 'Soirée', class: 'pt-name' }, h('b', { text: ev.name })),
+                  h('td', { 'data-l': 'Créée le', class: 'ev-date', text: fmtFull(ev.created_at) }),
+                  h('td', { 'data-l': 'Statut' }, pill(s.label, `${s.tone} dot`)));
+              }))))
+          : h('p', { class: 'hint ev-gap', text: 'Aucune soirée pour ce partenaire.' })),
     ]);
 }
 

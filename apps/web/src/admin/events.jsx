@@ -1,9 +1,10 @@
 // Backoffice Zola : soirées (liste, création, fiche avec affiche et bilan).
 import { useEffect, useRef, useState } from 'react';
 import {
-  h, rpc, toast, errText, fmtFull, num, pill, avatar, empty, statCard, openDrawer, closeDrawer,
-  go, state, supabase, isPreview, preview, toLocalInput, downloadBlob,
+  h, rpc, toast, errText, fmtDate, fmtFull, num, pill, avatar, empty, openDrawer, closeDrawer,
+  go, state, supabase, isPreview, preview, toLocalInput, downloadBlob, pageActions,
 } from './core.jsx';
+import { kpiStrip } from './ui.jsx';
 import { openUser } from './actions.jsx';
 import { drawEventPoster, drawQrOnly, posterFileName } from '../lib/event-poster.js';
 
@@ -11,13 +12,22 @@ import { drawEventPoster, drawQrOnly, posterFileName } from '../lib/event-poster
 // Ce sont exactement les deux conditions vérifiées par scan_event().
 export const accessOpen = (ev) => ev.is_active && (!ev.ends_at || new Date(ev.ends_at) > new Date());
 
+// Statut affiché dans la liste et la fiche. La table events n'a pas de date
+// de début : une soirée est ouverte (le QR fonctionne), terminée (sa fin est
+// passée) ou fermée (désactivée avant sa fin).
+export function eventStatus(ev) {
+  if (accessOpen(ev)) return { key: 'open', label: 'Ouverte', tone: 'green' };
+  if (ev.ends_at && new Date(ev.ends_at) <= new Date()) return { key: 'ended', label: 'Terminée', tone: 'grey' };
+  return { key: 'closed', label: 'Fermée', tone: 'orange' };
+}
+const statusPill = (ev) => { const s = eventStatus(ev); return pill(s.label, `${s.tone} dot`); };
+
 // Plafond par transaction du service de paiement. Au-delà, l'opérateur
 // refuse le paiement et le client ne peut pas payer son entrée. Depuis le
 // passage à pawaPay (27/11/2026), ce sont les plafonds de l'opérateur le plus
 // restrictif de chaque pays, lus sur le compte sandbox : 1 000 000 CDF
 // (Orange, M-Pesa) et 1 000 000 XAF (MTN). À relire sur le compte LIVE.
 const MAX_ENTRY = { CDF: 1000000, XAF: 1000000 };
-const MAX_ENTRY_CDF = MAX_ENTRY.CDF;
 
 // Devise d'une soirée : CDF (RDC) ou XAF (Congo-Brazzaville). price_cdf porte
 // le montant dans cette devise malgré son nom (migration 075).
@@ -36,6 +46,8 @@ const countryOptions = () => Object.entries(EVENT_COUNTRIES).map(([cur, c]) => h
 const paymentSentence = (cur) =>
   `Paiement en ${EVENT_COUNTRIES[cur].money} (${cur}) par ${EVENT_COUNTRIES[cur].operators}.`;
 
+const entryText = (ev) => (ev.price_cdf > 0 ? `${num(ev.price_cdf)} ${evCur(ev)}` : 'Entrée libre');
+
 // Avertit et laisse trancher plutôt que de bloquer : le plafond est une
 // mesure, pas une règle du produit.
 export function priceAccepted(amount, currency = 'CDF') {
@@ -48,17 +60,26 @@ export function priceAccepted(amount, currency = 'CDF') {
   );
 }
 
+// Avertissement en direct sous un champ de prix, avant même d'enregistrer.
+function overCap(value, cur) {
+  const p = parseInt(value, 10);
+  const max = MAX_ENTRY[cur] ?? MAX_ENTRY.CDF;
+  return Number.isFinite(p) && p > max
+    ? h('p', { class: 'ev-warn', text: `Au-dessus du plafond du service de paiement (${num(max)} ${cur}) : le paiement sera refusé à l'entrée.` })
+    : null;
+}
+
 // --- Création ----------------------------------------------------------------
 
 function CreateEvent() {
   const name = useRef(null);
-  const price = useRef(null);
   const ends = useRef(null);
+  const [price, setPrice] = useState('');
   const [cur, setCur] = useState('CDF');
 
   const create = async () => {
     if (!name.current.value.trim()) { toast('Le nom est obligatoire.', true); return; }
-    const p = parseInt(price.current.value, 10);
+    const p = parseInt(price, 10);
     if (!Number.isFinite(p) || p < 0) { toast(`Indiquez un prix en ${cur} (0 = entrée libre).`, true); return; }
     if (!priceAccepted(p, cur)) return;
     const { data: { session } } = await supabase.auth.getSession();
@@ -70,25 +91,70 @@ function CreateEvent() {
     if (error) { toast('Création impossible.', true); return; }
     toast('Soirée créée.');
     openEventDetail(data, 0);
+    go('events');
   };
 
-  return h('div', { class: 'card' },
-    h('h2', { text: 'Créer une soirée' }),
-    h('div', { class: 'form-row', style: { marginTop: '12px', marginBottom: '0' } },
-      h('div', {}, h('label', { class: 'field' }, 'Nom'),
-        h('input', { ref: name, type: 'text', maxlength: '80', placeholder: 'Soirée Zola au Fleuve Congo' })),
-      h('div', { style: { maxWidth: '220px' } }, h('label', { class: 'field' }, 'Pays'),
+  return h('div', { class: 'card ev-form' },
+    h('div', {}, h('label', { class: 'field' }, 'Nom'),
+      h('input', { ref: name, type: 'text', maxlength: '80', placeholder: 'Soirée Zola au Fleuve Congo' })),
+    h('div', { class: 'ev-form-2' },
+      h('div', {}, h('label', { class: 'field' }, 'Pays'),
         h('select', { value: cur, onchange: (e) => setCur(e.target.value) }, ...countryOptions())),
-      h('div', { style: { maxWidth: '180px' } },
-        h('label', { class: 'field', text: `Prix d'entrée en ${cur}` }),
-        h('input', { ref: price, type: 'number', min: '0', step: '100', placeholder: '10000' })),
-      h('div', { style: { maxWidth: '230px' } }, h('label', { class: 'field' }, 'Fin (optionnel)'),
-        h('input', { ref: ends, type: 'datetime-local' })),
-      h('div', { style: { flex: '0 0 auto' } }, h('button', { class: 'btn', onclick: create }, 'Créer'))),
-    h('p', { class: 'hint', style: { margin: '10px 0 0' }, text: paymentSentence(cur) }));
+      h('div', {},
+        h('label', { class: 'field', text: `Prix d'entrée en ${cur} (0 = libre)` }),
+        h('input', { type: 'number', min: '0', step: '100', placeholder: '10000', value: price, onChange: (e) => setPrice(e.target.value) }))),
+    overCap(price, cur),
+    h('p', { class: 'hint', text: paymentSentence(cur) }),
+    h('div', {}, h('label', { class: 'field' }, 'Fin (facultatif)'),
+      h('input', { ref: ends, type: 'datetime-local' })),
+    h('div', { class: 'btn-row ev-form-foot' },
+      h('button', { class: 'btn ghost', onclick: closeDrawer }, 'Annuler'),
+      h('button', { class: 'btn', onclick: create }, 'Créer la soirée')));
+}
+
+function openCreateEvent() {
+  openDrawer([h('h2', { text: 'Nouvelle soirée' })], [h(CreateEvent)]);
+}
+
+// --- Liste -------------------------------------------------------------------
+
+const EVENT_TABS = [
+  ['all', 'Toutes'], ['open', 'Ouvertes'], ['closed', 'Fermées'], ['ended', 'Terminées'],
+];
+
+function EventsList({ events, counts }) {
+  const [tab, setTab] = useState(state.eventFilter || 'all');
+  const by = { all: events.length, open: 0, closed: 0, ended: 0 };
+  for (const ev of events) by[eventStatus(ev).key] += 1;
+  const shown = tab === 'all' ? events : events.filter((ev) => eventStatus(ev).key === tab);
+  const pick = (v) => { state.eventFilter = v; setTab(v); };
+
+  const rows = shown.map((ev) => h('tr', { key: ev.id, class: 'clickable', onclick: () => openEventDetail(ev, counts[ev.id] ?? 0) },
+    h('td', { 'data-l': 'Soirée', class: 'ev-name' }, h('b', { text: ev.name })),
+    h('td', { 'data-l': 'Pays', text: countryOf(ev).short }),
+    h('td', { 'data-l': 'Créée le', class: 'ev-date', text: fmtDate(ev.created_at) }),
+    h('td', { 'data-l': 'Fin', class: 'ev-date', text: ev.ends_at ? fmtFull(ev.ends_at) : '—' }),
+    h('td', { 'data-l': 'Entrée', class: 'num', text: entryText(ev) }),
+    h('td', { 'data-l': 'Participants', class: 'num', text: num(counts[ev.id] ?? 0) }),
+    h('td', { 'data-l': 'Statut' }, statusPill(ev))));
+
+  return h('div', {},
+    h('div', { class: 'chips' },
+      ...EVENT_TABS.filter(([v]) => v !== 'closed' || by.closed || tab === 'closed').map(([v, label]) => h('button', {
+        key: v, class: `chip${tab === v ? ' on' : ''}`, onclick: () => pick(v),
+      }, `${label} `, h('span', { class: 'chip-n', text: num(by[v]) })))),
+    rows.length
+      ? h('div', { class: 'table-wrap' }, h('table', { class: 'ev-table' },
+          h('thead', {}, h('tr', {},
+            h('th', {}, 'Soirée'), h('th', {}, 'Pays'), h('th', {}, 'Créée le'), h('th', {}, 'Fin'),
+            h('th', { class: 'num' }, 'Entrée'), h('th', { class: 'num' }, 'Participants'), h('th', {}, 'Statut'))),
+          h('tbody', {}, ...rows)))
+      : h('div', { class: 'card' }, empty(events.length ? 'Aucune soirée dans cette liste.' : 'Aucune soirée pour le moment.')));
 }
 
 export async function pageEvents(root) {
+  pageActions(h('button', { key: 'new', class: 'btn', onclick: openCreateEvent }, 'Nouvelle soirée'));
+
   const { data: events, error } = isPreview()
     ? { data: structuredClone(preview.data.events || []), error: null }
     : await supabase
@@ -102,29 +168,7 @@ export async function pageEvents(root) {
   const { data: attendees } = isPreview() ? { data: [] } : await supabase.from('event_attendees').select('event_id');
   for (const a of attendees ?? []) counts[a.event_id] = (counts[a.event_id] ?? 0) + 1;
 
-  const rows = (events || []).map((ev) => {
-    const open = accessOpen(ev);
-    return h('tr', { class: 'clickable', onclick: () => openEventDetail(ev, counts[ev.id] ?? 0) },
-      h('td', { 'data-l': 'Soirée' }, h('b', { text: ev.name })),
-      h('td', { 'data-l': 'Pays', text: countryOf(ev).short }),
-      h('td', { 'data-l': 'Entrée', text: ev.price_cdf > 0 ? `${num(ev.price_cdf)} ${evCur(ev)}` : 'Entrée libre' }),
-      h('td', { 'data-l': 'Présents', text: `${counts[ev.id] ?? 0} participant(s)` }),
-      h('td', { 'data-l': 'Fin', class: 'hint', text: ev.ends_at ? `fin ${fmtFull(ev.ends_at)}` : 'sans date de fin' }),
-      h('td', { 'data-l': 'Accès' }, pill(open ? 'Accès ouvert' : 'Accès fermé', open ? 'green' : 'grey')));
-  });
-
-  root.append(
-    h('p', { class: 'page-intro' },
-      "Une soirée, un code QR. Il faut un compte Zola pour scanner : c'est le passe. Le scan ouvre le portail de paiement au prix fixé ici, par Mobile Money et avec les opérateurs du pays choisi (Airtel, Orange, M-Pesa en RDC ; MTN, Airtel au Congo-Brazzaville) ; l'entrée se paie une seule fois, puis on sort et on revient librement. Sur place, l'onglet Rencontres ne montre que les personnes présentes ; ce qu'on y recale s'efface à la fin de la soirée, les matchs restent."),
-    h(CreateEvent),
-    h('div', { class: 'card' },
-      rows.length
-        ? h('div', { class: 'table-wrap' }, h('table', {},
-            h('thead', {}, h('tr', {},
-              h('th', {}, 'Soirée'), h('th', {}, 'Pays'), h('th', {}, 'Entrée'), h('th', {}, 'Présents'),
-              h('th', {}, 'Fin'), h('th', {}, 'Accès'))),
-            h('tbody', {}, ...rows)))
-        : empty('Aucune soirée pour le moment.')));
+  root.append(h(EventsList, { events: events || [], counts }));
 }
 
 // --- Fiche d'une soirée ------------------------------------------------------
@@ -141,27 +185,30 @@ function Stats({ ev, tick }) {
     return () => { alive = false; };
   }, [ev.id, tick]);
 
-  if (s === null) return h('div', { class: 'grid k2', style: { marginTop: '12px', gap: '10px' } }, empty('Bilan indisponible.'));
-  if (!s) return h('div', { class: 'grid k2', style: { marginTop: '12px', gap: '10px' } });
+  if (s === null) return empty('Bilan indisponible.');
+  if (!s) return h('p', { class: 'hint', text: 'Chargement…' });
   const rows = (s.attendees || []).map((a) => h('tr', { class: 'clickable', onclick: () => openUser(a.user_id) },
     h('td', { 'data-l': 'Participant' }, h('div', { class: 'who-cell' }, avatar(a.photo),
-      h('div', {}, h('b', { text: a.display_name || '—' }),
-        h('div', { class: 'hint', text: a.public_id || '' })))),
+      h('div', {}, h('div', { class: 'nm', text: a.display_name || '—' }),
+        h('div', { class: 'meta', text: a.public_id || '' })))),
     h('td', { 'data-l': 'Vérifié' }, a.is_verified ? pill('Vérifié', 'green') : pill('Non vérifié', 'grey')),
-    h('td', { 'data-l': 'Entrée', class: 'hint', text: fmtFull(a.joined_at) })));
+    h('td', { 'data-l': 'Entrée', class: 'ev-date', text: fmtFull(a.joined_at) })));
   return h('div', {},
-    h('div', { class: 'grid k2', style: { marginTop: '12px', gap: '10px' } },
-      statCard('Entrées', num(s.entries), `${num(s.verified)} profil(s) vérifié(s)`),
-      statCard('Matchs sur place', num(s.matches), `${num(s.likes)} like(s) échangé(s)`),
-      statCard('Encaissé', `${num(s.revenue_cdf)} ${evCur(ev)}`, 'Entrées réglées en ligne'),
-      statCard('Recalages en cours', s.open ? num(s.passes_live) : '—',
-        s.open ? 'Effacés à la fin de la soirée' : 'Soirée terminée : historique effacé')),
-    h('div', { style: { marginTop: '12px' } },
-      rows.length
-        ? h('div', { class: 'table-wrap' }, h('table', {},
-            h('thead', {}, h('tr', {}, h('th', {}, 'Participant'), h('th', {}, 'Vérifié'), h('th', {}, 'Entrée'))),
-            h('tbody', {}, ...rows)))
-        : empty('Personne n’est encore entré.')));
+    kpiStrip([
+      { label: 'Entrées', value: num(s.entries), sub: `${num(s.verified)} vérifié(s)` },
+      { label: 'Matchs sur place', value: num(s.matches), sub: `${num(s.likes)} like(s)` },
+      { label: 'Encaissé', value: `${num(s.revenue_cdf)} ${evCur(ev)}`, sub: 'Entrées réglées en ligne' },
+      {
+        label: 'Recalages en cours',
+        value: s.open ? num(s.passes_live) : '—',
+        sub: s.open ? 'Effacés à la fin' : 'Historique effacé',
+      },
+    ]),
+    rows.length
+      ? h('div', { class: 'table-wrap ev-attendees' }, h('table', {},
+          h('thead', {}, h('tr', {}, h('th', {}, 'Participant'), h('th', {}, 'Vérifié'), h('th', {}, 'Entrée'))),
+          h('tbody', {}, ...rows)))
+      : h('p', { class: 'hint ev-gap', text: 'Personne n’est encore entré.' }));
 }
 
 // Affiche de la soirée : nom de l'endroit, info d'entrée, code QR en bas.
@@ -209,11 +256,18 @@ img{max-width:100%;max-height:100vh}</style></head><body><img src="${canvas.curr
       h('p', { class: 'hint', style: { marginTop: '6px' } }, "Prix, horaires, adresse. Ces textes ne servent qu'à l'affiche."),
       h('div', { class: 'btn-row', style: { marginTop: '14px' } },
         h('button', { class: 'btn sm', onclick: downloadPoster }, "Télécharger l'affiche"),
-        h('button', { class: 'btn ghost sm', onclick: printPoster }, 'Imprimer'),
+        h('button', { class: 'btn ghost sm', onclick: printPoster }, 'Imprimer (A5)'),
         h('button', { class: 'btn ghost sm', onclick: downloadQr }, 'QR seul'))));
 }
 
-function EventDetail({ initial }) {
+// Une ligne de réglage : champ à gauche, bouton Enregistrer à droite, consigne dessous.
+const setting = (label, input, onsave, ...notes) => h('div', { class: 'ev-set' },
+  h('div', { class: 'ev-set-row' },
+    h('div', { class: 'ev-set-field' }, h('label', { class: 'field', text: label }), input),
+    h('button', { class: 'btn ghost sm', onclick: onsave }, 'Enregistrer')),
+  ...notes);
+
+function EventDetail({ initial, count }) {
   const [ev, setEv] = useState(initial);
   const [tick, setTick] = useState(0);
   const [ends, setEnds] = useState(toLocalInput(initial.ends_at));
@@ -313,16 +367,17 @@ function EventDetail({ initial }) {
     toast(next ? 'Soirée rattachée au partenaire.' : 'Soirée détachée du partenaire.');
   };
   const found = (partners || []).find((p) => p.user_id === ev.partner_id);
+  const partnerName = ev.partner_id ? (found ? found.venue_name : 'Un partenaire') : 'Aucun (soirée de l’équipe)';
   const partnerLine = partners === false
     ? 'Liste des partenaires indisponible.'
     : partners === null && !isPreview()
       ? ''
       : ev.partner_id
-        ? `Rattachée à ${found ? found.venue_name : 'un partenaire'} : il la voit dans son espace partenaire.`
+        ? `Rattachée à ${found ? found.venue_name : 'un partenaire'} : il la voit dans son espace partenaire, avec son affiche et ses chiffres.`
         : "Soirée de l'équipe, rattachée à aucun partenaire.";
 
   const remove = async () => {
-    if (!confirm('Supprimer définitivement cette soirée ?')) return;
+    if (!confirm('Supprimer définitivement cette soirée ? Les entrées déjà payées ne sont pas remboursées.')) return;
     const { error } = await supabase.from('events').delete().eq('id', ev.id);
     if (error) { toast('Suppression impossible.', true); return; }
     closeDrawer();
@@ -330,75 +385,67 @@ function EventDetail({ initial }) {
     go('events');
   };
 
-  return h('div', {},
+  const st = eventStatus(ev);
+  const kv = (k, v) => [h('dt', { text: k }), h('dd', {}, v)];
+
+  return h('div', { class: 'ev-detail' },
+    h('div', { class: 'ev-actions' },
+      h('button', { class: open ? 'btn danger sm' : 'btn sm', onclick: toggleAccess }, open ? "Mettre fin à l'accès" : "Rouvrir l'accès"),
+      h('span', { class: 'ev-actions-sp' }),
+      h('button', { class: 'btn danger sm', onclick: remove }, 'Supprimer la soirée')),
+
+    h('div', { class: 'card' },
+      h('h2', { text: 'Infos' }),
+      h('dl', { class: 'kv ev-kv' },
+        ...kv('Statut', h('span', { class: 'ev-status' }, statusPill(ev),
+          h('span', { class: 'hint', text: open ? 'Le code QR fonctionne.' : 'Le code QR ne fonctionne plus.' }))),
+        ...kv('Pays', countryOf(ev).label),
+        ...kv("Prix d'entrée", entryText(ev)),
+        ...kv('Participants', num(count)),
+        ...kv('Créée le', fmtFull(ev.created_at)),
+        ...kv('Fin', ev.ends_at ? fmtFull(ev.ends_at) : 'Sans date de fin'),
+        ...kv('Partenaire', partnerName))),
+
+    h('div', { class: 'card' },
+      h('h2', { text: 'Accès et prix' }),
+      setting('Pays',
+        h('select', { value: country, onChange: (e) => setCountry(e.target.value) }, ...countryOptions()),
+        saveCountry,
+        h('p', { class: 'hint', text: `${paymentSentence(cur)} Le pays ne peut plus changer une fois une entrée payée.` })),
+      setting(`Prix d'entrée en ${cur} (0 = libre)`,
+        h('input', { type: 'number', min: '0', step: '100', value: price, onChange: (e) => setPrice(e.target.value) }),
+        savePrice,
+        overCap(price, cur),
+        h('p', { class: 'hint', text: `Vaut pour les entrées suivantes. Plafond du service de paiement : ${num(MAX_ENTRY[cur])} ${cur} par transaction.` })),
+      setting('Fin programmée',
+        h('input', { type: 'datetime-local', value: ends, onChange: (e) => setEnds(e.target.value) }),
+        saveEnds,
+        h('p', { class: 'hint', text: "À la fin, le QR cesse de fonctionner et les recalages de la soirée s'effacent. Les matchs et les conversations restent." }))),
+
+    h('div', { class: 'card' },
+      h('h2', { text: 'Affiche et QR' }),
+      h(Poster, { ev: initial })),
+
     h('div', { class: 'card' },
       h('h2', { text: 'Bilan' }),
-      h('p', { class: 'hint' }, "Ce que la soirée a produit : les entrées, les likes et les matchs nés entre participants pendant la soirée, et ce qui a été encaissé. Les matchs survivent à la soirée, les recalages non."),
       h(Stats, { ev, tick })),
+
     h('div', { class: 'card' },
       h('h2', { text: 'Partenaire' }),
-      h('p', { class: 'hint', style: { margin: '0' }, text: partnerLine }),
-      h('div', { class: 'form-row', style: { marginTop: '12px', marginBottom: '0' } },
-        h('div', { style: { maxWidth: '320px' } }, h('label', { class: 'field' }, 'Partenaire validé'),
-          h('select', { value: partnerSel, onChange: (e) => setPartnerSel(e.target.value) },
-            h('option', { value: '' }, 'Aucun partenaire'),
-            ...(partners || []).map((p) => h('option', { value: p.user_id }, `${p.venue_name} (${p.city})`)))),
-        h('div', { style: { flex: '0 0 auto' } }, h('button', { class: 'btn ghost sm', onclick: savePartner }, 'Enregistrer')))),
-    h('div', { class: 'card' },
-      h('h2', { text: 'Pays' }),
-      h('p', { class: 'hint', style: { margin: '0' }, text: `${countryOf(ev).label}. ${paymentSentence(cur)}` }),
-      h('p', { class: 'hint' }, "Le pays décide de la monnaie et des opérateurs Mobile Money que le client voit à l'entrée. Toutes les villes du pays sont couvertes."),
-      h('div', { class: 'form-row', style: { marginTop: '12px', marginBottom: '0' } },
-        h('div', { style: { maxWidth: '240px' } }, h('label', { class: 'field' }, 'Pays'),
-          h('select', { value: country, onChange: (e) => setCountry(e.target.value) }, ...countryOptions())),
-        h('div', { style: { flex: '0 0 auto' } }, h('button', { class: 'btn ghost sm', onclick: saveCountry }, 'Enregistrer')))),
-    h('div', { class: 'card' },
-      h('h2', { text: "Prix d'entrée" }),
-      h('p', {
-        class: 'hint', style: { margin: '0' },
-        text: ev.price_cdf > 0
-          ? `Entrée à ${num(ev.price_cdf)} ${cur}, réglée sur le portail de paiement.`
-          : 'Entrée libre : le scan donne accès sans passer par le paiement.',
-      }),
-      h('p', { class: 'hint' }, "Le montant est encaissé par Mobile Money juste après le scan. Un changement de prix ne vaut que pour les entrées suivantes."),
-      h('p', { class: 'hint' }, `Plafond du service de paiement : ${num(MAX_ENTRY_CDF)} par transaction. Au-dessus, le paiement est refusé à l'entrée.`),
-      h('div', { class: 'form-row', style: { marginTop: '12px', marginBottom: '0' } },
-        h('div', { style: { maxWidth: '200px' } },
-          h('label', { class: 'field', text: `Prix en ${cur} (0 = libre)` }),
-          h('input', { type: 'number', min: '0', step: '100', value: price, onChange: (e) => setPrice(e.target.value) })),
-        h('div', { style: { flex: '0 0 auto' } }, h('button', { class: 'btn ghost sm', onclick: savePrice }, 'Enregistrer')))),
-    h('div', { class: 'card' },
-      h('h2', { text: 'Affiche et code QR' }),
-      h('p', { class: 'hint' }, "L'affiche à poser à l'entrée : le nom de l'endroit, l'info d'entrée, et le code QR en bas. Les participants le scannent depuis l'app Zola."),
-      h(Poster, { ev: initial })),
-    h('div', { class: 'card' },
-      h('h2', { text: 'Accès' }),
-      h('p', {
-        style: { fontWeight: '700', margin: '0 0 4px', color: open ? '#16a34a' : '#dc2626' },
-        text: open ? 'Accès ouvert : le code QR fonctionne.' : 'Accès fermé : le code QR ne fonctionne plus.',
-      }),
-      h('p', { class: 'hint' }, "La soirée se termine à l'heure programmée, ou plus tôt avec le bouton ci-dessous ; prolonger une soirée encore ouverte ne change rien pour les participants. À la fin, personne ne peut plus entrer, le paquet de la soirée disparaît de l'application et les recalages faits ce soir s'effacent. Les matchs et les conversations restent."),
-      h('div', { class: 'form-row', style: { marginTop: '12px', marginBottom: '0' } },
-        h('div', { style: { maxWidth: '240px' } }, h('label', { class: 'field' }, 'Fin programmée'),
-          h('input', { type: 'datetime-local', value: ends, onChange: (e) => setEnds(e.target.value) })),
-        h('div', { style: { flex: '0 0 auto' } }, h('button', { class: 'btn ghost sm', onclick: saveEnds }, 'Enregistrer'))),
-      h('div', { class: 'btn-row', style: { marginTop: '12px' } },
-        h('button', { class: open ? 'btn danger sm' : 'btn sm', onclick: toggleAccess }, open ? "Mettre fin à l'accès" : "Rouvrir l'accès"))),
-    h('div', { class: 'card' },
-      h('h2', { text: 'Supprimer' }),
-      h('p', { class: 'hint' }, 'Les entrées déjà payées ne sont pas remboursées.'),
-      h('div', { class: 'btn-row', style: { marginTop: '10px' } },
-        h('button', { class: 'btn danger sm', onclick: remove }, 'Supprimer la soirée'))));
+      partnerLine ? h('p', { class: 'hint', text: partnerLine }) : null,
+      setting('Partenaire validé',
+        h('select', { value: partnerSel, onChange: (e) => setPartnerSel(e.target.value) },
+          h('option', { value: '' }, 'Aucun partenaire'),
+          ...(partners || []).map((p) => h('option', { value: p.user_id }, `${p.venue_name} (${p.city})`))),
+        savePartner)));
 }
 
 export function openEventDetail(ev, count) {
   state.currentEvent = ev;
   openDrawer(
-    [h('div', {}, h('div', { style: { fontWeight: '700', fontSize: '1.02rem' }, text: ev.name }),
-      h('div', {
-        class: 'hint',
-        text: `${countryOf(ev).short} · ${ev.price_cdf > 0 ? `${num(ev.price_cdf)} ${evCur(ev)} par entrée` : 'Entrée libre'} · ${count} participant(s)`,
-      }))],
-    [h(EventDetail, { initial: ev })],
+    [h('div', { class: 'ev-head' },
+      h('h2', { text: ev.name }),
+      h('div', { class: 'hint', text: `${countryOf(ev).short} · ${ev.price_cdf > 0 ? `${num(ev.price_cdf)} ${evCur(ev)} par entrée` : 'Entrée libre'} · ${num(count)} participant(s)` }))],
+    [h(EventDetail, { initial: ev, count })],
   );
 }

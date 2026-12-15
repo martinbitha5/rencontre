@@ -136,7 +136,7 @@ export function ImagePicker({ handle, aspect = 16 / 10, currentUrl = null, hint 
       setView({ z: 1, cx: img.naturalWidth / 2, cy: img.naturalHeight / 2 });
       setMode('edit');
     } catch {
-      toast('Image illisible. Essaie un autre fichier.', true);
+      toast('Image illisible. Essayez un autre fichier.', true);
     } finally { setBusy(false); }
   };
 
@@ -163,7 +163,7 @@ export function ImagePicker({ handle, aspect = 16 / 10, currentUrl = null, hint 
       setView({ z: 1, cx: img.naturalWidth / 2, cy: img.naturalHeight / 2 });
       setMode('edit');
     } catch {
-      toast('Impossible de recadrer cette image. Choisis-en une nouvelle.', true);
+      toast('Impossible de recadrer cette image. Choisissez-en une nouvelle.', true);
     } finally { setBusy(false); }
   };
 
@@ -246,9 +246,9 @@ export function ImagePicker({ handle, aspect = 16 / 10, currentUrl = null, hint 
       h('button', {
         type: 'button', class: `ip-drop${over ? ' over' : ''}`, style: ratio, onclick: choose, disabled: busy, ...dropProps,
       },
-        h('span', { class: 'ip-icon', svg: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 3 2 3-3 5 5"/></svg>' }),
-        h('b', { text: busy ? 'Chargement…' : 'Glisse une image ici' }),
-        h('span', { text: 'ou clique pour choisir un fichier, ou colle-la (Ctrl+V)' }),
+        h('span', { class: 'ip-icon', svg: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 3 2 3-3 5 5"/></svg>' }),
+        h('b', { text: busy ? 'Chargement…' : 'Déposez une image ici' }),
+        h('span', { text: 'ou cliquez pour choisir un fichier, ou collez-la (Ctrl+V)' }),
         h('span', { class: 'ip-small', text: 'JPEG, PNG ou WebP' })),
       hint ? h('p', { class: 'hint', text: hint }) : null);
   }
@@ -292,6 +292,6 @@ export function ImagePicker({ handle, aspect = 16 / 10, currentUrl = null, hint 
         type: 'button', class: 'btn danger sm',
         onclick: () => setMode(currentUrl ? 'current' : 'empty'),
       }, currentUrl ? 'Annuler' : 'Retirer')),
-    h('p', { class: 'hint', text: 'Glisse l’image pour la placer, zoome à la molette ou avec le curseur. Ce qui est dans le cadre sera publié.' }),
+    h('p', { class: 'hint', text: 'Faites glisser l’image pour la placer, zoomez à la molette ou avec le curseur. Ce qui est dans le cadre sera publié.' }),
     hint ? h('p', { class: 'hint', text: hint }) : null);
 }
