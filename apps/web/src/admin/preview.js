@@ -129,6 +129,28 @@ PREVIEW.admin_list_verifications = (args) => {
   return { total: items.length, pending: 1, items };
 };
 
+// Partenaires et articles du blog (aperçu des pages Soirées > Partenaires et Contenu).
+{
+  const partners = [
+    { user_id: 'p1', venue_name: 'Le Fleuve Lounge', venue_type: 'bar', city: 'Kinshasa', country: 'CD', contact_name: 'Patrick M.', phone: '+243 81 000 0001', email: 'contact@fleuve.cd', address: 'Av. du Fleuve, Gombe', website: 'fleuve.cd', expected_guests: 180, description: 'Lounge en bord de fleuve, soirées du vendredi.', status: 'approved', events: 3, pending_requests: 1, created_at: ago(400), reviewed_at: ago(380), reviewer_email: 'equipe@zola-rdc.com', review_note: null },
+    { user_id: 'p2', venue_name: 'Chez Mama Kolo', venue_type: 'restaurant', city: 'Lubumbashi', country: 'CD', contact_name: 'Grace K.', phone: '+243 99 000 0002', email: 'mama.kolo@example.com', expected_guests: 60, status: 'pending', events: 0, pending_requests: 0, created_at: ago(5) },
+    { user_id: 'p3', venue_name: 'Brazza Night', venue_type: 'club', city: 'Brazzaville', country: 'CG', contact_name: 'Serge O.', phone: '+242 06 000 0003', email: 'serge@brazzanight.cg', expected_guests: 300, status: 'pending', events: 0, pending_requests: 0, created_at: ago(20) },
+    { user_id: 'p4', venue_name: 'Hôtel Memling', venue_type: 'hotel', city: 'Kinshasa', country: 'CD', contact_name: 'Alain B.', phone: '+243 82 000 0004', email: 'events@memling.example', status: 'suspended', events: 1, pending_requests: 0, created_at: ago(900), reviewed_at: ago(100), reviewer_email: 'nadege@zola-rdc.com', review_note: 'Soirée annulée sans prévenir.' },
+  ];
+  PREVIEW.admin_list_partners = ({ p_status } = {}) => {
+    const items = partners.filter((p) => !p_status || p.status === p_status);
+    const n = (s) => partners.filter((p) => p.status === s).length;
+    return { items: structuredClone(items), counts: { pending: n('pending'), approved: n('approved'), rejected: n('rejected'), suspended: n('suspended'), requests: 1 } };
+  };
+  PREVIEW.admin_list_partner_requests = [
+    { id: 'r1', name: 'Afterwork Zola', venue_name: 'Le Fleuve Lounge', city: 'Kinshasa', contact_name: 'Patrick M.', phone: '+243 81 000 0001', starts_at: new Date(Date.now() + 4 * 864e5).toISOString(), ends_at: new Date(Date.now() + 4 * 864e5 + 5 * 36e5).toISOString(), price: 15000, currency: 'CDF', expected_guests: 120, notes: 'Terrasse réservée, DJ à partir de 21 h.' },
+  ];
+  PREVIEW.posts = [
+    { id: 'b1', slug: 'reussir-son-premier-rendez-vous', title: 'Réussir son premier rendez-vous à Kinshasa', excerpt: 'Lieux, horaires, sujets.', content: 'Texte de l’article…', cover_url: shot('soiree'), published: true, published_at: ago(72), updated_at: ago(30) },
+    { id: 'b2', slug: 'soirees-zola-mode-d-emploi', title: 'Les soirées Zola, mode d’emploi', excerpt: '', content: '', cover_url: null, published: false, published_at: null, updated_at: ago(3) },
+  ];
+}
+
 PREVIEW.admin_event_stats ={ entries: 42, verified: 30, matches: 11, likes: 96, revenue_cdf: 0, open: true, passes_live: 57, attendees: [] };
 
 // Programme testeur (aperçu local uniquement, données fictives).
@@ -178,3 +200,61 @@ PREVIEW.admin_event_stats ={ entries: 42, verified: 30, matches: 11, likes: 96, 
   PREVIEW.admin_mark_inbound_mail_unread = null;
   PREVIEW.admin_handle_inbound_mail = null;
 }
+
+// Fiche membre et conversation (aperçu local uniquement, données fictives).
+PREVIEW.admin_user_detail = ({ p_user_id } = {}) => {
+  const i = Math.max(0, people.findIndex((_, k) => `u${k}` === p_user_id));
+  const u = user(i, i === 3 ? { warnings_count: 1 } : i === 5 ? { shadowbanned: true } : {});
+  return {
+    profile: {
+      ...u, email: `${people[i][0].split(' ')[0].toLowerCase()}@example.com`, commune: i === 0 ? 'Gombe' : null,
+      birth_date: `${2026 - people[i][1]}-03-14`, looking_for: u.gender === 'femme' ? 'homme' : 'femme',
+      relationship_goal: ['relation_serieuse', 'mariage', 'amitie'][i % 3], job_title: 'Comptable',
+      bio: 'J’aime la musique, les sorties entre amis et les longues discussions.',
+      is_onboarded: true, is_premium: false, incognito: false, incognito_until: null,
+      last_sign_in_at: ago(i + 1), email_confirmed_at: ago(500), banned_until: null, ban_reason: null,
+    },
+    photos: ['profil', 'match', 'soiree'].map((n, k) => ({ id: `p${i}${k}`, path: `${location.origin}/img/scene-${n}-928.webp` })),
+    stats: { likes_sent: 84, likes_received: 132, matches: 9, messages_sent: 412, reports_against: i === 3 ? 1 : 0, reports_filed: 0, blocked_by_count: i === 3 ? 2 : 0, events: 2 },
+    wallet: { balance: 200, spent_total: 0 },
+    sanctions: i === 3 ? [{ kind: 'warning', reason: 'Messages insistants après un refus', created_at: ago(3), by: 'equipe@zola-rdc.com', lifted_at: null, expires_at: null }] : [],
+    notes: i === 3 ? [{ body: 'À surveiller : deuxième signalement pour le même motif.', created_at: ago(2), author: 'equipe@zola-rdc.com' }] : [],
+    reports: i === 3 ? [{ reason: 'harcelement', severity: 'high', status: 'pending', details: 'Il continue d’écrire alors que j’ai dit non.', created_at: ago(5), reporter: 'Grace M.', resolution: null, match_id: 'c1' }] : [],
+    conversations: [
+      { match_id: 'c1', other_name: 'Grace M.', messages: 23, status: 'active', created_at: ago(120) },
+      { match_id: 'c2', other_name: 'Sarah N.', messages: 4, status: 'pending', created_at: ago(30) },
+    ],
+  };
+};
+PREVIEW.admin_get_conversation = ({ p_match_id } = {}) => ({
+  match: { id: p_match_id, created_at: ago(120) },
+  participants: { a: { user_id: 'u3', display_name: 'Jonathan B.' }, b: { user_id: 'u0', display_name: 'Grace M.' } },
+  messages: [
+    { sender_id: 'u3', kind: 'text', content: 'Salut, ça va ?', created_at: ago(100) },
+    { sender_id: 'u0', kind: 'text', content: 'Bonjour, oui merci.', created_at: ago(99) },
+    { sender_id: 'u3', kind: 'text', content: 'On se voit ce soir ?', created_at: ago(8) },
+    { sender_id: 'u0', kind: 'text', content: 'Non merci, je préfère pas.', created_at: ago(7) },
+  ],
+});
+
+// Paramètres : économie, équipe, journal (aperçu local uniquement, données fictives).
+PREVIEW.admin_economy = {
+  totals: { circulating: 18400, wallets: 131, spent_30d: 0, granted_30d: 2600 },
+  config: { free_mode: 1, like_back_cost: 0, dm_cost: 0, free_dm_quota: 100000, welcome_coins: 200, filter_online_cost: 0, filter_goals_cost: 0, filter_dm_cost: 0, pack_prestige_days: 30, reward_verify_account: 100, reward_referral: 200 },
+  by_kind: [{ kind: 'welcome', count: 12, volume: 2400 }, { kind: 'reward', count: 2, volume: 200 }],
+  top_spenders: [],
+  items: [
+    { created_at: ago(2), user_id: 'u0', display_name: 'Grace M.', kind: 'welcome', amount: 200, balance: 200 },
+    { created_at: ago(9), user_id: 'u1', display_name: 'Patrick K.', kind: 'reward', amount: 100, balance: 300 },
+    { created_at: ago(40), user_id: 'u3', display_name: 'Jonathan B.', kind: 'admin', amount: -50, balance: 150 },
+  ],
+};
+PREVIEW.admin_list_admins = [
+  { user_id: 'a1', email: 'equipe@zola-rdc.com', full_name: 'Équipe Zola', role: 'owner', is_active: true, last_sign_in_at: ago(1), created_at: ago(2400), actions_30d: 42 },
+  { user_id: 'a2', email: 'nadege@zola-rdc.com', full_name: 'Nadège K.', role: 'moderator', is_active: true, last_sign_in_at: ago(20), created_at: ago(900), actions_30d: 17, incognito_until: new Date(Date.now() + 60 * 864e5).toISOString(), incognito_on: true },
+  { user_id: 'a3', email: 'moderation2@zola-rdc.com', full_name: null, role: 'admin', is_active: false, last_sign_in_at: null, created_at: ago(300), actions_30d: 0 },
+];
+PREVIEW.admin_list_audit.items.push(
+  { action: 'ban_user', actor: 'nadege@zola-rdc.com', created_at: ago(26), target_name: 'Cédric L.', target_user_id: 'u5', reason: "Demande d'argent", metadata: {} },
+  { action: 'view_conversation', actor: 'equipe@zola-rdc.com', created_at: ago(50), target_name: 'Sarah N.', target_user_id: 'u4', reason: 'Signalement harcèlement', metadata: {} },
+);

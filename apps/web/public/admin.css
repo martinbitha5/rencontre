@@ -792,6 +792,9 @@ body.nav-open .nav-backdrop { display: block; }
   }
   td > * { max-width: 100%; min-width: 0; }
   td:empty { display: none; }
+  /* Ligne d'alerte (courrier sécurité, dossier mineur) : toute la carte en rouge pâle. */
+  tr.row-alert { background: var(--danger-soft); border-color: var(--danger-line); }
+  tr.row-alert td { background: none; }
   td::before {
     content: attr(data-l);
     font-size: .72rem; font-weight: 500; color: var(--muted); line-height: 1.3;

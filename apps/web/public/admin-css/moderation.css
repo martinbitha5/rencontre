@@ -61,3 +61,152 @@
   .cmp-panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; overflow-y: auto; }
   .cmp-top, .cmp-bottom { padding: 10px 14px; }
 }
+
+/* --- Listes de signalements ------------------------------------------------ */
+.card.mod-flush > .empty { padding: 16px 20px 8px; }
+.card.mod-flush > .block-head { margin: -2px 0 0; }
+.mod-table td { height: 44px; padding-top: 7px; padding-bottom: 7px; }
+.mod-reason { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mod-nowrap { white-space: nowrap; }
+.card + .list-foot, .mod-vgrid + .list-foot, .mod-pgrid + .list-foot { margin-top: 10px; }
+.chips + .filterbar { margin-top: -4px; }
+
+/* Consigne d'une ligne au-dessus d'une file (protocole, rappel). */
+.mod-protocol {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+  border: 1px solid var(--danger-line); background: var(--danger-soft);
+  border-radius: 8px; padding: 9px 14px; font-size: .84rem; margin-bottom: 16px;
+}
+.mod-protocol b { color: var(--danger); font-weight: 600; }
+.mod-protocol span { color: #3f3f46; }
+.mod-protocol a { margin-left: auto; color: var(--accent); white-space: nowrap; }
+.mod-protocol + .kpis { margin-bottom: 16px; }
+.mod-protocol + .kpis .kpi:last-child .value { font-size: 1.05rem; margin-top: 8px; }
+.mod-note { font-size: .82rem; color: var(--muted); margin: -2px 0 14px; }
+
+/* --- Vérifications ------------------------------------------------------- */
+.mod-vgrid {
+  display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+}
+.mod-vgrid > .card + .card { margin-top: 0; }
+.mod-vcard { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+.mod-vhead { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.mod-vwho { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mod-vwho b { color: var(--heading); font-weight: 600; font-size: .92rem; }
+.mod-vmedia { display: flex; gap: 14px; align-items: flex-start; }
+.mod-vcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mod-vprofile { padding-left: 14px; border-left: 1px solid var(--line-soft); }
+.mod-vlabel { font-size: .76rem; color: var(--muted); font-weight: 500; }
+.mod-vrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.mod-vthumb {
+  width: 112px; height: 140px; padding: 0; border: 1px solid var(--line);
+  border-radius: 8px; overflow: hidden; background: var(--hover); cursor: zoom-in; display: block;
+}
+.mod-vthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mod-vthumb:hover { border-color: #a1a1aa; }
+.mod-vthumb:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 1px; }
+.mod-vnone {
+  cursor: default; display: grid; place-items: center; text-align: center;
+  padding: 10px; font-size: .76rem; color: var(--muted);
+}
+.mod-vnone:hover { border-color: var(--line); }
+.mod-vgesture {
+  display: flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--heading);
+  padding: 8px 10px; border-radius: 8px; background: var(--subtle); border: 1px solid var(--line-soft);
+}
+.mod-vreason { font-size: .82rem; }
+.mod-vactions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.mod-spacer { flex: 1; }
+
+/* --- Photos -------------------------------------------------------------- */
+.mod-pgrid {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+.mod-ptile {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  overflow: hidden; display: flex; flex-direction: column; min-width: 0;
+}
+.mod-ptile.flagged { border-color: var(--warn-line); }
+.mod-ptile .photo-open { border-radius: 0; }
+.mod-ptile .photo-open img {
+  width: 100%; aspect-ratio: 4 / 5; height: auto; object-fit: cover; display: block; background: var(--hover);
+}
+.mod-pbody { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.mod-pname { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: .85rem; }
+.mod-pname b { font-weight: 600; color: var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mod-pago { margin-left: auto; white-space: nowrap; }
+.mod-ppills { display: flex; gap: 6px; flex-wrap: wrap; }
+.mod-pactions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.mod-pactions { flex-wrap: nowrap; }
+.mod-pactions .btn { flex: 1 1 auto; padding: 0 6px; min-width: 0; }
+
+/* --- Tiroir d'un signalement --------------------------------------------- */
+.rp-head { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rp-head h3 { font-size: 1.02rem; font-weight: 600; color: var(--heading); }
+.rp-head .rp-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+.rp-alert {
+  display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline;
+  border: 1px solid var(--danger-line); background: var(--danger-soft);
+  border-radius: 8px; padding: 10px 14px; font-size: .84rem; margin-bottom: 14px;
+}
+.rp-alert b { color: var(--danger); font-weight: 600; }
+.rp-desc {
+  margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--subtle);
+  border: 1px solid var(--line-soft); font-size: .85rem; white-space: pre-wrap; color: var(--heading);
+}
+.rp-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.rp-target { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.rp-target .nm { font-weight: 600; color: var(--heading); }
+.rp-decide {
+  position: sticky; bottom: 0; z-index: 2;
+  margin: 18px -22px -60px; padding: 14px 22px 18px;
+  background: #fff; border-top: 1px solid var(--line);
+}
+.rp-decide .rp-dhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.rp-decide .rp-dhead b { font-size: .9rem; font-weight: 600; color: var(--heading); }
+.rp-decide .rp-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rp-decide .rp-row + .rp-row { margin-top: 8px; }
+.rp-decide .rp-row .group-label { width: 84px; margin: 0; flex: 0 0 84px; }
+
+/* --- Comparaison plein écran : boutons de décision ------------------------ */
+.cmp-gesture { display: flex; align-items: center; gap: 8px; }
+.cmp-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.cmp-actions .btn { height: 38px; padding: 0 16px; font-size: .86rem; }
+.cmp-actions .btn.danger { background: transparent; color: #fca5a5; border-color: rgba(248, 113, 113, .55); }
+.cmp-actions .btn.danger:hover { background: rgba(217, 45, 32, .18); color: #fff; }
+
+@media (max-width: 760px) {
+  .mod-table td { height: auto; padding: 0; }
+  .card .table-wrap .mod-table tbody tr.row-alert {
+    background: var(--danger-soft); border-radius: 8px; padding: 12px; margin: 0 -8px 8px; border-bottom: 0;
+  }
+  .card .table-wrap .mod-table tbody tr.row-alert td { background: transparent; }
+  .rp-decide { position: static; }
+  .mod-vgrid { grid-template-columns: 1fr; }
+  .mod-vthumb { width: 70px; height: 88px; }
+  .mod-vrow { flex-wrap: nowrap; gap: 6px; }
+  .mod-vmedia { gap: 10px; }
+  .mod-vprofile { padding-left: 10px; }
+  .mod-pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mod-pactions { flex-wrap: wrap; }
+  .mod-pactions .btn { flex: 1 1 40%; }
+  .mod-pactions .btn.danger { flex-basis: 100%; }
+  .mod-pbody { padding: 10px; }
+  .mod-pname { flex-wrap: wrap; row-gap: 0; }
+  .mod-pname b { max-width: 100%; }
+  .mod-pago { margin-left: 0; width: 100%; font-size: .74rem; }
+  .cmp-top { flex-wrap: nowrap; align-items: flex-start; }
+  .cmp-close { flex: 0 0 40px; }
+  .mod-protocol a { margin-left: 0; }
+  .rp-decide .rp-row .group-label { width: 100%; flex-basis: 100%; }
+  .cmp-actions { width: 100%; }
+  .cmp-actions .btn { flex: 1; }
+}
+@media (max-width: 900px) {
+  .rp-decide { margin: 18px -14px -60px; padding: 12px 14px 16px; }
+}
+@media (max-width: 480px) {
+  .rp-decide { margin: 16px -12px -48px; padding: 12px 12px 14px; }
+}

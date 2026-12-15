@@ -6,6 +6,16 @@ import {
   COVER_CACHE_SECONDS, REASONS, STATUSES, SEVERITIES, RESOLUTIONS,
 } from './core.jsx';
 import { openPhotoViewer, photoButton } from './photo-viewer.jsx';
+import { kpiStrip } from './ui.jsx';
+
+// Intentions, mêmes libellés que l'app (apps/mobile/src/profileOptions.ts).
+const GOALS = {
+  relation_serieuse: 'Relation sérieuse',
+  mariage: 'Mariage',
+  amitie: 'Amitié',
+  rien_de_serieux: 'Rien de sérieux',
+  je_me_laisse_surprendre: 'Je me laisse surprendre',
+};
 
 // Écrans de l'app qu'un bouton peut ouvrir (routes expo-router).
 export const TEAM_CTA_SCREENS = [
@@ -302,40 +312,41 @@ export async function openUser(userId, fromReportId) {
   const p = d.profile;
   const reload = () => openUser(userId, fromReportId);
 
+  // État du compte d'abord (actif, suspendu, banni), puis les marques.
   const status = [];
   if (p.is_banned) {
     status.push(pill(p.banned_until ? `Suspendu jusqu'au ${fmtDate(p.banned_until)}` : 'Banni', 'red'));
+  } else {
+    status.push(pill('Actif', 'green'));
   }
   if (p.shadowbanned) status.push(pill('Masqué', 'orange'));
   if (p.warnings_count > 0) status.push(pill(`${p.warnings_count} avertissement(s)`, 'orange'));
-  if (p.is_verified) status.push(pill('Certifié', 'green'));
-  if (incognitoActive(p.incognito_until)) status.push(pill('Incognito actif', 'lime'));
-  if (p.is_premium) status.push(pill('Premium', 'lime'));
+  if (p.is_verified) status.push(pill('Vérifié', 'green'));
+  if (p.relationship_goal) status.push(pill(GOALS[p.relationship_goal] || p.relationship_goal, 'grey'));
+  if (incognitoActive(p.incognito_until)) status.push(pill('Incognito actif', 'blue'));
+  if (p.is_premium) status.push(pill('Premium', 'blue'));
   if (!p.is_onboarded) status.push(pill('Profil incomplet', 'grey'));
-  if (!status.length) status.push(pill('Compte en règle', 'green'));
 
   const head = [
     avatar(d.photos[0]?.path, true),
-    h('div', {},
-      h('div', { style: { fontWeight: '700', fontSize: '1.02rem' } },
-        p.display_name || 'Sans nom', p.age ? `, ${p.age} ans` : ''),
-      h('div', { class: 'hint' }, [p.city, p.commune].filter(Boolean).join(' · ') || 'Ville non renseignée'),
-      h('div', { style: { marginTop: '6px', display: 'flex', gap: '6px', flexWrap: 'wrap' } }, ...status)),
+    h('div', { class: 'uh' },
+      h('div', { class: 'uh-name' }, p.display_name || 'Sans nom', p.age ? `, ${p.age} ans` : ''),
+      h('div', { class: 'uh-meta' },
+        [p.city, p.commune].filter(Boolean).join(' · ') || 'Ville non renseignée',
+        p.public_id ? ' · ' : null, p.public_id ? h('b', { text: p.public_id }) : null),
+      h('div', { class: 'uh-pills' }, ...status),
+      h('button', {
+        type: 'button', class: 'link-btn uh-jump',
+        onclick: () => document.getElementById('ud-actions')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      }, 'Actions et sanctions')),
   ];
 
-  // Actions
-  const actions = h('div', { class: 'card' },
-    h('h2', { text: 'Actions' }),
-    h('p', { class: 'hint' }, "Chaque action demande un motif et est gardée dans l'historique."),
-    actionGroup('Sanctionner',
-      h('button', { class: 'btn ghost sm', onclick: () => actWarn(userId, fromReportId, reload) }, 'Avertir'),
-      p.shadowbanned
-        ? h('button', { class: 'btn ghost sm', onclick: () => actShadowban(userId, false, reload) }, 'Ne plus masquer')
-        : h('button', { class: 'btn ghost sm', onclick: () => actShadowban(userId, true, reload) }, 'Masquer le compte'),
-      p.is_banned
-        ? h('button', { class: 'btn sm', onclick: () => actUnban(userId, reload) }, 'Lever la sanction')
-        : h('button', { class: 'btn danger sm', onclick: () => actBan(userId, fromReportId, reload) }, 'Suspendre ou bannir')),
-    actionGroup('Gérer le compte',
+  // Actions, en bas de la fiche, de la plus légère à la plus grave. Chacune
+  // demande un motif et reste dans l'historique.
+  const actions = h('div', { class: 'card ud-actions', id: 'ud-actions' },
+    h('h2', { text: 'Actions et sanctions' }),
+    actionGroup('Suivi',
+      h('button', { class: 'btn ghost sm', onclick: () => actNote(userId, reload) }, 'Ajouter une note'),
       h('button', {
         class: 'btn ghost sm',
         onclick: async () => {
@@ -346,23 +357,31 @@ export async function openUser(userId, fromReportId) {
           } catch (e) { toast(errText(e), true); }
         },
       }, p.is_verified ? 'Retirer la certification' : 'Certifier'),
-      h('button', { class: 'btn ghost sm', onclick: () => actNote(userId, reload) }, 'Ajouter une note'),
       isAdminPlus() ? h('button', { class: 'btn ghost sm', onclick: () => actTeamMessage(userId, reload) }, 'Écrire au nom de l’équipe') : ''),
     isAdminPlus() ? actionGroup('Avantages',
       h('button', { class: 'btn ghost sm', onclick: () => actCoins(userId, reload) }, 'Ajuster les pièces'),
       incognitoActive(p.incognito_until)
         ? h('button', { class: 'btn ghost sm', onclick: () => actRevokeIncognito(userId, reload) }, "Retirer l'incognito")
         : h('button', { class: 'btn ghost sm', onclick: () => actGrantIncognito(userId, reload) }, "Offrir l'incognito")) : null,
+    actionGroup('Sanctions',
+      h('button', { class: 'btn ghost sm', onclick: () => actWarn(userId, fromReportId, reload) }, 'Avertir'),
+      p.shadowbanned
+        ? h('button', { class: 'btn ghost sm', onclick: () => actShadowban(userId, false, reload) }, 'Ne plus masquer')
+        : h('button', { class: 'btn ghost sm', onclick: () => actShadowban(userId, true, reload) }, 'Masquer le compte'),
+      p.is_banned
+        ? h('button', { class: 'btn sm', onclick: () => actUnban(userId, reload) }, 'Lever la sanction')
+        : h('button', { class: 'btn danger sm', onclick: () => actBan(userId, fromReportId, reload) }, 'Suspendre ou bannir')),
     isAdminPlus() ? actionGroup('Irréversible',
-      h('button', { class: 'btn danger sm', onclick: () => actDeleteUser(userId, () => go(state.page)) }, 'Supprimer le compte')) : null,
-    p.is_banned && p.ban_reason
-      ? h('div', { class: 'callout red', style: { marginTop: '14px' } },
-          h('b', {}, 'Motif de la sanction : '), p.ban_reason)
-      : null);
+      h('button', { class: 'btn danger solid sm', onclick: () => actDeleteUser(userId, () => go(state.page)) }, 'Supprimer le compte')) : null);
+
+  const banCallout = p.is_banned && p.ban_reason
+    ? h('div', { class: 'callout red', style: { marginBottom: '14px' } },
+        h('b', {}, 'Motif de la sanction : '), p.ban_reason)
+    : null;
 
   // Identité
   const identity = h('div', { class: 'card' },
-    h('h2', { text: 'Identité et compte' }),
+    h('h2', { text: 'Identité' }),
     h('dl', { class: 'kv', style: { marginTop: '10px' } },
       h('dt', {}, 'Adresse e-mail'), h('dd', { text: p.email || '—' }),
       // Identifiant public (migration 043) : le numéro qu'on communique et
@@ -379,7 +398,7 @@ export async function openUser(userId, fromReportId) {
       h('dt', {}, 'E-mail confirmé'), h('dd', { text: p.email_confirmed_at ? 'Oui' : 'Non' }),
       h('dt', {}, 'Date de naissance'), h('dd', { text: p.birth_date ? `${fmtDate(p.birth_date)} (${p.age} ans)` : '—' }),
       h('dt', {}, 'Genre'), h('dd', { text: `${p.gender || '—'} · cherche ${p.looking_for || '—'}` }),
-      h('dt', {}, 'Intention'), h('dd', { text: p.relationship_goal || '—' }),
+      h('dt', {}, 'Intention'), h('dd', { text: GOALS[p.relationship_goal] || p.relationship_goal || '—' }),
       h('dt', {}, 'Profession'), h('dd', { text: p.job_title || '—' }),
       h('dt', {}, 'Mode incognito'), h('dd', { text: p.incognito ? 'Activé' : 'Non' }),
       h('dt', {}, 'Abonnement incognito'),
@@ -394,7 +413,7 @@ export async function openUser(userId, fromReportId) {
 
   // Photos
   const photos = h('div', { class: 'card' },
-    h('h2', { text: `Photos (${d.photos.length})` }),
+    h('h2', {}, 'Photos', h('span', { class: 'n', text: num(d.photos.length) })),
     d.photos.length
       ? h('div', { class: 'photo-strip', style: { marginTop: '12px' } },
           ...d.photos.map((ph, i) => h('div', { class: 'photo-thumb' },
@@ -409,18 +428,20 @@ export async function openUser(userId, fromReportId) {
             h('button', { onclick: () => actDeletePhoto(ph.id, reload) }, 'Supprimer'))))
       : h('p', { class: 'hint', style: { marginTop: '8px' } }, 'Aucune photo.'));
 
-  // Chiffres
+  // Chiffres : les quatre qui comptent en bande, le reste dans Activité.
   const s = d.stats;
+  const figures = kpiStrip([
+    { label: 'Matchs actifs', value: num(s.matches) },
+    { label: 'Likes reçus', value: num(s.likes_received) },
+    { label: 'Signalements reçus', value: num(s.reports_against), alert: s.reports_against > 0 },
+    { label: 'Bloqué par', value: num(s.blocked_by_count), alert: s.blocked_by_count > 0 },
+  ]);
   const stats = h('div', { class: 'card' },
-    h('h2', { text: "Activité" }),
-    h('dl', { class: 'kv', style: { marginTop: '10px' } },
+    h('h2', { text: 'Activité' }),
+    h('dl', { class: 'kv stats', style: { marginTop: '4px' } },
       h('dt', {}, 'Likes envoyés'), h('dd', { text: num(s.likes_sent) }),
-      h('dt', {}, 'Likes reçus'), h('dd', { text: num(s.likes_received) }),
-      h('dt', {}, 'Matchs actifs'), h('dd', { text: num(s.matches) }),
       h('dt', {}, 'Messages envoyés'), h('dd', { text: num(s.messages_sent) }),
-      h('dt', {}, 'Signalements reçus'), h('dd', { text: num(s.reports_against) }),
       h('dt', {}, 'Signalements déposés'), h('dd', { text: num(s.reports_filed) }),
-      h('dt', {}, 'Bloqué par'), h('dd', { text: `${num(s.blocked_by_count)} personne(s)` }),
       h('dt', {}, 'Soirées'), h('dd', { text: num(s.events) }),
       h('dt', {}, 'Solde'), h('dd', { text: `${num(d.wallet.balance)} pièces` }),
       h('dt', {}, 'Dépensé au total'), h('dd', { text: `${num(d.wallet.spent_total)} pièces` })));
@@ -453,7 +474,7 @@ export async function openUser(userId, fromReportId) {
 
   // Signalements reçus
   const reports = h('div', { class: 'card' },
-    h('h2', { text: `Signalements reçus (${d.reports.length})` }),
+    h('h2', {}, 'Signalements reçus', h('span', { class: 'n', text: num(d.reports.length) })),
     d.reports.length
       ? h('ul', { class: 'timeline', style: { marginTop: '8px' } },
           ...d.reports.map((r) => h('li', {},
@@ -469,19 +490,21 @@ export async function openUser(userId, fromReportId) {
 
   // Conversations
   const convs = h('div', { class: 'card' },
-    h('h2', { text: `Conversations (${d.conversations.length})` }),
-    h('p', { class: 'hint' }, "Chaque ouverture d'une conversation est enregistrée avec votre nom. N'ouvrez une conversation que pour traiter un signalement."),
+    h('h2', {}, 'Conversations', h('span', { class: 'n', text: num(d.conversations.length) })),
+    h('p', { class: 'hint ud-conv-hint' }, 'Chaque ouverture est enregistrée à votre nom : seulement pour traiter un signalement.'),
     d.conversations.length
       ? h('div', { class: 'table-wrap', style: { marginTop: '10px' } },
           h('table', {},
+            h('thead', {}, h('tr', {},
+              h('th', {}, 'Avec'), h('th', { class: 'num' }, 'Messages'), h('th', {}, 'Type'), h('th', {}, 'Ouverte'))),
             h('tbody', {}, ...d.conversations.slice(0, 25).map((c) => h('tr', { class: 'clickable', onclick: () => openConversation(c.match_id) },
               h('td', { 'data-l': 'Avec', text: c.other_name || 'Compte supprimé' }),
-              h('td', { 'data-l': 'Messages', text: `${c.messages} message(s)` }),
+              h('td', { 'data-l': 'Messages', class: 'num', text: num(c.messages) }),
               h('td', { 'data-l': 'Type' }, pill(c.status === 'pending' ? 'Invitation' : 'Match', c.status === 'pending' ? 'grey' : 'green')),
               h('td', { 'data-l': 'Ouverte', class: 'hint', text: fmtDate(c.created_at) }))))))
       : h('p', { class: 'hint', style: { marginTop: '8px' } }, 'Aucune conversation.'));
 
-  openDrawer(head, [actions, identity, photos, stats, reports, history, notes, convs]);
+  openDrawer(head, [banCallout, figures, identity, photos, stats, reports, history, notes, convs, actions].filter(Boolean));
 }
 
 // ---------------------------------------------------------------------------
@@ -498,9 +521,9 @@ export async function openConversation(matchId) {
   const b = c.participants.b;
 
   const head = [
-    h('div', {},
-      h('div', { style: { fontWeight: '700' } }, `${a.display_name || 'Inconnu'} et ${b.display_name || 'Inconnu'}`),
-      h('div', { class: 'hint' }, `${c.messages.length} message(s) · ouverte le ${fmtDate(c.match.created_at)}`)),
+    h('div', { class: 'uh' },
+      h('div', { class: 'uh-name' }, `${a.display_name || 'Inconnu'} et ${b.display_name || 'Inconnu'}`),
+      h('div', { class: 'uh-meta' }, `${num(c.messages.length)} message(s) · ouverte le ${fmtDate(c.match.created_at)} · lecture enregistrée au journal`)),
   ];
 
   const bubbles = c.messages.map((m) => {
@@ -523,7 +546,7 @@ export async function openConversation(matchId) {
 
   openDrawer(head, [
     h('div', { class: 'card' },
-      h('div', { class: 'btn-row', style: { marginBottom: '12px' } },
+      h('div', { class: 'conv-actions' },
         h('button', { class: 'btn ghost sm', onclick: () => openUser(a.user_id) }, `Fiche de ${a.display_name || 'A'}`),
         h('button', { class: 'btn ghost sm', onclick: () => openUser(b.user_id) }, `Fiche de ${b.display_name || 'B'}`)),
       c.messages.length
@@ -550,44 +573,88 @@ export async function openReport(r) {
     } catch (e) { toast(errText(e), true); }
   };
 
+  // Dossier « mineur suspecté » encore ouvert : délai d'une heure après réception.
+  const delay = (() => {
+    if (r.reason !== 'mineur' || !r.created_at || (r.status !== 'pending' && r.status !== 'in_review')) return null;
+    const left = 3600e3 - (Date.now() - new Date(r.created_at).getTime());
+    const m = Math.max(1, Math.round(Math.abs(left) / 60000));
+    const t = m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} j`;
+    return left > 0 ? { late: false, text: `Reste ${t}` } : { late: true, text: `Hors délai de ${t}` };
+  })();
+  const sev = SEVERITIES[r.severity];
+  const st = STATUSES[r.status];
+  const targetName = `${target.display_name || 'Sans nom'}${target.age ? `, ${target.age} ans` : ''}`;
+
   const head = [
     avatar(target.photo, true),
-    h('div', {},
-      h('div', { style: { fontWeight: '700', fontSize: '1.02rem' } }, REASONS[r.reason] || r.reason),
-      h('div', { class: 'hint' }, `Signalé le ${fmtFull(r.created_at)}`),
-      h('div', { style: { marginTop: '6px', display: 'flex', gap: '6px' } },
-        pill(SEVERITIES[r.severity]?.[0] || r.severity, SEVERITIES[r.severity]?.[1]),
-        pill(STATUSES[r.status]?.[0] || r.status, STATUSES[r.status]?.[1]))),
+    h('div', { class: 'rp-head' },
+      h('h3', { text: targetName }),
+      h('div', { class: 'hint', text: `${REASONS[r.reason] || r.reason} · signalé ${ago(r.created_at)}` }),
+      h('div', { class: 'rp-pills' },
+        pill(sev?.[0] || r.severity, `${sev?.[1] || 'grey'} dot`),
+        pill(st?.[0] || r.status, st?.[1]),
+        delay ? pill(delay.text, `${delay.late ? 'red' : 'orange'} dot`) : null)),
   ];
 
   const body = [];
 
   if (r.reason === 'mineur') {
-    body.push(h('div', { class: 'callout red' },
-      h('b', {}, 'Protection des mineurs. '),
-      "Traitez ce signalement en priorité absolue, dans l'heure. Si le doute est sérieux : suspendez immédiatement le compte, conservez les preuves (ne supprimez rien avant), puis transmettez aux autorités et notez la référence ci-dessous."));
+    body.push(h('div', { class: 'rp-alert' },
+      h('b', {}, 'Mineur suspecté, délai 1 heure.'),
+      h('span', {}, 'Suspendre au moindre doute sérieux, ne rien supprimer (preuves), transmettre aux autorités.')));
   }
 
+  // 1. Le signalement
   body.push(h('div', { class: 'card' },
-    h('h2', { text: 'Le signalement' }),
+    h('h2', { text: 'Signalement' }),
     h('dl', { class: 'kv', style: { marginTop: '10px' } },
       h('dt', {}, 'Motif'), h('dd', { text: REASONS[r.reason] || r.reason }),
+      h('dt', {}, 'Reçu le'), h('dd', { text: fmtFull(r.created_at) }),
       h('dt', {}, 'Déclarant'), h('dd', { text: r.reporter?.display_name || 'Compte supprimé' }),
-      h('dt', {}, 'Compte visé'), h('dd', { text: `${target.display_name || 'Sans nom'}${target.age ? `, ${target.age} ans` : ''}` }),
-      h('dt', {}, 'Antécédents'), h('dd', { text: `${target.reports_count} signalement(s) au total` }),
       r.resolution ? h('dt', {}, 'Décision') : null,
       r.resolution ? h('dd', { text: RESOLUTIONS[r.resolution] || r.resolution }) : null),
     r.details
-      ? h('div', { class: 'callout', style: { marginTop: '12px' } }, h('b', {}, 'Description : '), r.details)
+      ? h('div', { class: 'rp-desc' }, r.details)
       : h('p', { class: 'hint', style: { marginTop: '10px' } }, 'Aucune description fournie.'),
-    actionGroup('Consulter',
-      h('button', { class: 'btn ghost sm', onclick: () => openUser(target.user_id, r.id) }, 'Ouvrir la fiche complète'),
-      r.match_id ? h('button', { class: 'btn ghost sm', onclick: () => openConversation(r.match_id) }, 'Lire la conversation') : null)));
+    r.match_id
+      ? h('div', { class: 'rp-links' },
+          h('button', { class: 'btn ghost sm', onclick: () => openConversation(r.match_id) }, 'Lire la conversation'))
+      : null));
 
+  // 2. Le compte visé
   body.push(h('div', { class: 'card' },
-    h('h2', { text: 'Décider' }),
-    h('p', { class: 'hint' }, 'Une sanction clôt automatiquement les signalements ouverts contre ce compte.'),
-    actionGroup('Le dossier',
+    h('h2', { text: 'Compte visé' }),
+    h('dl', { class: 'kv', style: { marginTop: '10px' } },
+      h('dt', {}, 'Compte'), h('dd', { text: [targetName, target.city].filter(Boolean).join(' · ') }),
+      h('dt', {}, 'État'), h('dd', {},
+        h('span', { style: { display: 'inline-flex', gap: '6px', flexWrap: 'wrap' } },
+          target.is_banned ? pill('Banni', 'red') : null,
+          target.shadowbanned ? pill('Masqué', 'orange') : null,
+          !target.is_banned && !target.shadowbanned ? pill('Actif', 'green') : null)),
+      h('dt', {}, 'Antécédents'), h('dd', { text: `${target.reports_count} signalement(s) au total` })),
+    h('div', { class: 'rp-links' },
+      h('button', { class: 'btn ghost sm', onclick: () => openUser(target.user_id, r.id) }, 'Ouvrir la fiche complète'))));
+
+  // 3. Historique du dossier (dates connues du signalement)
+  const events = [
+    [r.created_at, 'Signalement reçu', r.reporter?.display_name ? `Déposé par ${r.reporter.display_name}` : null],
+    r.handled_at ? [r.handled_at, st ? `Dossier ${st[0].toLowerCase()}` : 'Dossier traité', r.resolution ? (RESOLUTIONS[r.resolution] || r.resolution) : null] : null,
+    r.csae_escalated_at ? [r.csae_escalated_at, 'Transmis aux autorités', null] : null,
+  ].filter((e) => e && e[0]).sort((a, b) => new Date(a[0]) - new Date(b[0]));
+  body.push(h('div', { class: 'card' },
+    h('h2', { text: 'Historique' }),
+    h('ul', { class: 'timeline', style: { marginTop: '8px' } },
+      ...events.map(([when, label, sub]) => h('li', {},
+        h('div', {}, h('b', { style: { fontWeight: '500' } }, label), sub ? h('span', { class: 'hint' }, ` · ${sub}`) : null),
+        h('div', { class: 'when', text: fmtFull(when) }))))));
+
+  // Décisions groupées en bas du tiroir, par gravité croissante.
+  const decide = h('div', { class: 'rp-decide' },
+    h('div', { class: 'rp-dhead' },
+      h('b', {}, 'Décision'),
+      h('span', { class: 'hint' }, 'Une sanction clôt les signalements ouverts contre ce compte.')),
+    h('div', { class: 'rp-row' },
+      h('span', { class: 'group-label' }, 'Dossier'),
       r.status === 'pending'
         ? h('button', { class: 'btn sm', onclick: () => setStatus('in_review') }, 'Prendre en charge')
         : null,
@@ -621,21 +688,22 @@ export async function openReport(r) {
           if (v) setStatus('actioned', v.resolution, v.notes);
         },
       }, 'Marquer traité')),
-    actionGroup('Sanctionner le compte visé',
+    h('div', { class: 'rp-row' },
+      h('span', { class: 'group-label' }, 'Compte visé'),
       h('button', { class: 'btn ghost sm', onclick: () => actWarn(target.user_id, r.id, reload) }, 'Avertir'),
       h('button', {
         class: 'btn ghost sm',
         onclick: () => actShadowban(target.user_id, !target.shadowbanned, reload),
       }, target.shadowbanned ? 'Ne plus masquer' : 'Masquer le compte'),
       target.is_banned
-        ? h('button', { class: 'btn sm', onclick: () => actUnban(target.user_id, reload) }, 'Lever la sanction')
-        : h('button', { class: 'btn danger sm', onclick: () => actBan(target.user_id, r.id, reload) }, 'Suspendre ou bannir'))));
+        ? h('button', { class: 'btn ghost sm', onclick: () => actUnban(target.user_id, reload) }, 'Lever la sanction')
+        : h('button', { class: 'btn danger sm', onclick: () => actBan(target.user_id, r.id, reload) }, 'Suspendre ou bannir')));
 
   if (r.reason === 'mineur') {
     body.push(h('div', { class: 'card' },
       h('h2', { text: 'Transmission aux autorités' }),
       h('p', { class: 'hint' },
-        "À faire dès qu'il existe un soupçon sérieux d'exploitation ou d'abus sexuel d'enfant. Notez la référence du dépôt (NCMEC, police, procureur) : elle prouve que Zola a rempli son obligation."),
+        'En cas de soupçon sérieux, déposer auprès des autorités (NCMEC, police, procureur) puis noter la référence ici.'),
       r.csae_escalated_at
         ? h('div', { class: 'callout', style: { marginTop: '12px' } },
             h('b', {}, 'Déjà transmis '), `le ${fmtFull(r.csae_escalated_at)}.`)
@@ -660,5 +728,6 @@ export async function openReport(r) {
             }, 'Enregistrer la transmission'))));
   }
 
+  body.push(decide);
   openDrawer(head, body);
 }
