@@ -1,19 +1,19 @@
-import { Mascot } from '@/components/mascot';
 import { requireOptionalNativeModule } from 'expo';
 import * as Application from 'expo-application';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { onIntroDone } from '@/utils/introState';
-import { colors, flame } from '@/theme';
+import { colors, isDark } from '@/theme';
 
 // Mise à jour OBLIGATOIRE, détectée automatiquement auprès du store : rien à
 // saisir nulle part quand une nouvelle version est publiée.
 //   - Android : Google Play (API « in-app updates » de Play Core) compare la
 //     version installée à celle du store pour cet appareil ;
 //   - iPhone  : l'App Store (iTunes Search API).
-// Dès qu'une version plus récente existe, un écran plein aux couleurs de Zola
-// recouvre toute l'app, connexion comprise : pas de « Plus tard », le bouton
+// Dès qu'une version plus récente existe, un écran plein et sobre (icône,
+// titre, une phrase, un bouton ; clair ou sombre selon le thème) recouvre
+// toute l'app, connexion comprise : pas de « Plus tard », le bouton
 // retour d'Android ne le ferme pas. « Mettre à jour » lance la mise à jour
 // immédiate de Google Play (l'app redémarre toute seule à la fin) ou la fiche
 // App Store. Si la personne annule l'écran de Google, le nôtre reste.
@@ -33,7 +33,12 @@ const inAppUpdates: InAppUpdates | null = requireOptionalNativeModule('ExpoInApp
     (require('expo-in-app-updates') as InAppUpdates)
   : null;
 
-const INK = '#101113';
+const ICON = require('../../assets/images/icon.png');
+
+// Clair ou sombre selon le thème de l'app (celui du téléphone par défaut).
+const palette = isDark
+  ? { bg: '#000000', title: '#ffffff', text: '#a1a1aa', btn: '#ffffff', btnText: '#000000', muted: '#71717a' }
+  : { bg: '#ffffff', title: '#111111', text: '#6b6b72', btn: colors.primary, btnText: '#ffffff', muted: '#9a9aa2' };
 const ANDROID_PACKAGE = 'com.zolardc.app';
 
 async function openStorePage() {
@@ -49,6 +54,7 @@ export function UpdatePrompt() {
   const [visible, setVisible] = useState(false);
   const [starting, setStarting] = useState(false);
   const immediateAllowed = useRef(true);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (__DEV__ || Platform.OS === 'web' || !inAppUpdates) return;
@@ -120,91 +126,62 @@ export function UpdatePrompt() {
       // Bouton retour d'Android : sans effet, l'écran ne se ferme pas.
       onRequestClose={() => {}}
     >
-      <View style={styles.screen}>
-        <View style={styles.halo} />
-        <View style={styles.halo2} />
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom + 22 }]}>
         <View style={styles.content}>
-          <Mascot variant="update" size={190} />
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>MISE À JOUR OBLIGATOIRE</Text>
-          </View>
-          <Text style={styles.title}>Une nouvelle version de Zola est là</Text>
-          <Text style={styles.text}>
-            Pour continuer à utiliser Zola, installe la dernière version. Elle apporte des
-            corrections et des nouveautés, et ne prend qu’un instant.
+          <Image source={ICON} style={styles.icon} accessibilityIgnoresInvertColors />
+          <Text style={styles.title} accessibilityRole="header">
+            Mise à jour nécessaire
           </Text>
-          <Pressable
-            onPress={() => void update()}
-            disabled={starting}
-            style={({ pressed }) => [styles.btnWrap, (pressed || starting) && { opacity: 0.85 }]}
-            accessibilityRole="button"
-          >
-            <LinearGradient colors={flame} style={styles.btn} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-              <Text style={styles.btnText}>{starting ? 'Ouverture…' : 'Mettre à jour'}</Text>
-            </LinearGradient>
-          </Pressable>
-          {versionLabel ? <Text style={styles.version}>Ta version : {versionLabel}</Text> : null}
+          <Text style={styles.text}>
+            Cette version de Zola n’est plus prise en charge. Installe la dernière version pour
+            continuer.
+          </Text>
         </View>
+        <Pressable
+          onPress={() => void update()}
+          disabled={starting}
+          style={({ pressed }) => [styles.btn, (pressed || starting) && { opacity: 0.8 }]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.btnText}>{starting ? 'Ouverture…' : 'Mettre à jour'}</Text>
+        </Pressable>
+        {versionLabel ? <Text style={styles.version}>Version {versionLabel}</Text> : null}
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: INK, overflow: 'hidden' },
-  halo: {
-    position: 'absolute',
-    top: -120,
-    right: -110,
-    width: 360,
-    height: 360,
-    borderRadius: 180,
-    backgroundColor: colors.primary,
-    opacity: 0.35,
-  },
-  halo2: {
-    position: 'absolute',
-    bottom: -160,
-    left: -140,
-    width: 360,
-    height: 360,
-    borderRadius: 180,
-    backgroundColor: '#ff6036',
-    opacity: 0.18,
-  },
+  screen: { flex: 1, backgroundColor: palette.bg, paddingHorizontal: 24 },
   content: {
     flex: 1,
     width: '100%',
-    maxWidth: 460,
+    maxWidth: 420,
     alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 28,
-    gap: 16,
-  },
-  badge: {
-    backgroundColor: 'rgba(253, 38, 122, 0.14)',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
   },
-  badgeText: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: colors.primary },
+  icon: { width: 72, height: 72, borderRadius: 16 },
   title: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#ffffff',
+    marginTop: 28,
+    fontSize: 22,
+    fontWeight: '700',
+    color: palette.title,
     textAlign: 'center',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
-  text: {
-    fontSize: 15.5,
-    lineHeight: 22,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.85)',
-    textAlign: 'center',
+  text: { marginTop: 10, fontSize: 15, lineHeight: 22, color: palette.text, textAlign: 'center' },
+  btn: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    height: 50,
+    borderRadius: 12,
+    backgroundColor: palette.btn,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  btnWrap: { alignSelf: 'stretch', borderRadius: 999, overflow: 'hidden', marginTop: 10 },
-  btn: { height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  btnText: { fontSize: 17, fontWeight: '800', color: '#ffffff' },
-  version: { fontSize: 13, fontWeight: '700', color: 'rgba(255, 255, 255, 0.5)' },
+  btnText: { fontSize: 16, fontWeight: '600', color: palette.btnText },
+  version: { marginTop: 14, fontSize: 12.5, color: palette.muted, textAlign: 'center' },
 });
