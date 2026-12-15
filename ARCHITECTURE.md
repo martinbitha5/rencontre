@@ -231,17 +231,38 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 
 Page statique servie par Hostinger (`admin.html`), protégée par `noindex`. Depuis le
 09/12/2026 le site et le backoffice sont construits par TanStack Start (React) : la
-route `src/routes/admin.tsx` monte l'application `src/admin/` (cadre et navigation
-dans `Admin.jsx`, outils et état partagé dans `core.jsx`, pages dans `pages.jsx`,
-`events.jsx`, `blog.jsx`, `messages.jsx`, `mail.jsx`, actions de modération dans
-`actions.jsx`). Le code et ses librairies sont regroupés et compressés dans
-`/assets/`. Le même jour, le style (`public/admin.css`) est passé à un thème
-« console » : menu latéral sombre, fil d'Ariane et titre de page, tuiles
-d'indicateurs avec icône, filtres en barre segmentée, tableaux en grille,
-police système (Montserrat reste pour le nom ZOLA). La touche « / » place le
-curseur dans la recherche de l'en-tête.
+route `src/routes/admin.tsx` monte l'application `src/admin/`. Le code et ses
+librairies sont regroupés et compressés dans `/assets/`.
 
-Organisation (refonte du 22/11/2026) : le menu suit le travail, pas la technique
+Refonte du 15/12/2026 (style « outil pro », maquette validée avant) :
+
+- **Menu** clair à 7 sections (Accueil, Modération, Membres, Soirées, Contenu,
+  Courrier, Paramètres en bas), défini dans `src/admin/nav.jsx` (`SECTIONS`,
+  `PAGE_LABELS`, `PAGE_COUNT`). Une section à plusieurs pages les montre en
+  onglets soulignés sous le titre, avec leur compteur ; Modération ouvre la
+  première file qui a du travail. Sous 900 px le menu passe derrière un bouton.
+- **Palette ⌘K / Ctrl+K** (`palette.jsx`) : aller à une page ou chercher un
+  membre au clavier.
+- **En-tête** : recherche liée à la page (`search.jsx`), pastille « dossier
+  mineur à traiter », heure de mise à jour, actualiser. Les boutons d'une page
+  (exporter, ajouter un administrateur, créer une soirée…) sont posés à droite
+  du titre par `pageActions()` (`core.jsx`).
+- **Briques communes** (`ui.jsx`) : bande d'indicateurs, barre de filtres en
+  pastilles, barre d'action groupée, pied de liste avec pagination, tête de bloc.
+- **Pages** par zone dans `src/admin/pages/` (dashboard, moderation, members,
+  settings, contacts, partners ; `pages.jsx` ne fait que réexporter), plus
+  `events.jsx`, `blog.jsx`, `messages.jsx`, `mail.jsx` ; fiches membre,
+  conversation et signalement dans `actions.jsx`.
+- **Style** : `public/admin.css` (base, cadre, composants) et une feuille par zone
+  dans `public/admin-css/` (chargées par la route). Police Inter auto-hébergée,
+  un seul accent bleu ardoise `#2d5bd7`, le rose réservé au logo, pas d'ombres
+  ni de dégradés, tableaux denses qui deviennent des cartes sous 760 px.
+- La liste Utilisateurs est paginée côté serveur (`p_offset`). Les appels RPC
+  `admin_*` et les contrôles de rôle sont inchangés par la refonte.
+- Aperçu sans base en développement : `/admin?apercu` (données de
+  `src/admin/preview.js`).
+
+Organisation (refonte du 22/11/2026, menu remplacé le 15/12/2026) : le menu suit le travail, pas la technique
 (Pilotage, Modération, Communauté, Contenu, Contacts, Équipe et réglages). L'en-tête
 porte le fil d'Ariane, une recherche liée à la page ouverte (table `SEARCH` dans
 `src/admin/search.jsx` : Utilisateurs et Signalements interrogent la base, les autres pages filtrent
