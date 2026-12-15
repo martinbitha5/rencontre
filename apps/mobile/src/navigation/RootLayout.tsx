@@ -29,6 +29,7 @@ import { AppLoading } from '@/components/AppLoading';
 import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native';
 import { IntroSplash } from '@/components/IntroSplash';
+import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { LiveSync } from '@/components/LiveSync';
 import { LockScreen } from '@/components/LockScreen';
 import { showToast, TopToastHost } from '@/components/TopToast';
@@ -323,6 +324,9 @@ export default function RootLayout() {
             <AnalyticsTracker />
             <LiveSync />
             <TopToastHost />
+            {/* Nouvelle version sur le store : mise à jour obligatoire, par-dessus
+                toute l'app, connexion comprise (voir components/UpdatePrompt). */}
+            <UpdatePrompt />
             {!introDone && (
               <IntroSplash
                 onFinish={() => {

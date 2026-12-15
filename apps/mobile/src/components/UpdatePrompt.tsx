@@ -1,25 +1,27 @@
 import { Mascot } from '@/components/mascot';
 import { requireOptionalNativeModule } from 'expo';
+import * as Application from 'expo-application';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { onIntroDone } from '@/utils/introState';
 import { colors, flame } from '@/theme';
 
-// Mise à jour de l'app, détectée AUTOMATIQUEMENT auprès du store : rien à
+// Mise à jour OBLIGATOIRE, détectée automatiquement auprès du store : rien à
 // saisir nulle part quand une nouvelle version est publiée.
 //   - Android : Google Play (API « in-app updates » de Play Core) compare la
 //     version installée à celle du store pour cet appareil ;
 //   - iPhone  : l'App Store (iTunes Search API).
-// Dès qu'une version plus récente existe, une fenêtre aux couleurs de Zola le
-// signale. « Mettre à jour » lance la mise à jour native de Google Play
-// (plein écran, l'app redémarre toute seule à la fin) ou la fiche App Store.
-// « Plus tard » la referme jusqu'au prochain lancement de l'app.
+// Dès qu'une version plus récente existe, un écran plein aux couleurs de Zola
+// recouvre toute l'app, connexion comprise : pas de « Plus tard », le bouton
+// retour d'Android ne le ferme pas. « Mettre à jour » lance la mise à jour
+// immédiate de Google Play (l'app redémarre toute seule à la fin) ou la fiche
+// App Store. Si la personne annule l'écran de Google, le nôtre reste.
 //
 // Vérifié après l'intro, puis à chaque retour de l'app au premier plan.
-// Rien en développement ni sur le web : Expo Go n'est pas installé depuis un
-// store. Google Play ne répond que pour une app installée depuis le Play
-// Store (piste de test comprise).
+// Store injoignable (pas de réseau, app installée hors store) : l'app s'ouvre
+// normalement, personne n'est bloqué par une panne. Rien en développement ni
+// sur le web : Expo Go n'est pas installé depuis un store.
 
 // Le module natif n'existe que dans un build EAS (pas dans Expo Go, ni dans un
 // build plus ancien que son ajout). On ne charge donc la bibliothèque que si
@@ -46,22 +48,28 @@ async function openStorePage() {
 export function UpdatePrompt() {
   const [visible, setVisible] = useState(false);
   const [starting, setStarting] = useState(false);
-  // Une fois « Plus tard » choisi, on ne redemande plus pendant cette session.
-  const dismissed = useRef(false);
   const immediateAllowed = useRef(true);
 
   useEffect(() => {
     if (__DEV__ || Platform.OS === 'web' || !inAppUpdates) return;
+    const updates = inAppUpdates;
 
     const check = async () => {
-      if (dismissed.current) return;
       try {
-        const info = await inAppUpdates.checkForUpdate();
+        const info = await updates.checkForUpdate();
+        if (info.updateInProgress && Platform.OS === 'android') {
+          // Mise à jour déjà lancée puis app quittée : Google demande de
+          // reprendre l'écran de mise à jour au retour.
+          setVisible(true);
+          void updates.startUpdate(true).catch(() => {});
+          return;
+        }
         if (!info.updateAvailable) return;
         immediateAllowed.current = info.immediateAllowed !== false;
         setVisible(true);
       } catch {
-        // Store injoignable ou app installée hors store : on réessaiera.
+        // Store injoignable : on réessaiera au prochain retour dans l'app.
+        // Un écran déjà affiché reste affiché.
       }
     };
 
@@ -83,17 +91,14 @@ export function UpdatePrompt() {
     setStarting(true);
     try {
       // Android : mise à jour immédiate (écran Google Play, redémarrage
-      // automatique). iPhone : fiche App Store par-dessus l'app.
-      if (!inAppUpdates) {
-        await openStorePage();
-        setVisible(false);
-        return;
-      }
-      const started = await inAppUpdates.startUpdate(
-        Platform.OS === 'android' ? immediateAllowed.current : undefined,
-      );
+      // automatique). iPhone : fiche App Store par-dessus l'app. L'écran
+      // reste affiché derrière : annuler chez Google ramène ici.
+      const started = inAppUpdates
+        ? await inAppUpdates.startUpdate(
+            Platform.OS === 'android' ? immediateAllowed.current : undefined,
+          )
+        : false;
       if (!started) await openStorePage();
-      setVisible(false);
     } catch {
       await openStorePage();
     } finally {
@@ -101,23 +106,32 @@ export function UpdatePrompt() {
     }
   };
 
-  const later = () => {
-    dismissed.current = true;
-    setVisible(false);
-  };
+  const version = [Application.nativeApplicationVersion, Application.nativeBuildVersion]
+    .filter(Boolean)
+    .join(' (');
+  const versionLabel = Application.nativeBuildVersion ? `${version})` : version;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={later}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <View style={styles.halo} />
-          <View style={styles.mascot}>
-            <Mascot variant="update" size={130} />
+    <Modal
+      visible
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+      // Bouton retour d'Android : sans effet, l'écran ne se ferme pas.
+      onRequestClose={() => {}}
+    >
+      <View style={styles.screen}>
+        <View style={styles.halo} />
+        <View style={styles.halo2} />
+        <View style={styles.content}>
+          <Mascot variant="update" size={190} />
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>MISE À JOUR OBLIGATOIRE</Text>
           </View>
-          <Text style={styles.title}>Nouvelle version de Zola</Text>
+          <Text style={styles.title}>Une nouvelle version de Zola est là</Text>
           <Text style={styles.text}>
-            Une mise à jour est disponible, avec des corrections et des nouveautés. Elle ne prend
-            qu’un instant.
+            Pour continuer à utiliser Zola, installe la dernière version. Elle apporte des
+            corrections et des nouveautés, et ne prend qu’un instant.
           </Text>
           <Pressable
             onPress={() => void update()}
@@ -129,9 +143,7 @@ export function UpdatePrompt() {
               <Text style={styles.btnText}>{starting ? 'Ouverture…' : 'Mettre à jour'}</Text>
             </LinearGradient>
           </Pressable>
-          <Pressable onPress={later} style={styles.later} accessibilityRole="button">
-            <Text style={styles.laterText}>Plus tard</Text>
-          </Pressable>
+          {versionLabel ? <Text style={styles.version}>Ta version : {versionLabel}</Text> : null}
         </View>
       </View>
     </Modal>
@@ -139,62 +151,60 @@ export function UpdatePrompt() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 420,
-    borderRadius: 28,
-    backgroundColor: INK,
-    paddingHorizontal: 22,
-    paddingTop: 28,
-    paddingBottom: 18,
-    gap: 14,
-    overflow: 'hidden',
-  },
+  screen: { flex: 1, backgroundColor: INK, overflow: 'hidden' },
   halo: {
     position: 'absolute',
-    top: -90,
-    right: -70,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
+    top: -120,
+    right: -110,
+    width: 360,
+    height: 360,
+    borderRadius: 180,
     backgroundColor: colors.primary,
     opacity: 0.35,
   },
-  // Mascotte 3D en tête de l'alerte, à la place de l'ancienne pastille.
-  mascot: { alignSelf: 'center', marginTop: -8 },
-  icon: {
+  halo2: {
+    position: 'absolute',
+    bottom: -160,
+    left: -140,
+    width: 360,
+    height: 360,
+    borderRadius: 180,
+    backgroundColor: '#ff6036',
+    opacity: 0.18,
+  },
+  content: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 460,
     alignSelf: 'center',
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 28,
+    gap: 16,
   },
+  badge: {
+    backgroundColor: 'rgba(253, 38, 122, 0.14)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  badgeText: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: colors.primary },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '900',
     color: '#ffffff',
     textAlign: 'center',
     letterSpacing: -0.3,
   },
   text: {
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 15.5,
+    lineHeight: 22,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.85)',
     textAlign: 'center',
   },
-  btnWrap: { borderRadius: 999, overflow: 'hidden', marginTop: 4 },
-  btn: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  btnText: { fontSize: 16, fontWeight: '800', color: '#ffffff' },
-  later: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
-  laterText: { fontSize: 15, fontWeight: '700', color: 'rgba(255, 255, 255, 0.7)' },
+  btnWrap: { alignSelf: 'stretch', borderRadius: 999, overflow: 'hidden', marginTop: 10 },
+  btn: { height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  btnText: { fontSize: 17, fontWeight: '800', color: '#ffffff' },
+  version: { fontSize: 13, fontWeight: '700', color: 'rgba(255, 255, 255, 0.5)' },
 });

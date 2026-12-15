@@ -4,7 +4,6 @@ import { Redirect, Tabs } from 'expo-router';
 import React, { useEffect } from 'react';
 import { AppState, StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { ProfileNudge } from '@/components/ProfileNudge';
 import { badgeLabel, refreshBadges, useBadges } from '@/utils/badgeSignal';
 import {
@@ -276,8 +275,6 @@ function SignedInTabs() {
         }}
       />
     </Tabs>
-    {/* Nouvelle version sur le store : propose ou impose la mise à jour. */}
-    <UpdatePrompt />
     {/* Rappels : ajouter des photos (moins de 3), faire vérifier son profil. */}
     <ProfileNudge />
     </>
