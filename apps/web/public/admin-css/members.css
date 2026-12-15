@@ -1,0 +1,28 @@
+/* Backoffice Zola : styles propres à la zone « members ». Les variables
+   (couleurs, rayons, police) viennent de /admin.css. */
+
+/* Utilisateurs : filtres et répartitions (migration 109) */
+.users-filters { margin-bottom: 14px; }
+.users-filters select { width: 100%; }
+.breakdown { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; max-height: 300px; overflow-y: auto; }
+.bd-row {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 6px 8px; border: 0; border-radius: 7px; background: none; text-align: left; cursor: pointer;
+  font: inherit; font-size: .84rem; color: #3f3f46;
+}
+.bd-row:hover { background: #f4f4f5; }
+.bd-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-bar { height: 8px; border-radius: 4px; background: #f4f4f5; overflow: hidden; }
+.bd-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.bd-n { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--heading); }
+@media (max-width: 760px) {
+  .users-filters { padding: 14px; }
+  .users-filters .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .users-filters .form-row > div { min-width: 0; }
+  .users-filters .form-row > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .users-filters label.field { margin-bottom: 4px; }
+  .users-filters select { height: 40px; font-size: 16px; }
+  .users-filters .btn { width: 100%; }
+  .breakdown { max-height: 240px; }
+  .bd-row { padding: 8px 6px; }
+}

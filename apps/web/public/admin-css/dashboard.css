@@ -1,0 +1,66 @@
+/* Backoffice Zola : styles propres à la zone « dashboard ». Les variables
+   (couleurs, rayons, police) viennent de /admin.css. */
+
+/* Files de travail : la première chose qu'on voit en arrivant */
+.queues { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.queue {
+  display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto auto;
+  align-items: start; column-gap: 12px; text-align: left;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px 16px 14px; cursor: pointer; position: relative; overflow: hidden;
+  box-shadow: var(--shadow-xs);
+  transition: border-color .12s ease, box-shadow .12s ease, transform .12s ease;
+}
+.queue:hover { border-color: #d4d4d8; box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+.queue .q-icon {
+  grid-column: 2; grid-row: 1 / span 2;
+  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  background: #f4f4f5; color: var(--muted);
+}
+.queue .q-icon svg { width: 17px; height: 17px; }
+.queue .q-label { grid-column: 1; font-size: .8rem; font-weight: 500; color: var(--muted); }
+.queue .q-value {
+  grid-column: 1; font-size: 1.75rem; font-weight: 700; letter-spacing: -.025em;
+  color: var(--heading); line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums;
+}
+.queue .q-sub {
+  grid-column: 1 / -1; font-size: .76rem; color: var(--muted); margin-top: 10px;
+  padding-top: 10px; border-top: 1px solid var(--line-soft);
+  display: flex; align-items: center; gap: 6px;
+}
+.queue .q-sub::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: 0 0 6px; }
+.queue.red { border-color: var(--danger-line); background: linear-gradient(180deg, #fff 0%, #fff8f7 100%); }
+.queue.red .q-icon { background: var(--danger-soft); color: var(--danger); }
+.queue.red .q-value { color: var(--danger); }
+.queue.red .q-sub::before { background: var(--danger); }
+.queue.orange .q-icon { background: var(--warn-soft); color: #dc6803; }
+.queue.orange .q-sub::before { background: #f79009; }
+.queue.blue .q-icon { background: var(--accent-soft); color: var(--accent); }
+.queue.blue .q-sub::before { background: var(--accent); }
+.queue.done .q-icon { background: var(--ok-soft); color: var(--ok); }
+.queue.done .q-value { color: #a1a1aa; }
+.queue.done .q-sub { color: var(--ok); font-weight: 500; }
+.queue.done .q-sub::before { background: #17b26a; }
+
+/* Histogrammes du tableau de bord */
+.chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.chart-total { font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; color: var(--heading); font-variant-numeric: tabular-nums; line-height: 1.1; text-align: right; }
+.chart-total small { display: block; font-size: .72rem; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-top: 3px; }
+.bars {
+  display: flex; align-items: flex-end; gap: 6px; height: 140px; margin-top: 22px;
+  padding-top: 4px;
+  background: repeating-linear-gradient(to top, var(--line-soft) 0 1px, transparent 1px 35px);
+  border-bottom: 1px solid var(--line);
+}
+.bars .b {
+  flex: 1; background: linear-gradient(180deg, #ff5c97 0%, var(--accent) 100%);
+  border-radius: 4px 4px 0 0; min-height: 2px; position: relative;
+  transition: filter .12s ease;
+}
+.bars .b:hover { filter: brightness(.9); }
+.bars .b span {
+  position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
+  font-size: .66rem; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.bars-x { display: flex; gap: 6px; margin-top: 7px; }
+.bars-x div { flex: 1; text-align: center; font-size: .66rem; color: var(--faint); font-variant-numeric: tabular-nums; }

@@ -21,6 +21,10 @@ export const Route = createFileRoute('/admin')({
       // Chemin ABSOLU : ouvert en /admin/ (barre finale), un lien relatif
       // cherchait /admin/admin.css et le backoffice s'affichait sans style.
       { rel: 'stylesheet', href: `/admin.css?v=${__BUILD_ID__}` },
+      // Styles propres à chaque zone du backoffice (refonte du 15/12/2026).
+      ...['dashboard', 'moderation', 'members', 'events', 'mail', 'settings'].map((zone) => (
+        { rel: 'stylesheet', href: `/admin-css/${zone}.css?v=${__BUILD_ID__}` }
+      )),
     ],
   }),
   component: Admin,

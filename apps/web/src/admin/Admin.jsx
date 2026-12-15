@@ -1,5 +1,5 @@
 // Backoffice Zola : le cadre (connexion, menu latéral, en-tête, navigation).
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 import { PhotoViewer } from './photo-viewer.jsx';
 import { createPortal } from 'react-dom';
 import {
@@ -16,65 +16,33 @@ import { pageTeamMessages } from './messages.jsx';
 import { pageMail } from './mail.jsx';
 import { SEARCH, applyLocalSearch, setupSearch } from './search.jsx';
 import { paintCounts, paintVerifCount, paintMailCount, paintPartnerCount } from './counts.jsx';
+import { SECTIONS, PAGE_LABELS, PAGE_COUNT, sectionOf } from './nav.jsx';
+import { Palette, openPalette } from './palette.jsx';
 
-const PAGES = {
-  dashboard: ['Tableau de bord', pageDashboard],
-  reports: ['Signalements', pageReports],
-  verifications: ['Vérifications de profil', pageVerifications],
-  safety: ['Sécurité des enfants', pageSafety],
-  users: ['Utilisateurs', pageUsers],
-  photos: ['Photos', pagePhotos],
-  conversation: ['Conversations', pageConversation],
-  events: ['Soirées', pageEvents],
-  partners: ['Partenaires', pagePartners],
-  blog: ['Blog', pageBlog],
-  economy: ['Économie', pageEconomy],
-  audit: ['Historique des actions', pageAudit],
-  team: ['Administrateurs', pageTeam],
-  waitlist: ["Liste d'attente", pageWaitlist],
-  testers: ['Testeurs', pageTesters],
-  messages: ['Messages Zola', pageTeamMessages],
-  mail: ['Courrier', pageMail],
-  guide: ['Guide de modération', pageGuide],
+// Chaque page : [titre, fonction qui la construit]. Le titre vient du plan
+// du menu (nav.jsx), le seul endroit qui nomme les pages.
+const BUILDERS = {
+  dashboard: pageDashboard,
+  reports: pageReports,
+  verifications: pageVerifications,
+  safety: pageSafety,
+  users: pageUsers,
+  photos: pagePhotos,
+  conversation: pageConversation,
+  events: pageEvents,
+  partners: pagePartners,
+  blog: pageBlog,
+  economy: pageEconomy,
+  audit: pageAudit,
+  team: pageTeam,
+  waitlist: pageWaitlist,
+  testers: pageTesters,
+  messages: pageTeamMessages,
+  mail: pageMail,
+  guide: pageGuide,
 };
+const PAGES = Object.fromEntries(Object.entries(BUILDERS).map(([k, fn]) => [k, [PAGE_LABELS[k], fn]]));
 
-// Rubrique de chaque page, affichée au-dessus du titre dans l'en-tête. Même
-// découpage que le menu latéral.
-const GROUPS = {
-  dashboard: 'Pilotage',
-  safety: 'Modération', reports: 'Modération', verifications: 'Modération', photos: 'Modération',
-  users: 'Communauté', conversation: 'Communauté', testers: 'Communauté', messages: 'Communauté',
-  events: 'Contenu', partners: 'Contenu', blog: 'Contenu',
-  mail: 'Contacts', waitlist: 'Contacts',
-  team: 'Équipe et réglages', audit: 'Équipe et réglages', guide: 'Équipe et réglages', economy: 'Équipe et réglages',
-};
-
-// Menu latéral : [titre de rubrique] ou [page, libellé, tracé de l'icône, compteur].
-const NAV = [
-  ['dashboard', 'Tableau de bord', '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 9h8V3h-8z"/>'],
-  ['Modération'],
-  ['safety', 'Sécurité des enfants', '<path d="M12 3l7 3v5c0 4.4-3 8.4-7 10-4-1.6-7-5.6-7-10V6z"/><path d="M12 9v4M12 16h.01"/>', 'safety'],
-  ['reports', 'Signalements', '<path d="M4 21V4h9l.6 2H20v9h-7l-.6-2H4"/>', 'reports'],
-  ['verifications', 'Vérifications', '<path d="M12 3l7 3v5c0 4.4-3 8.4-7 10-4-1.6-7-5.6-7-10V6z"/><path d="M9 12l2 2 4-4"/>', 'verif'],
-  ['photos', 'Photos', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 3 2 3-3 5 5"/>', 'photos'],
-  ['Communauté'],
-  ['users', 'Utilisateurs', '<path d="M16 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2"/><circle cx="9.5" cy="7" r="3.5"/><path d="M21 20v-2a4 4 0 00-3-3.9"/><path d="M15.5 3.6a4 4 0 010 6.8"/>'],
-  ['conversation', 'Conversations', '<path d="M21 15a2 2 0 01-2 2H8l-5 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>'],
-  ['testers', 'Testeurs', '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/><path d="M8 15l2 2 4-4"/>'],
-  ['messages', 'Messages Zola', '<path d="M3 11l18-8-8 18-2-8-8-2z"/>'],
-  ['Contenu'],
-  ['events', 'Soirées', '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/>'],
-  ['partners', 'Partenaires', '<path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/>', 'partners'],
-  ['blog', 'Blog', '<path d="M4 4h11l5 5v11H4z"/><path d="M8 12h8M8 16h5"/>'],
-  ['Contacts'],
-  ['mail', 'Courrier', '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>', 'mail'],
-  ['waitlist', "Liste d'attente", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'],
-  ['Équipe et réglages'],
-  ['team', 'Administrateurs', '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>'],
-  ['audit', 'Historique des actions', '<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>'],
-  ['guide', 'Guide de modération', '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M8 7h8M8 11h6"/>'],
-  ['economy', 'Économie', '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'],
-];
 // Pastilles rouges dès le départ, comme avant (Sécurité des enfants).
 const ALERT_BY_DEFAULT = new Set(['safety']);
 
@@ -99,12 +67,13 @@ async function go(page) {
   closeNav();
   window.scrollTo(0, 0);
   closeAccountMenu();
+  if (ui.palette) set({ palette: false });
   document.title = `${PAGES[page][0]} | Backoffice Zola`;
 
   loadSeq += 1;
   const seq = loadSeq;
   document.querySelector('#page-root .search-empty')?.remove();
-  set({ content: h('p', { class: 'hint', text: 'Chargement…' }), contentKey: ui.contentKey + 1 });
+  set({ content: h('div', { class: 'page-loading', 'aria-label': 'Chargement' }), contentKey: ui.contentKey + 1, actions: null });
 
   let content;
   try {
@@ -209,11 +178,35 @@ function Shell() {
   const roleLabel = me ? ROLE_LABEL[me.role] || me.role : '';
   const email = me?.email ?? '';
   const search = SEARCH[u.page];
-  const count = (key) => {
-    const c = u.counts[key];
-    const n = c?.n || 0;
-    const alert = c ? c.alert : ALERT_BY_DEFAULT.has(key);
-    return <span className={`count${alert ? ' alert' : ''}${n ? '' : ' hidden'}`} id={`nav-count-${key}`}>{String(n)}</span>;
+  const section = sectionOf(u.page);
+
+  const countOf = (key) => u.counts[key]?.n || 0;
+  const alertOf = (key) => (u.counts[key] ? u.counts[key].alert : ALERT_BY_DEFAULT.has(key));
+  // Compteur d'une section du menu : la somme de ses pages ; rouge si l'une
+  // d'elles est en alerte (dossier mineur).
+  const sectionCount = (s) => {
+    let n = 0;
+    let alert = false;
+    for (const p of s.pages) {
+      const k = PAGE_COUNT[p];
+      if (!k) continue;
+      n += countOf(k);
+      if (countOf(k) && alertOf(k)) alert = true;
+    }
+    return n ? <span className={`count${alert ? ' alert' : ''}`}>{String(n)}</span> : null;
+  };
+  const tabCount = (p) => {
+    const k = PAGE_COUNT[p];
+    const n = k ? countOf(k) : 0;
+    return n ? <span className={`tab-count${alertOf(k) ? ' alert' : ''}`}>{String(n)}</span> : null;
+  };
+  // Un clic dans le menu ouvre la première page de la section ; pour la
+  // modération, la file la plus urgente qui a du travail.
+  const openSection = (s) => {
+    if (s.id === 'moderation') {
+      const first = s.pages.find((p) => PAGE_COUNT[p] && countOf(PAGE_COUNT[p]));
+      go(first || s.pages[0]);
+    } else go(s.pages[0]);
   };
 
   const refresh = async () => {
@@ -225,25 +218,46 @@ function Shell() {
   // Après chaque nouvelle page : la recherche locale s'applique au contenu.
   useLayoutEffect(() => { if (u.content) applyLocalSearch(); }, [u.contentKey]);
 
+  const navButton = (s) => (
+    <button key={s.id} type="button" className={`nav-item${u.view === 'app' && section.id === s.id ? ' active' : ''}`}
+      aria-current={section.id === s.id ? 'page' : undefined} onClick={() => openSection(s)}>
+      <Icon d={s.icon} />
+      <span className="nav-label">{s.label}</span>
+      {sectionCount(s)}
+    </button>
+  );
+
   return (
     <div className={`shell${u.view === 'app' ? '' : ' hidden'}`} id="view-app">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <span className="mark" aria-hidden="true"></span>
-          <span className="name">ZOLA<small>Backoffice</small></span>
+          <span className="mark" aria-hidden="true">Z</span>
+          <span className="name"><b>Zola</b><small>Backoffice</small></span>
         </div>
-        <nav className="nav-group">
-          {NAV.map((item) => (item.length === 1
-            ? <div className="nav-title" key={item[0]}>{item[0]}</div>
-            : (
-              <button key={item[0]} className={`nav-item${u.view === 'app' && u.page === item[0] ? ' active' : ''}`} data-page={item[0]} onClick={() => go(item[0])}>
-                <Icon d={item[2]} />
-                {item[1]}
-                {item[3] ? count(item[3]) : null}
-              </button>
-            )))}
+        <button type="button" className="nav-search" onClick={openPalette}>
+          <Icon d='<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' />
+          <span>Aller à…</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <nav className="nav-group" aria-label="Menu principal">
+          {SECTIONS.filter((s) => !s.bottom).map(navButton)}
         </nav>
-        <div className="sidebar-foot">Chaque action est enregistrée avec sa date et son auteur.</div>
+        <div className="sidebar-foot">
+          {SECTIONS.filter((s) => s.bottom).map(navButton)}
+          <div className="account">
+            <button className="account-btn" id="account-btn" type="button" aria-haspopup="menu" aria-expanded={String(u.menuOpen)} onClick={(e) => { e.stopPropagation(); set({ menuOpen: !u.menuOpen }); }}>
+              <span className="initials" id="who-initials">{me ? (email.trim()[0] || '·').toUpperCase() : '·'}</span>
+              <span className="who"><b id="who-email">{email}</b><span id="who-role">{roleLabel}</span></span>
+              <Icon className="chev" d='<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>' />
+            </button>
+            <div className={`account-menu${u.menuOpen ? '' : ' hidden'}`} id="account-menu" role="menu">
+              <div className="am-head"><b id="menu-email">{email}</b><span id="menu-role">{roleLabel}</span></div>
+              <button className="am-item" type="button" role="menuitem" onClick={() => go('guide')}>Guide de modération</button>
+              <button className="am-item" type="button" role="menuitem" onClick={() => go('audit')}>Journal des actions</button>
+              <button className="am-item danger" type="button" id="btn-logout" role="menuitem" onClick={() => { closeAccountMenu(); logout(); }}>Déconnexion</button>
+            </div>
+          </div>
+        </div>
       </aside>
 
       <div className="nav-backdrop" id="nav-backdrop" onClick={closeNav}></div>
@@ -253,41 +267,36 @@ function Shell() {
           <button className="icon-btn burger" id="btn-burger" aria-label="Ouvrir le menu" onClick={() => document.body.classList.toggle('nav-open')}>
             <Icon d='<path d="M4 7h16M4 12h16M4 17h16"/>' />
           </button>
-          <div className="tb-title">
-            <div className="tb-crumb" id="page-crumb">{GROUPS[u.page] || 'Pilotage'}</div>
-            <h1 id="page-title">{PAGES[u.page][0]}</h1>
-          </div>
-          <div className="spacer"></div>
           <form className={`tb-search${u.view === 'app' && !search ? ' hidden' : ''}`} id="tb-search" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(true); }}>
             <Icon d='<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' />
-            <input type="search" id="tb-search-input" placeholder={search?.placeholder || 'Chercher un membre'} aria-label={search?.placeholder || 'Chercher un membre'} onInput={() => runSearch(false)} />
+            <input type="search" id="tb-search-input" placeholder={search?.placeholder || 'Chercher'} aria-label={search?.placeholder || 'Chercher'} onInput={() => runSearch(false)} />
             <kbd aria-hidden="true">/</kbd>
           </form>
-          <button className={`tb-urgent${u.urgent ? '' : ' hidden'}`} id="tb-urgent" type="button" onClick={() => go('safety')}>{u.urgent ? (u.urgent > 1 ? `${u.urgent} urgents` : '1 urgent') : ''}</button>
+          <div className="spacer"></div>
+          <button className={`tb-urgent${u.urgent ? '' : ' hidden'}`} id="tb-urgent" type="button" onClick={() => go('safety')}>{u.urgent ? (u.urgent > 1 ? `${u.urgent} dossiers mineurs à traiter` : '1 dossier mineur à traiter') : ''}</button>
+          {u.stamp ? <span className="tb-stamp">Mis à jour à {u.stamp}</span> : null}
           <button className={`icon-btn${u.spinning ? ' spin' : ''}`} id="btn-refresh" type="button" aria-label="Actualiser" title={u.refreshTitle} onClick={refresh}>
             <Icon d='<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>' />
           </button>
-          <div className="account">
-            <button className="account-btn" id="account-btn" type="button" aria-haspopup="menu" aria-expanded={String(u.menuOpen)} onClick={(e) => { e.stopPropagation(); set({ menuOpen: !u.menuOpen }); }}>
-              <span className="initials" id="who-initials">{me ? (email.trim()[0] || '·').toUpperCase() : '·'}</span>
-              <span className="who"><b id="who-email">{email}</b><span id="who-role">{roleLabel}</span></span>
-              <Icon className="chev" d='<path d="M6 9l6 6 6-6"/>' />
-            </button>
-            <div className={`account-menu${u.menuOpen ? '' : ' hidden'}`} id="account-menu" role="menu">
-              <div className="am-head"><b id="menu-email">{email}</b><span id="menu-role">{roleLabel}</span></div>
-              <button className="am-item" type="button" id="btn-menu-guide" role="menuitem" onClick={() => go('guide')}>Guide de modération</button>
-              <button className="am-item" type="button" id="btn-menu-audit" role="menuitem" onClick={() => go('audit')}>Historique des actions</button>
-              <button className="am-item danger" type="button" id="btn-logout" role="menuitem" onClick={() => { closeAccountMenu(); logout(); }}>Déconnexion</button>
-            </div>
-          </div>
         </header>
 
         <div className="page-head">
-          <div>
-            <h2>{PAGES[u.page][0]}</h2>
-            {u.page === 'dashboard' ? <p className="ph-sub">{TODAY()}</p> : null}
+          <div className="ph-row">
+            <div className="ph-titles">
+              <h1 id="page-title">{section.pages.length > 1 ? section.label : PAGES[u.page][0]}</h1>
+              {u.page === 'dashboard' ? <p className="ph-sub">{TODAY()}</p> : null}
+            </div>
+            {u.actions && u.actions.length ? <div className="ph-actions">{u.actions.map((n, i) => <Fragment key={i}>{n}</Fragment>)}</div> : null}
           </div>
-          {u.stamp ? <span className="ph-meta">Mis à jour à {u.stamp}</span> : null}
+          {section.pages.length > 1 ? (
+            <nav className="ph-tabs" aria-label={section.label}>
+              {section.pages.map((p) => (
+                <button key={p} type="button" className={`ph-tab${u.page === p ? ' on' : ''}`} aria-current={u.page === p ? 'page' : undefined} onClick={() => go(p)}>
+                  {PAGE_LABELS[p]}{tabCount(p)}
+                </button>
+              ))}
+            </nav>
+          ) : null}
         </div>
         <main className="page" id="page-root" key={u.contentKey}>{u.content}</main>
       </div>
@@ -302,19 +311,25 @@ export default function Admin() {
     boot();
     const onClick = (e) => { if (!e.target.closest('.account')) closeAccountMenu(); };
     const onKey = (e) => {
+      // ⌘K / Ctrl+K : palette de commandes, depuis n'importe où.
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && ui.view === 'app') {
+        e.preventDefault();
+        set({ palette: !ui.palette });
+        return;
+      }
       // « / » place le curseur dans la recherche de l'en-tête, hors d'un champ.
       if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const t = e.target;
         const typing = t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
         const box = document.getElementById('tb-search');
-        if (!typing && box && !box.classList.contains('hidden') && ui.view === 'app' && !ui.drawer && !ui.modal) {
+        if (!typing && box && !box.classList.contains('hidden') && ui.view === 'app' && !ui.drawer && !ui.modal && !ui.palette) {
           e.preventDefault();
           document.getElementById('tb-search-input')?.focus();
         }
         return;
       }
       if (e.key !== 'Escape') return;
-      if (ui.modal || ui.compare || ui.viewer) return;
+      if (ui.modal || ui.compare || ui.viewer || ui.palette) return;
       if (ui.drawer) closeDrawer();
       else { closeNav(); closeAccountMenu(); }
     };
@@ -351,6 +366,7 @@ export default function Admin() {
       {layer && u.compare ? createPortal(h(Compare, u.compare), layer) : null}
       {layer && u.viewer ? createPortal(h(PhotoViewer, u.viewer), layer) : null}
       {layer && u.modal ? createPortal(h(Modal, u.modal), layer) : null}
+      {layer && u.palette ? createPortal(<Palette />, layer) : null}
       {layer ? createPortal(u.toasts.map((t) => <div key={t.id} className={`toast${t.isError ? ' err' : ''}`}>{t.message}</div>), layer) : null}
     </>
   );

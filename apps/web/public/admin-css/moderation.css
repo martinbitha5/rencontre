@@ -1,0 +1,63 @@
+/* Backoffice Zola : styles propres à la zone « moderation ». Les variables
+   (couleurs, rayons, police) viennent de /admin.css. */
+
+/* --- Vérifications : comparaison plein écran -------------------------------
+   Sous les modales (z-index 60) pour que la confirmation passe au-dessus. */
+.cmp-wrap {
+  position: fixed; inset: 0; z-index: 55;
+  background: #0b0b0d; color: #f3f4f6;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.cmp-top, .cmp-bottom {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 20px; flex-wrap: wrap;
+}
+.cmp-top { border-bottom: 1px solid #1f2023; }
+.cmp-bottom { border-top: 1px solid #1f2023; }
+.cmp-title { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.cmp-title b { color: #fff; font-size: 17px; }
+.cmp-muted { color: #9ca3af; font-size: 13px; }
+.cmp-close {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  background: #1f2023; color: #fff; font-size: 24px; line-height: 1;
+}
+.cmp-close:hover { background: #2d2f33; }
+.cmp-panes {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  padding: 14px 20px; min-height: 0;
+}
+.cmp-pane { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.cmp-label { font-weight: 700; font-size: 13px; color: #d1d5db; display: flex; gap: 8px; align-items: baseline; }
+.cmp-count { color: #9ca3af; font-weight: 500; }
+.cmp-photo { position: relative; flex: 1; min-height: 0; display: flex; }
+.cmp-stage {
+  flex: 1; min-height: 0; overflow: hidden; border-radius: 12px;
+  background: #161719; display: grid; place-items: center; cursor: zoom-in;
+}
+.cmp-stage img {
+  max-width: 100%; max-height: 100%; object-fit: contain; display: block;
+  transition: transform .18s ease; user-select: none; -webkit-user-drag: none;
+}
+.cmp-stage.zoomed { cursor: zoom-out; }
+.cmp-stage.zoomed img { transform: scale(2.5); }
+.cmp-empty { cursor: default; color: #9ca3af; text-align: center; padding: 20px; }
+.cmp-nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgba(0, 0, 0, .55); color: #fff; font-size: 28px; line-height: 1;
+}
+.cmp-nav:hover { background: rgba(0, 0, 0, .8); }
+.cmp-nav.prev { left: 10px; }
+.cmp-nav.next { right: 10px; }
+.cmp-thumbs { display: flex; gap: 6px; flex-wrap: wrap; }
+.cmp-thumb {
+  padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden;
+  background: #161719; cursor: pointer; opacity: .6;
+}
+.cmp-thumb.on { border-color: var(--accent); opacity: 1; }
+.cmp-thumb img { width: 56px; height: 70px; object-fit: cover; display: block; }
+@media (max-width: 760px) {
+  .cmp-panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; overflow-y: auto; }
+  .cmp-top, .cmp-bottom { padding: 10px 14px; }
+}

@@ -59,6 +59,8 @@ export const ui = {
   toasts: [],
   compare: null,
   viewer: null,          // visionneuse des photos (photo-viewer.jsx)
+  actions: null,         // boutons de l'en-tête de page (pageActions)
+  palette: false,        // palette de commandes ⌘K (palette.jsx)
 };
 let version = 0;
 const listeners = new Set();
@@ -350,6 +352,13 @@ export function statCard(label, value, sub, tone, icon) {
     h('div', { class: 'label', text: label }),
     h('div', { class: 'value', text: value }),
     sub ? h('div', { class: 'sub', text: sub }) : null);
+}
+
+// Boutons placés à droite du titre de la page (action principale, export…).
+// Le cadre les efface à chaque changement de page ; une page les pose pendant
+// son chargement : pageActions(h('button', { class: 'btn', ... }, 'Créer')).
+export function pageActions(...nodes) {
+  set({ actions: nodes.filter(Boolean) });
 }
 
 export function sectionHead(title, sub) {

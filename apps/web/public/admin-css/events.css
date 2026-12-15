@@ -1,0 +1,13 @@
+/* Backoffice Zola : styles propres à la zone « events ». Les variables
+   (couleurs, rayons, police) viennent de /admin.css. */
+
+/* Affiche d'une soirée : aperçu à gauche, réglages à droite */
+.poster-layout { display: flex; gap: 20px; align-items: flex-start; margin-top: 14px; flex-wrap: wrap; }
+.poster-preview {
+  width: 210px; height: auto; flex: 0 0 210px; border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(16, 24, 40, .22);
+}
+.poster-form { flex: 1; min-width: 220px; }
+@media (max-width: 520px) {
+  .poster-preview { width: 100%; flex-basis: 100%; max-width: 320px; margin: 0 auto; }
+}

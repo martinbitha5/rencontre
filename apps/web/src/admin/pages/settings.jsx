@@ -1,0 +1,309 @@
+// Backoffice Zola : Paramètres : économie, journal d'audit, administrateurs, guide.
+import { useEffect, useState } from 'react';
+import {
+  h, rpc, ask, toast, errText, fmtDate, fmtFull, ago, num, pill, avatar, sharpImg, photoUrl, empty,
+  actionGroup, openDrawer, closeDrawer, go, state, set, isOwner, isAdminPlus, supabase, isPreview,
+  statCard, sectionHead, ICONS, iconSvg, csvCell, downloadText, toLocalInput,
+  REASONS, STATUSES, SEVERITIES, RESOLUTIONS, AUDIT_LABELS,
+} from '../core.jsx';
+import {
+  openUser, openConversation, openReport, actDeletePhoto, actGrantIncognito, incognitoActive,
+} from '../actions.jsx';
+import { paintCounts, paintVerifCount, paintMailCount, paintPartnerCount } from '../counts.jsx';
+import { openEventDetail, accessOpen, priceAccepted } from '../events.jsx';
+import { openPhotoViewer, photoButton } from '../photo-viewer.jsx';
+
+const $ = (id) => document.getElementById(id);
+
+export async function pageEconomy(root) {
+  const d = await rpc('admin_economy', { p_limit: 60, p_offset: 0, p_kind: null });
+
+  const KINDS = {
+    welcome: 'Bonus de bienvenue', recharge: 'Recharge', like_back: 'Like retour',
+    dm: 'Message direct', event: 'Entrée soirée', admin: 'Ajustement admin', filter: 'Filtre payant',
+    reward: 'Récompense', expire: 'Pièces expirées',
+  };
+
+  const CONFIG_LABELS = {
+    like_back_cost: 'Liker en retour depuis Activité',
+    dm_cost: 'Message direct après le quota gratuit',
+    free_dm_quota: 'Messages directs offerts (au total)',
+    welcome_coins: 'Bonus de bienvenue à l’inscription',
+    incognito_cost: 'Mode incognito',
+    filter_online_cost: 'Filtre « profils en ligne »',
+    filter_goals_cost: 'Filtre « intentions »',
+    filter_dm_cost: 'Filtre « messages directs »',
+    pack_prestige_days: 'Validité des pièces du pack Prestige',
+    reward_verify_account: 'Prime — compte vérifié',
+    reward_share_app: "Prime — partage de l'application",
+    reward_referral: 'Prime — filleul vérifié',
+  };
+
+  // Toutes les clés sont en pièces, sauf celles-ci.
+  const CONFIG_UNITS = { free_dm_quota: 'messages', pack_prestige_days: 'jours' };
+
+  root.append(
+    h('p', { class: 'page-intro' },
+      "Les pièces sont la monnaie de l'application. Les prix ci-dessous s'appliquent automatiquement dans l'application."),
+    h('div', { class: 'grid k4' },
+      statCard('En circulation', num(d.totals.circulating), `${num(d.totals.wallets)} portefeuille(s)`),
+      statCard('Dépensées (30 j)', num(d.totals.spent_30d)),
+      statCard('Créditées (30 j)', num(d.totals.granted_30d)),
+      statCard('Prix du like retour', num(d.config.like_back_cost || 0), 'pièces')),
+    h('div', { class: 'grid k2', style: { marginTop: '16px' } },
+      h('div', { class: 'card' },
+        h('h2', { text: 'Répartition sur 30 jours' }),
+        d.by_kind.length
+          ? h('div', { class: 'table-wrap', style: { marginTop: '10px' } }, h('table', {},
+              h('thead', {}, h('tr', {}, h('th', {}, 'Type'), h('th', {}, 'Opérations'), h('th', {}, 'Volume'))),
+              h('tbody', {}, ...d.by_kind.map((k) => h('tr', {},
+                h('td', { 'data-l': 'Type', text: KINDS[k.kind] || k.kind }),
+                h('td', { 'data-l': 'Opérations', text: num(k.count) }),
+                h('td', { 'data-l': 'Volume', text: num(k.volume) }))))))
+          : empty('Aucune opération récente.')),
+      h('div', { class: 'card' },
+        h('h2', { text: 'Plus gros dépensiers (30 j)' }),
+        d.top_spenders.length
+          ? h('div', { class: 'table-wrap', style: { marginTop: '10px' } }, h('table', {},
+              h('tbody', {}, ...d.top_spenders.map((s) => h('tr', { class: 'clickable', onclick: () => openUser(s.user_id) },
+                h('td', { text: s.display_name || 'Sans nom' }),
+                h('td', { text: `${num(s.spent)} pièces` }))))))
+          : empty('Aucune dépense.'))),
+    h('div', { class: 'card' },
+      h('h2', { text: 'Tarifs en vigueur' }),
+      h('p', { class: 'hint' }, "Ces tarifs ne se changent pas depuis cette page : demandez au responsable technique, pour éviter toute erreur de prix."),
+      h('div', { class: 'table-wrap', style: { marginTop: '10px' } }, h('table', {},
+        h('tbody', {}, ...Object.entries(d.config).map(([k, v]) => h('tr', {},
+          h('td', {}, h('b', { text: CONFIG_LABELS[k] || k })),
+          h('td', { text: `${num(v)} ${CONFIG_UNITS[k] || 'pièces'}` }))))))),
+    h('div', { class: 'card' },
+      h('h2', { text: 'Dernières transactions' }),
+      d.items.length
+        ? h('div', { class: 'table-wrap', style: { marginTop: '10px' } }, h('table', {},
+            h('thead', {}, h('tr', {},
+              h('th', {}, 'Quand'), h('th', {}, 'Compte'), h('th', {}, 'Type'),
+              h('th', {}, 'Montant'), h('th', {}, 'Solde'))),
+            h('tbody', {}, ...d.items.map((t) => h('tr', { class: 'clickable', onclick: () => openUser(t.user_id) },
+              h('td', { 'data-l': 'Quand', class: 'hint', text: fmtFull(t.created_at) }),
+              h('td', { 'data-l': 'Compte', text: t.display_name || 'Sans nom' }),
+              h('td', { 'data-l': 'Type', text: KINDS[t.kind] || t.kind }),
+              h('td', { 'data-l': 'Montant', style: { color: t.amount < 0 ? '#dc2626' : '#16a34a', fontWeight: '600' }, text: `${t.amount > 0 ? '+' : ''}${num(t.amount)}` }),
+              h('td', { 'data-l': 'Solde', class: 'hint', text: num(t.balance) }))))))
+        : empty('Aucune transaction.')));
+}
+
+export async function pageAudit(root) {
+  const data = await rpc('admin_list_audit', { p_limit: 200, p_offset: 0, p_action: null });
+
+  root.append(
+    h('p', { class: 'page-intro' },
+      "Tout ce que l'équipe a fait, avec la date, le motif et le nom de la personne, y compris la simple lecture d'une conversation. Cet historique ne peut être ni modifié ni effacé."),
+    h('div', { class: 'card' },
+      data.items.length
+        ? h('div', { class: 'table-wrap' }, h('table', {},
+            h('thead', {}, h('tr', {},
+              h('th', {}, 'Quand'), h('th', {}, 'Action'), h('th', {}, 'Cible'),
+              h('th', {}, 'Motif'), h('th', {}, 'Par'))),
+            h('tbody', {}, ...data.items.map((a) => h('tr', {
+              class: a.target_user_id ? 'clickable' : '',
+              onclick: () => a.target_user_id && openUser(a.target_user_id),
+            },
+              h('td', { 'data-l': 'Quand', class: 'hint', text: fmtFull(a.created_at) }),
+              h('td', { 'data-l': 'Action' }, pill(AUDIT_LABELS[a.action] || a.action,
+                a.action.includes('ban') || a.action.includes('deleted') ? 'red'
+                  : a.action.includes('csae') ? 'red'
+                  : a.action.includes('warn') ? 'orange' : 'grey')),
+              h('td', { 'data-l': 'Cible', text: a.target_name || a.metadata?.name || (a.target_id ? a.target_id.slice(0, 8) : '—') }),
+              h('td', { 'data-l': 'Motif', class: 'hint', text: a.reason || '—' }),
+              h('td', { 'data-l': 'Par', class: 'hint', text: a.actor }))))))
+        : empty('Aucune action enregistrée pour le moment.')));
+}
+
+export async function pageTeam(root) {
+  const admins = await rpc('admin_list_admins');
+
+  const ROLES = { owner: 'Propriétaire', admin: 'Administrateur', moderator: 'Modérateur' };
+
+  const rows = admins.map((a) => h('tr', {},
+    h('td', { 'data-l': 'Membre' },
+      h('div', { class: 'nm', text: a.full_name || a.email }),
+      h('div', { class: 'meta hint', text: a.full_name ? a.email : '' })),
+    h('td', { 'data-l': 'Rôle' }, pill(ROLES[a.role] || a.role, a.role === 'owner' ? 'lime' : 'grey')),
+    h('td', { 'data-l': 'Accès' }, a.is_active ? pill('Actif', 'green') : pill('Désactivé', 'grey')),
+    h('td', { 'data-l': 'Incognito' },
+      incognitoActive(a.incognito_until)
+        ? h('div', {},
+            pill(a.incognito_on ? 'Actif' : 'Offert, éteint', 'lime'),
+            h('div', { class: 'hint', text: `jusqu'au ${fmtDate(a.incognito_until)}` }))
+        : isAdminPlus()
+          ? h('button', {
+              class: 'btn ghost sm',
+              onclick: () => actGrantIncognito(a.user_id, () => go('team')),
+            }, 'Offrir')
+          : h('span', { class: 'hint' }, 'Aucun')),
+    h('td', { 'data-l': 'Activité', class: 'hint', text: `${a.actions_30d} action(s) sur 30 j` }),
+    h('td', { 'data-l': 'Connexion', class: 'hint', text: a.last_sign_in_at ? ago(a.last_sign_in_at) : 'jamais' }),
+    h('td', {}, isOwner() && a.user_id !== state.me.user_id
+      ? h('div', { class: 'btn-row' },
+          h('button', {
+            class: 'btn ghost sm',
+            onclick: async () => {
+              const v = await ask({
+                title: 'Changer le rôle',
+                text: `Modérateur : signalements, sanctions, photos. Administrateur : en plus, l'économie et la suppression de comptes. Propriétaire : en plus, la gestion de l'équipe.`,
+                confirmLabel: 'Enregistrer',
+                fields: [{
+                  name: 'role', label: 'Rôle', type: 'select',
+                  options: Object.entries(ROLES).map(([value, label]) => ({ value, label })), value: a.role,
+                }],
+              });
+              if (!v) return;
+              try { await rpc('admin_set_admin_role', { p_user_id: a.user_id, p_role: v.role }); toast('Rôle modifié.'); go('team'); }
+              catch (e) { toast(errText(e), true); }
+            },
+          }, 'Rôle'),
+          h('button', {
+            class: 'btn ghost sm',
+            onclick: async () => {
+              try {
+                await rpc('admin_set_admin_active', { p_user_id: a.user_id, p_active: !a.is_active });
+                toast(a.is_active ? 'Accès désactivé.' : 'Accès réactivé.');
+                go('team');
+              } catch (e) { toast(errText(e), true); }
+            },
+          }, a.is_active ? 'Désactiver' : 'Réactiver'),
+          h('button', {
+            class: 'btn danger sm',
+            onclick: async () => {
+              const v = await ask({
+                title: "Retirer de l'équipe",
+                text: "Le compte utilisateur reste, seul son accès à cet espace d'administration est retiré.",
+                confirmLabel: 'Retirer', danger: true,
+              });
+              if (!v) return;
+              try { await rpc('admin_remove_admin', { p_user_id: a.user_id }); toast('Retiré.'); go('team'); }
+              catch (e) { toast(errText(e), true); }
+            },
+          }, 'Retirer'))
+      : h('span', { class: 'hint' }, a.user_id === state.me.user_id ? 'Vous' : '—'))));
+
+  root.append(
+    h('p', { class: 'page-intro' },
+      "Trois rôles. Modérateur : signalements, sanctions, photos, conversations. Administrateur : en plus, l'économie et la suppression définitive de comptes. Propriétaire : en plus, la gestion de l'équipe."),
+    h('div', { class: 'callout', style: { marginBottom: '16px' } },
+      h('b', {}, "Incognito offert. "),
+      "Un modérateur qui utilise l'application avec son vrai compte finit par être reconnu, puis pris à partie. Offrez-lui l'abonnement Incognito : son profil n'apparaît plus chez les autres, et lui continue de tout voir."),
+    isOwner()
+      ? h('div', { class: 'card' },
+          h('h2', { text: 'Ajouter un membre' }),
+          h('p', { class: 'hint' }, "La personne doit déjà avoir un compte Zola créé avec cette adresse e-mail."),
+          h('div', { class: 'form-row', style: { marginTop: '12px', marginBottom: '0' } },
+            h('div', {}, h('label', { class: 'field' }, 'Adresse e-mail'), h('input', { type: 'email', id: 'new-admin-email' })),
+            h('div', { style: { maxWidth: '190px' } }, h('label', { class: 'field' }, 'Rôle'),
+              h('select', { id: 'new-admin-role' },
+                h('option', { value: 'moderator' }, 'Modérateur'),
+                h('option', { value: 'admin' }, 'Administrateur'),
+                h('option', { value: 'owner' }, 'Propriétaire'))),
+            h('div', { style: { maxWidth: '200px' } }, h('label', { class: 'field' }, 'Nom (optionnel)'),
+              h('input', { type: 'text', id: 'new-admin-name' })),
+            h('div', { style: { flex: '0 0 auto' } }, h('button', {
+              class: 'btn',
+              onclick: async () => {
+                const email = $('new-admin-email').value.trim();
+                if (!email) { toast('Indiquez une adresse e-mail.', true); return; }
+                try {
+                  await rpc('admin_add_admin', {
+                    p_email: email,
+                    p_role: $('new-admin-role').value,
+                    p_full_name: $('new-admin-name').value.trim() || null,
+                  });
+                  toast('Membre ajouté.');
+                  go('team');
+                } catch (e) { toast(errText(e), true); }
+              },
+            }, 'Ajouter'))))
+      : null,
+    h('div', { class: 'card' },
+      h('div', { class: 'table-wrap' }, h('table', {},
+        h('thead', {}, h('tr', {},
+          h('th', {}, 'Membre'), h('th', {}, 'Rôle'), h('th', {}, 'Accès'), h('th', {}, 'Incognito'),
+          h('th', {}, 'Activité'), h('th', {}, 'Dernière connexion'), h('th', {}, ''))),
+        h('tbody', {}, ...rows)))));
+}
+
+// ---------------------------------------------------------------------------
+// Guide de modération
+// ---------------------------------------------------------------------------
+
+export function pageGuide(root) {
+  const rule = (motif, delai, quoi) => h('tr', {},
+    h('td', {}, h('b', { text: motif })),
+    h('td', {}, pill(delai, delai === '1 heure' ? 'red' : delai === '24 heures' ? 'orange' : 'grey')),
+    h('td', { text: quoi }));
+
+  root.append(
+    h('p', { class: 'page-intro' },
+      "Ce que l'équipe doit faire, dans quel ordre, et avec quel délai. À lire une fois en entier avant de traiter son premier signalement."),
+
+    h('div', { class: 'card doc' },
+      h('h3', {}, 'Le principe'),
+      h('p', {}, "Un signalement n'est pas une preuve. Votre travail est de vérifier, puis de choisir la mesure la plus légère qui règle réellement le problème. Une sanction trop lourde fait fuir un utilisateur honnête, une sanction trop faible laisse un prédateur en place."),
+      h('p', {}, "Une seule exception à cette règle de proportionnalité : les mineurs. Là, on suspend d'abord, on vérifie ensuite."),
+
+      h('h3', {}, 'Délais à respecter'),
+      h('div', { class: 'table-wrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'Motif'), h('th', {}, 'Délai'), h('th', {}, 'Première réaction'))),
+        h('tbody', {},
+          rule('Mineur suspecté', '1 heure', 'Suspendre immédiatement, conserver les preuves, transmettre aux autorités.'),
+          rule('Harcèlement', '24 heures', "Lire la conversation, avertir au premier écart, suspendre en cas de menace ou d'insistance après blocage."),
+          rule('Contenu inapproprié', '24 heures', 'Supprimer la photo, avertir. Nudité ou violence : suspension directe.'),
+          rule('Arnaque', '24 heures', "Vérifier les messages (demande d'argent, lien externe, numéro). Bannir si confirmé, sans avertissement."),
+          rule('Faux profil', '72 heures', 'Comparer photos et incohérences. Masquer le compte si doute, bannir si preuve.'),
+          rule('Autre', '72 heures', 'Lire, qualifier, reclasser dans un des motifs ci-dessus.')))),
+
+      h('h3', {}, "L'échelle des sanctions"),
+      h('ol', {},
+        h('li', {}, h('b', {}, 'Avertissement. '), "Premier écart sans gravité. Reste au dossier : trois avertissements valent une suspension."),
+        h('li', {}, h('b', {}, 'Masquage du compte. '), "Le compte fonctionne normalement pour son propriétaire mais les autres ne le voient plus, ni dans Rencontres, ni dans J'aime, ni dans les soirées. À utiliser quand vous avez un doute sérieux sans preuve : la personne arrête de nuire sans savoir qu'elle est repérée, et donc sans recréer un compte dans la foulée."),
+        h('li', {}, h('b', {}, 'Suspension 7 ou 30 jours. '), "Faute réelle mais isolée. Le compte est déconnecté, ses conversations coupées, il ne peut plus écrire. La levée est automatique à l'échéance."),
+        h('li', {}, h('b', {}, 'Bannissement définitif. '), "Arnaque, violence, récidive, refus manifeste des règles. Les données sont conservées : c'est ce qui permet de prouver la décision si la personne conteste ou revient."),
+        h('li', {}, h('b', {}, 'Suppression du compte. '), "Uniquement quand le compte ne doit pas exister : mineur avéré après transmission aux autorités, ou demande légale. Irréversible, et cela efface les preuves : ne le faites jamais avant d'avoir clos le volet judiciaire.")),
+
+      h('h3', {}, 'Ce que vous ne devez pas faire'),
+      h('ul', {},
+        h('li', {}, "Ouvrir une conversation sans signalement en cours. Chaque lecture est tracée avec votre nom, et une consultation injustifiée est une faute."),
+        h('li', {}, "Sanctionner sans motif écrit. Le motif est ce que vous pourrez relire dans six mois, ou montrer à un juge."),
+        h('li', {}, "Répondre à un utilisateur depuis votre compte personnel. Tout passe par support@zola-rdc.com."),
+        h('li', {}, "Supprimer des photos ou des messages dans un dossier « mineur » avant transmission aux autorités.")),
+
+      h('h3', {}, 'Protection des enfants, en détail'),
+      h('p', {}, "Zola est interdit aux moins de 18 ans, la date de naissance est contrôlée à l'inscription. Un mineur qui passe malgré tout est une urgence, pas un dossier ordinaire."),
+      h('ol', {},
+        h('li', {}, "Suspendez le compte visé dès le doute sérieux. Une suspension injuste se lève en trente secondes, un mineur laissé en ligne ne se rattrape pas."),
+        h('li', {}, "Ne supprimez rien. Photos, messages et profil sont les éléments que les autorités demanderont."),
+        h('li', {}, "Transmettez : NCMEC pour les contenus d'exploitation sexuelle d'enfants, et les autorités congolaises compétentes. Notez la référence du dépôt dans le dossier, elle prouve que Zola a rempli son obligation."),
+        h('li', {}, "Prévenez le référent, Martin Bitha, à securite@zola-rdc.com, le jour même."),
+        h('li', {}, "Une fois la transmission enregistrée, supprimez le compte.")),
+      h('p', {}, h('a', { href: 'securite-enfants.html', target: '_blank', rel: 'noopener' }, 'Politique publique de sécurité des enfants'), ' · ',
+        h('a', { href: 'conditions.html', target: '_blank', rel: 'noopener' }, "Conditions d'utilisation")),
+
+      h('h3', {}, 'Vérifications de profil'),
+      h('p', {}, "L'application demande un selfie avec un geste tiré au sort, impossible à reproduire avec une photo volée. Votre travail tient en deux questions : est-ce le même visage que sur les photos du profil, et le geste demandé est-il bien fait ?"),
+      h('ul', {},
+        h('li', {}, h('b', {}, 'Validez '), "quand les deux réponses sont oui, même si la photo n'est pas belle."),
+        h('li', {}, h('b', {}, 'Refusez '), "si le visage est masqué, la photo floue, le geste absent, ou si ce n'est visiblement pas la même personne. Le motif est lu par la personne : écrivez ce qu'elle doit corriger."),
+        h('li', {}, "Un visage manifestement mineur sur un selfie de vérification n'est pas un refus ordinaire : ouvrez la fiche et traitez-le comme un dossier mineur."),
+        h('li', {}, "Le selfie est supprimé dès votre décision. Si vous hésitez, tranchez maintenant : vous ne pourrez pas le revoir plus tard.")),
+
+      h('h3', {}, 'Signalements abusifs'),
+      h('p', {}, "Un utilisateur qui signale en masse des profils irréprochables cherche à faire retirer ses concurrents. Ouvrez sa fiche : le compteur « signalements déposés » le trahit. Avertissez, puis suspendez en cas de récidive."),
+
+      h('h3', {}, "Qui fait quoi"),
+      h('ul', {},
+        h('li', {}, h('b', {}, 'Modérateur. '), 'Signalements, sanctions, photos, conversations, notes.'),
+        h('li', {}, h('b', {}, 'Administrateur. '), "Tout cela, plus l'économie (ajustement de pièces) et la suppression définitive de comptes."),
+        h('li', {}, h('b', {}, 'Propriétaire. '), "Tout cela, plus la gestion de l'équipe et des rôles.")),
+
+      h('h3', {}, 'Votre propre compte'),
+      h('p', {}, "Vous modérez des gens qui peuvent vous croiser dans l'application. Demandez l'abonnement Incognito offert (page Administrateurs) : votre profil n'apparaît plus chez les autres, vous continuez de voir tout le monde. Et ne répondez jamais à un utilisateur depuis votre compte personnel, même pour rendre service.")));
+}
