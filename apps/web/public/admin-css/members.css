@@ -1,28 +1,98 @@
 /* Backoffice Zola : styles propres à la zone « members ». Les variables
    (couleurs, rayons, police) viennent de /admin.css. */
 
-/* Utilisateurs : filtres et répartitions (migration 109) */
-.users-filters { margin-bottom: 14px; }
-.users-filters select { width: 100%; }
-.breakdown { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; max-height: 300px; overflow-y: auto; }
-.bd-row {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  padding: 6px 8px; border: 0; border-radius: 7px; background: none; text-align: left; cursor: pointer;
-  font: inherit; font-size: .84rem; color: #3f3f46;
+/* ---------- Membres : liste ---------- */
+.kpis + .members-table { margin-top: 14px; }
+.m-alert { color: var(--danger); font-weight: 600; }
+
+/* Répartitions (migration 109), repliées sous la liste. */
+.members-bd { margin-top: 16px; padding: 0; }
+.members-bd > summary {
+  display: flex; align-items: baseline; gap: 10px; padding: 12px 18px; cursor: pointer;
+  list-style: none; font-size: .85rem; font-weight: 600; color: var(--heading);
 }
-.bd-row:hover { background: #f4f4f5; }
+.members-bd > summary::-webkit-details-marker { display: none; }
+.members-bd > summary::before {
+  content: ""; width: 6px; height: 6px; margin-right: 2px; align-self: center;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg); transition: transform .12s ease;
+}
+.members-bd[open] > summary::before { transform: rotate(45deg); }
+.members-bd > summary .hint { font-weight: 400; font-size: .8rem; }
+.members-bd[open] > summary { border-bottom: 1px solid var(--line-soft); }
+.bd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.bd-block { padding: 12px 18px 14px; min-width: 0; }
+.bd-block + .bd-block { border-left: 1px solid var(--line-soft); }
+.bd-block h3 { font-size: .8rem; font-weight: 500; color: var(--muted); margin: 0 0 6px; }
+.breakdown { display: flex; flex-direction: column; gap: 0; max-height: 280px; overflow-y: auto; }
+.bd-row {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 44px; align-items: center; gap: 10px;
+  padding: 5px 6px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer;
+  font: inherit; font-size: .82rem; color: var(--text);
+}
+.bd-row:hover { background: var(--hover); }
 .bd-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bd-bar { height: 8px; border-radius: 4px; background: #f4f4f5; overflow: hidden; }
-.bd-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
-.bd-n { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--heading); }
+.bd-bar { height: 6px; border-radius: 3px; background: #f4f4f5; overflow: hidden; }
+.bd-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.bd-n { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--heading); text-align: right; }
+
+/* ---------- Conversations ---------- */
+.conv-open { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+.conv-open input { width: min(320px, 100%); }
+.conv-open .hint { font-size: .8rem; }
+
+/* ---------- Testeurs ---------- */
+.tester-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 14px 0 10px; font-size: .8rem; }
+.tester-legend .tday { margin-left: 4px; }
+.tester-legend .tday:first-child { margin-left: 0; }
+.nm-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tcal { display: flex; flex-wrap: wrap; gap: 3px; max-width: 260px; }
+.tday {
+  width: 12px; height: 12px; border-radius: 3px; display: inline-block; box-sizing: border-box;
+  background: #e4e4e7;
+}
+.tday.on { background: var(--accent); }
+.tday.future { background: transparent; border: 1px dashed #d4d4d8; }
+.tday.today { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px var(--heading); }
+
+/* ---------- Messages Zola ---------- */
+.tm-delay { margin-bottom: 14px; font-size: .82rem; }
+.tm-compose { margin-bottom: 16px; }
+.tm-compose .tm-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.tm-compose .tm-head h2 { font-size: .9rem; font-weight: 600; }
+.tm-when { white-space: nowrap; }
+.tm-body { white-space: pre-wrap; max-width: 560px; }
+.tm-extra { margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tm-extra img { width: 64px; height: 40px; object-fit: cover; border-radius: 6px; }
+
+/* ---------- Fiche membre (tiroir) ---------- */
+.uh { min-width: 0; flex: 1; }
+.uh-name { font-weight: 600; font-size: 1.05rem; color: var(--heading); }
+.uh-meta { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+.uh-meta b { font-weight: 500; color: var(--text); letter-spacing: .04em; }
+.uh-pills { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.uh-jump { margin-top: 8px; font-size: .78rem; }
+.drawer-body .kpis { margin-bottom: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.drawer-body .kpis .kpi { padding: 10px 14px; }
+.drawer-body .kpis .kpi .value { font-size: 1.2rem; }
+.drawer-body .card > h2 { font-size: .9rem; font-weight: 600; color: var(--heading); }
+.drawer-body .card > h2 .n { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.ud-actions { scroll-margin-top: 110px; }
+.ud-actions .action-group:first-of-type { margin-top: 10px; }
+.ud-actions .group-label.danger { color: var(--danger); }
+.ud-conv-hint { font-size: .8rem; margin-top: 2px; }
+.conv-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+
 @media (max-width: 760px) {
-  .users-filters { padding: 14px; }
-  .users-filters .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .users-filters .form-row > div { min-width: 0; }
-  .users-filters .form-row > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .users-filters label.field { margin-bottom: 4px; }
-  .users-filters select { height: 40px; font-size: 16px; }
-  .users-filters .btn { width: 100%; }
+  .bd-block + .bd-block { border-left: 0; border-top: 1px solid var(--line-soft); }
+  .members-bd > summary .hint { display: none; }
   .breakdown { max-height: 240px; }
   .bd-row { padding: 8px 6px; }
+  .conv-open input { width: 100%; flex: 1 1 100%; }
+  .conv-open .btn { flex: 1; }
+  .tcal { max-width: none; }
+  .drawer-body .kpis { grid-template-columns: 1fr 1fr; }
+  .drawer-body .kpis .kpi:nth-child(2n) { border-right: 0; }
+  .drawer-body .kpis .kpi:nth-child(-n+2) { border-bottom: 1px solid var(--line-soft); }
 }
+.tm-compose select, .tm-compose input { max-width: 520px; }

@@ -8,9 +8,9 @@
 // l'app. Les nouveaux comptes ne voient la conversation qu'après un délai.
 // Une offre (migration 100) a un titre et une image : dans l'app, la bulle
 // ouvre un écran dédié à l'offre, où se trouve le bouton d'action.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  h, rpc, ask, toast, errText, fmtFull, num, pill, empty, go, isAdminPlus,
+  h, rpc, ask, toast, errText, fmtFull, num, pill, empty, go, isAdminPlus, pageActions,
 } from './core.jsx';
 import { TEAM_CTA_SCREENS, uploadOfferImage } from './actions.jsx';
 import { ImagePicker } from './image-picker.jsx';
@@ -19,15 +19,13 @@ import { ImagePicker } from './image-picker.jsx';
 function teamMessageExtras(m) {
   const out = [];
   if (m.offer_title) {
-    out.unshift(h('div', { style: { marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px' } },
-      m.offer_image_url
-        ? h('img', { src: m.offer_image_url, alt: '', style: { width: '64px', height: '40px', objectFit: 'cover', borderRadius: '6px' } })
-        : null,
+    out.unshift(h('div', { class: 'tm-extra' },
+      m.offer_image_url ? h('img', { src: m.offer_image_url, alt: '' }) : null,
       pill('Offre', 'orange'), h('b', { text: m.offer_title })));
   }
   if (m.cta_label) {
-    out.push(h('div', { style: { marginTop: '6px' } },
-      pill(`Bouton : ${m.cta_label}`, 'lime'), ' ',
+    out.push(h('div', { class: 'tm-extra' },
+      pill(`Bouton : ${m.cta_label}`, 'blue'),
       h('span', { class: 'hint', text: m.cta_url })));
   }
   if (m.expires_at) {
@@ -41,7 +39,7 @@ function teamMessageExtras(m) {
 }
 
 // Formulaire d'envoi à tout le monde.
-function Composer() {
+function Composer({ onclose }) {
   const [length, setLength] = useState(0);
   const [mode, setMode] = useState('simple');
   const [kind, setKind] = useState('');
@@ -116,9 +114,12 @@ function Composer() {
 
   const row = (title, input, style) => h('div', { style: { marginTop: '10px', ...style } }, h('label', { class: 'field', text: title }), input);
 
-  return h('div', { class: 'card' },
-    h('label', { class: 'field', text: 'Nouveau message à tout le monde' }),
+  return h('div', { class: 'card tm-compose', id: 'tm-compose' },
+    h('div', { class: 'tm-head' },
+      h('h2', { text: 'Nouveau message à tout le monde' }),
+      onclose ? h('button', { type: 'button', class: 'link-btn', onclick: onclose }, 'Fermer') : null),
     h('textarea', {
+      'aria-label': 'Message',
       ref: body, placeholder: 'Ton message à toute la communauté Zola', rows: 5, maxlength: 2000,
       oninput: (e) => setLength(e.target.value.length),
     }),
@@ -158,6 +159,21 @@ function Composer() {
       h('button', { class: 'btn sm', onclick: send }, 'Envoyer')));
 }
 
+// Le formulaire reste replié : « Nouveau message », en haut à droite, l'ouvre.
+const OPEN_COMPOSER = 'zola-admin-compose';
+function ComposerSlot() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const on = () => setOpen(true);
+    window.addEventListener(OPEN_COMPOSER, on);
+    return () => window.removeEventListener(OPEN_COMPOSER, on);
+  }, []);
+  useEffect(() => {
+    if (open) document.getElementById('tm-compose')?.querySelector('textarea')?.focus();
+  }, [open]);
+  return open ? h(Composer, { onclose: () => setOpen(false) }) : null;
+}
+
 export async function pageTeamMessages(root) {
   const [items, delay] = await Promise.all([
     rpc('admin_list_team_messages', { p_limit: 200 }),
@@ -193,35 +209,35 @@ export async function pageTeamMessages(root) {
   const delayText = delay === null
     ? 'Délai d’accueil indisponible : la base n’est pas encore à jour (migration 099).'
     : delay === 0
-      ? 'Les nouveaux comptes voient la conversation dès l’inscription.'
-      : `Les nouveaux comptes voient la conversation ${delay} heure(s) après leur inscription. Avant, ni message ni notification.`;
+      ? 'Les nouveaux comptes voient la conversation dès l’inscription. Pour écrire à une seule personne : sa fiche, « Écrire au nom de l’équipe ».'
+      : `Les nouveaux comptes voient la conversation ${delay} h après leur inscription. Pour écrire à une seule personne : sa fiche, « Écrire au nom de l’équipe ».`;
 
   const rows = (items || []).map((m) => h('tr', {},
-    h('td', { 'data-l': 'Envoyé le', class: 'hint', text: fmtFull(m.created_at) }),
+    h('td', { 'data-l': 'Envoyé le', class: 'hint tm-when', text: fmtFull(m.created_at) }),
     h('td', { 'data-l': 'À' },
       m.user_id
         ? h('b', { text: m.recipient_name || 'Compte supprimé' })
-        : pill(m.for_newcomers ? 'Tout le monde + futurs inscrits' : 'Tout le monde', 'green')),
+        : pill(m.for_newcomers ? 'Tous + futurs inscrits' : 'Tout le monde', 'grey')),
     h('td', { 'data-l': 'Message' },
-      h('div', { style: { whiteSpace: 'pre-wrap' }, text: m.body }), ...teamMessageExtras(m)),
+      h('div', { class: 'tm-body', text: m.body }), ...teamMessageExtras(m)),
     h('td', { 'data-l': 'Par', class: 'hint', text: m.author_email || 'Zola' }),
-    h('td', {}, isAdminPlus() ? h('button', { class: 'btn danger sm', onclick: () => remove(m) }, 'Supprimer') : '')));
+    h('td', { class: 'num' }, isAdminPlus() ? h('button', { class: 'btn danger sm', onclick: () => remove(m) }, 'Supprimer') : '')));
+
+  if (isAdminPlus()) {
+    pageActions(
+      delay !== null ? h('button', { class: 'btn ghost', onclick: changeDelay }, 'Délai d’accueil') : null,
+      h('button', { class: 'btn', onclick: () => window.dispatchEvent(new Event(OPEN_COMPOSER)) }, 'Nouveau message'));
+  }
 
   root.append(
-    h('p', { class: 'page-intro' },
-      "La conversation « Équipe Zola » de l'app. Les personnes la lisent sans pouvoir y répondre ; pour nous écrire, elles passent par « Signaler un problème ». Un message peut porter un bouton (« J’en profite ») vers un écran de l’app ou une page web, et une date de fin pour une promo. Ici, on écrit à tout le monde. Pour une seule personne, ouvre sa fiche dans Utilisateurs."),
-    h('div', { class: 'card' },
-      h('div', { class: 'btn-row', style: { alignItems: 'center', justifyContent: 'space-between' } },
-        h('span', { text: delayText }),
-        isAdminPlus() && delay !== null ? h('button', { class: 'btn ghost sm', onclick: changeDelay }, 'Modifier le délai') : '')),
+    h('p', { class: 'tm-delay hint', text: delayText }),
     isAdminPlus()
-      ? h(Composer)
+      ? h(ComposerSlot)
       : h('p', { class: 'hint', text: 'Seuls les administrateurs peuvent envoyer un message.' }),
-    h('div', { class: 'card' },
-      rows.length
-        ? h('div', { class: 'table-wrap' }, h('table', {},
-            h('thead', {}, h('tr', {},
-              h('th', {}, 'Envoyé le'), h('th', {}, 'À'), h('th', {}, 'Message'), h('th', {}, 'Par'), h('th', {}))),
-            h('tbody', {}, ...rows)))
-        : empty('Aucun message pour le moment.')));
+    rows.length
+      ? h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {},
+            h('th', {}, 'Envoyé le'), h('th', {}, 'À'), h('th', {}, 'Message'), h('th', {}, 'Par'), h('th', {}))),
+          h('tbody', {}, ...rows)))
+      : h('div', { class: 'card' }, empty('Aucun message pour le moment.')));
 }

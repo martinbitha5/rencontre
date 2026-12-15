@@ -5,7 +5,9 @@ import {
   actionGroup, openDrawer, closeDrawer, go, state, set, isOwner, isAdminPlus, supabase, isPreview,
   statCard, sectionHead, ICONS, iconSvg, csvCell, downloadText, toLocalInput,
   REASONS, STATUSES, SEVERITIES, RESOLUTIONS, AUDIT_LABELS,
+  pageActions,
 } from '../core.jsx';
+import { kpiStrip, filterBar, listFoot, blockHead } from '../ui.jsx';
 import {
   openUser, openConversation, openReport, actDeletePhoto, actGrantIncognito, incognitoActive,
 } from '../actions.jsx';
@@ -28,8 +30,16 @@ const GOAL_LABELS = {
   none: 'Non renseignée',
 };
 
+const PAGE_SIZE = 100;
+
 export async function pageUsers(root) {
   const f = state.userFilter;
+
+  // Pagination : la position repart de zéro dès que la vue, la recherche ou
+  // un filtre change (la recherche de l'en-tête écrit directement dans f).
+  const key = JSON.stringify([f.filter, f.search, f.gender, f.country, f.cityId, f.age, f.goal, f.verified]);
+  if (f.pageKey !== key) { f.pageKey = key; f.offset = 0; }
+  const offset = f.offset || 0;
 
   const chips = [
     ['all', 'Tous'],
@@ -47,52 +57,66 @@ export async function pageUsers(root) {
 
   const [ageMin, ageMax] = AGE_BANDS[f.age] || [null, null];
   const data = await rpc('admin_list_users', {
-    p_search: f.search || null, p_filter: f.filter, p_limit: 100, p_offset: 0,
+    p_search: f.search || null, p_filter: f.filter, p_limit: PAGE_SIZE, p_offset: offset,
     p_gender: f.gender, p_country: f.country, p_city_id: f.cityId,
     p_age_min: ageMin, p_age_max: ageMax, p_goal: f.goal, p_verified: f.verified,
   });
 
   // Un changement de filtre recharge la page : la base refait le compte.
   const setF = (patch) => { Object.assign(f, patch); go('users'); };
-  const sel = (label, value, options, onPick) => h('div', {},
-    h('label', { class: 'field', text: label }),
-    h('select', { onchange: (e) => onPick(e.target.value === '' ? null : e.target.value) },
-      ...options.map(([v, l]) => h('option', { value: v ?? '', selected: String(value ?? '') === String(v ?? '') }, l))));
 
+  const COUNTRY = { CD: 'RDC', CG: 'Congo' };
   const cities = (data.cities || []).filter((c) => !f.country || c.country === f.country);
   const filtersOn = f.gender || f.country || f.cityId != null || f.age || f.goal || f.verified != null;
-  const filters = h('div', { class: 'card users-filters' },
-    h('div', { class: 'form-row', style: { marginBottom: '0' } },
-      sel('Sexe', f.gender, [[null, 'Tous'], ['homme', 'Hommes'], ['femme', 'Femmes'], ['none', 'Non renseigné']],
-        (v) => setF({ gender: v })),
-      sel('Pays', f.country, [[null, 'Tous'], ['CD', 'RDC'], ['CG', 'Congo-Brazzaville']],
-        (v) => setF({ country: v, cityId: null })),
-      sel('Ville', f.cityId, [[null, 'Toutes'], ...cities.map((c) => [c.id, c.name]), [-1, 'Non renseignée']],
-        (v) => setF({ cityId: v == null ? null : Number(v) })),
-      sel('Âge', f.age, [[null, 'Tous'], ...Object.keys(AGE_BANDS).map((k) => [k, `${k} ans`])],
-        (v) => setF({ age: v })),
-      sel('Intention', f.goal, [[null, 'Toutes'], ...Object.entries(GOAL_LABELS)],
-        (v) => setF({ goal: v })),
-      sel('Vérifié', f.verified == null ? null : String(f.verified), [[null, 'Tous'], ['true', 'Vérifiés'], ['false', 'Non vérifiés']],
-        (v) => setF({ verified: v == null ? null : v === 'true' })),
-      filtersOn ? h('div', { style: { flex: '0 0 auto', minWidth: '0' } },
-        h('button', {
-          class: 'btn ghost',
-          onclick: () => setF({ gender: null, country: null, cityId: null, age: null, goal: null, verified: null }),
-        }, 'Effacer les filtres')) : null));
+  const filters = filterBar([
+    {
+      key: 'gender', label: 'Sexe', value: f.gender,
+      options: [{ value: 'femme', label: 'Femme' }, { value: 'homme', label: 'Homme' }, { value: 'none', label: 'Non renseigné' }],
+      onchange: (v) => setF({ gender: v }),
+    },
+    {
+      key: 'country', label: 'Pays', value: f.country,
+      options: [{ value: 'CD', label: 'RDC' }, { value: 'CG', label: 'Congo-Brazzaville' }],
+      onchange: (v) => setF({ country: v, cityId: null }),
+    },
+    {
+      key: 'city', label: 'Ville', value: f.cityId,
+      options: [...cities.map((c) => ({ value: c.id, label: c.name })), { value: -1, label: 'Non renseignée' }],
+      onchange: (v) => setF({ cityId: v == null ? null : Number(v) }),
+    },
+    {
+      key: 'age', label: 'Âge', value: f.age,
+      options: Object.keys(AGE_BANDS).map((k) => ({ value: k, label: `${k} ans` })),
+      onchange: (v) => setF({ age: v }),
+    },
+    {
+      key: 'goal', label: 'Intention', value: f.goal,
+      options: Object.entries(GOAL_LABELS).map(([value, label]) => ({ value, label })),
+      onchange: (v) => setF({ goal: v }),
+    },
+    {
+      key: 'verified', label: 'Vérifié', value: f.verified == null ? null : String(f.verified),
+      options: [{ value: 'true', label: 'Oui' }, { value: 'false', label: 'Non' }],
+      onchange: (v) => setF({ verified: v == null ? null : v === 'true' }),
+    },
+  ], {
+    onclear: () => setF({ gender: null, country: null, cityId: null, age: null, goal: null, verified: null }),
+  });
 
-  // Répartition des comptes filtrés : un clic sur une ligne applique le filtre.
+  // Chiffres des comptes filtrés.
   const g = data.by_gender || {};
   const total = Number(data.total) || 0;
-  const pct = (n) => (total ? `${Math.round((n / total) * 100)} % des comptes` : null);
-  const stats = h('div', { class: 'grid k4', style: { marginBottom: '14px' } },
-    statCard('Comptes', num(total), filtersOn || f.filter !== 'all' || f.search ? 'avec ces filtres' : 'au total', null, 'users'),
-    statCard('Hommes', num(g.homme || 0), pct(g.homme || 0)),
-    statCard('Femmes', num(g.femme || 0), pct(g.femme || 0)),
-    statCard('Sexe non renseigné', num(g.none || 0)));
+  const pct = (n) => (total ? `${Math.round((n / total) * 100)} %` : null);
+  const strip = kpiStrip([
+    { label: 'Comptes', value: num(total), sub: filtersOn || f.filter !== 'all' || f.search ? 'avec ces filtres' : 'au total' },
+    { label: 'Hommes', value: num(g.homme || 0), sub: pct(g.homme || 0), onclick: () => setF({ gender: 'homme' }) },
+    { label: 'Femmes', value: num(g.femme || 0), sub: pct(g.femme || 0), onclick: () => setF({ gender: 'femme' }) },
+    { label: 'Sexe non renseigné', value: num(g.none || 0), sub: pct(g.none || 0), onclick: () => setF({ gender: 'none' }) },
+  ]);
 
-  const breakdown = (title, rows, onPick) => h('div', { class: 'card' },
-    h('h2', { text: title }),
+  // Répartitions : un clic sur une ligne applique le filtre.
+  const breakdown = (title, rows, onPick) => h('div', { class: 'bd-block' },
+    h('h3', { text: title }),
     rows.length
       ? h('div', { class: 'breakdown' }, ...rows.map((r) => h('button', {
           type: 'button', class: 'bd-row', onclick: () => onPick(r.key),
@@ -100,9 +124,8 @@ export async function pageUsers(root) {
           h('span', { class: 'bd-label', text: r.label }),
           h('span', { class: 'bd-bar' }, h('i', { style: { width: `${total ? Math.max(2, Math.round((r.n / total) * 100)) : 0}%` } })),
           h('span', { class: 'bd-n', text: num(r.n) }))))
-      : empty('Aucun compte.'));
+      : h('p', { class: 'hint', text: 'Aucun compte.' }));
 
-  const COUNTRY = { CD: 'RDC', CG: 'Congo' };
   const cityRows = (data.by_city || []).map((c) => ({
     key: c.city_id ?? -1,
     label: c.name ? `${c.name}${f.country ? '' : ` (${COUNTRY[c.country] || c.country})`}` : 'Non renseignée',
@@ -114,85 +137,98 @@ export async function pageUsers(root) {
   const goalRows = Object.entries(data.by_goal || {}).sort((a, b) => b[1] - a[1])
     .map(([k, n]) => ({ key: k, label: GOAL_LABELS[k] || (k === 'none' ? 'Non renseignée' : k), n }));
 
-  const charts = h('div', { class: 'grid k3', style: { marginBottom: '14px' } },
-    breakdown('Par ville', cityRows, (k) => setF({ cityId: k })),
-    breakdown("Par tranche d'âge", ageRows, (k) => setF({ age: k })),
-    breakdown('Par intention', goalRows, (k) => setF({ goal: k })));
+  const charts = h('details', { class: 'card members-bd', open: !!f.showBreakdown || undefined,
+    onToggle: (e) => { f.showBreakdown = e.currentTarget.open; } },
+    h('summary', {}, h('span', { text: 'Répartition des comptes' }),
+      h('span', { class: 'hint', text: 'par ville, âge et intention' })),
+    h('div', { class: 'bd-grid' },
+      breakdown('Par ville', cityRows, (k) => setF({ cityId: k })),
+      breakdown("Par tranche d'âge", ageRows, (k) => setF({ age: k })),
+      breakdown('Par intention', goalRows, (k) => setF({ goal: k }))));
+
+  const stateCell = (u) => {
+    if (u.is_banned) return pill('Banni', 'red');
+    if (u.shadowbanned) return pill('Masqué', 'orange');
+    if (u.warnings_count) return pill(u.warnings_count > 1 ? `${u.warnings_count} avertissements` : 'Averti', 'orange');
+    return pill('Actif', 'grey');
+  };
 
   const rows = data.items.map((u) => h('tr', { class: 'clickable', onclick: () => openUser(u.user_id) },
-    h('td', { 'data-l': 'Compte' }, h('div', { class: 'who-cell' }, avatar(u.photo),
+    h('td', { 'data-l': 'Membre' }, h('div', { class: 'who-cell' }, avatar(u.photo),
       h('div', {},
         h('div', { class: 'nm', text: u.display_name || 'Sans nom' }),
-        h('div', { class: 'meta', text: [u.public_id, u.age ? `${u.age} ans` : null, u.gender, u.city].filter(Boolean).join(' · ') || 'Profil incomplet' })))),
-    h('td', { 'data-l': 'État' },
-      u.is_banned ? pill('Banni', 'red') : null,
-      u.shadowbanned ? pill('Masqué', 'orange') : null,
-      u.warnings_count ? pill(`${u.warnings_count} avert.`, 'orange') : null,
-      u.is_verified ? pill('Certifié', 'green') : null,
-      !u.is_banned && !u.shadowbanned && !u.warnings_count && !u.is_verified
-        ? h('span', { class: 'hint' }, 'En règle') : null),
-    h('td', { 'data-l': 'Signalé' }, u.open_reports ? pill(`${u.open_reports} ouvert(s)`, 'red') : h('span', { class: 'hint' }, '—')),
+        h('div', { class: 'meta', text: [u.public_id, u.age ? `${u.age} ans` : null, u.gender].filter(Boolean).join(' · ') || 'Profil incomplet' })))),
+    h('td', { 'data-l': 'État' }, stateCell(u)),
+    h('td', { 'data-l': 'Vérifié' }, u.is_verified ? pill('Vérifié', 'green') : h('span', { class: 'hint', text: 'Non' })),
+    h('td', { 'data-l': 'Ville', text: u.city || '—' }),
+    h('td', { 'data-l': 'Signalements', class: 'num' },
+      u.open_reports ? h('span', { class: 'm-alert', text: num(u.open_reports) }) : h('span', { class: 'hint', text: '0' })),
     h('td', { 'data-l': 'Vu', class: 'hint', text: ago(u.last_active_at) }),
     h('td', { 'data-l': 'Inscrit', class: 'hint', text: fmtDate(u.created_at) })));
 
+  const shown = data.items.length;
+  const footText = shown
+    ? `${num(offset + 1)}–${num(offset + shown)} sur ${num(total)}${f.search ? ` pour « ${f.search} »` : ''}`
+    : `0 compte${f.search ? ` pour « ${f.search} »` : ''}`;
+  const page = (o) => () => { f.offset = o; go('users'); };
+
   root.append(
-    h('p', { class: 'page-intro' },
-      "Recherchez un compte, ouvrez sa fiche, agissez. La fiche réunit l'identité, les photos, l'activité, les signalements reçus et tout l'historique de modération."),
     h('div', { class: 'chips' }, ...chips),
     filters,
-    stats,
-    charts,
-    h('div', { class: 'form-row' },
-      h('div', { class: 'hint', style: { flex: '1', textAlign: 'right' } },
-        (f.search ? `${data.total} compte(s) pour « ${f.search} »` : `${data.total} compte(s)`)
-        + (data.total > data.items.length ? ` · les ${data.items.length} plus récents affichés` : ''))),
-    h('div', { class: 'card' },
-      data.items.length
-        ? h('div', { class: 'table-wrap' }, h('table', {},
+    strip,
+    shown
+        ? h('div', { class: 'table-wrap members-table' }, h('table', {},
             h('thead', {}, h('tr', {},
-              h('th', {}, 'Compte'), h('th', {}, 'État'), h('th', {}, 'Signalements'),
-              h('th', {}, 'Vu'), h('th', {}, 'Inscrit'))),
+              h('th', {}, 'Membre'), h('th', {}, 'État'), h('th', {}, 'Vérifié'), h('th', {}, 'Ville'),
+              h('th', { class: 'num' }, 'Signalements'), h('th', {}, 'Vu'), h('th', {}, 'Inscrit'))),
             h('tbody', {}, ...rows)))
-        : empty('Aucun compte ne correspond.')));
+        : h('div', { class: 'card members-table' }, empty('Aucun compte ne correspond.')),
+    listFoot(footText, total > PAGE_SIZE || offset > 0 ? {
+      prev: offset > 0 ? page(Math.max(0, offset - PAGE_SIZE)) : null,
+      next: offset + shown < total ? page(offset + PAGE_SIZE) : null,
+    } : {}),
+    charts);
 }
 
 // Doit rester aligné sur draw_gesture() (migration 031). Un code inconnu
 // s'affiche tel quel plutôt que de disparaître : le modérateur doit toujours
 // savoir quel geste il était censé voir.
 export async function pageConversation(root) {
-  const input = h('input', { type: 'text', id: 'conv-id', placeholder: 'Numéro de la conversation' });
-
   const recent = await rpc('admin_list_reports', {
     p_status: null, p_severity: null, p_reason: null, p_search: null, p_limit: 60, p_offset: 0,
   });
   const withConv = recent.items.filter((r) => r.match_id);
 
+  const openTyped = () => {
+    const v = $('conv-id').value.trim();
+    if (v) openConversation(v);
+  };
+
   root.append(
-    h('p', { class: 'page-intro' },
-      "Les conversations sont privées. On ne les ouvre que pour traiter un signalement, et chaque ouverture est enregistrée avec le nom de celui qui l'a faite."),
-    h('div', { class: 'card' },
-      h('h2', { text: 'Ouvrir une conversation' }),
-      h('p', { class: 'hint' }, "Plus simple : depuis la fiche d'un compte ou depuis un signalement, cliquez sur « Lire la conversation », sans rien copier."),
-      h('div', { class: 'form-row', style: { marginTop: '12px', marginBottom: '0' } },
-        h('div', {}, input),
-        h('div', { style: { flex: '0 0 auto' } },
-          h('button', {
-            class: 'btn', onclick: () => {
-              const v = $('conv-id').value.trim();
-              if (v) openConversation(v);
-            },
-          }, 'Ouvrir')))),
-    h('div', { class: 'card' },
-      h('h2', { text: 'Signalements avec conversation jointe' }),
-      h('p', { class: 'hint' }, "Quand la personne signale depuis un chat, l'application joint la conversation au dossier."),
-      withConv.length
-        ? h('div', { class: 'table-wrap', style: { marginTop: '12px' } }, h('table', {},
-            h('tbody', {}, ...withConv.map((r) => h('tr', { class: 'clickable', onclick: () => openConversation(r.match_id) },
-              h('td', {}, pill(REASONS[r.reason] || r.reason, SEVERITIES[r.severity]?.[1])),
-              h('td', { text: r.reported.display_name || 'Sans nom' }),
-              h('td', { class: 'hint', text: `signalé par ${r.reporter?.display_name || 'compte supprimé'}` }),
-              h('td', { class: 'hint', text: ago(r.created_at) }))))))
-        : empty('Aucun signalement avec conversation jointe.')));
+    h('div', { class: 'conv-open' },
+      h('input', {
+        type: 'text', id: 'conv-id', placeholder: 'Numéro de la conversation',
+        'aria-label': 'Numéro de la conversation',
+        onkeydown: (e) => { if (e.key === 'Enter') openTyped(); },
+      }),
+      h('button', { class: 'btn', onclick: openTyped }, 'Ouvrir'),
+      h('span', { class: 'hint', text: 'Chaque ouverture est enregistrée à votre nom. Depuis une fiche ou un signalement : « Lire la conversation ».' })),
+    blockHead(`Signalements avec conversation jointe (${withConv.length})`),
+    withConv.length
+      ? h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {},
+            h('th', {}, 'Motif'), h('th', {}, 'Compte visé'), h('th', {}, 'Signalé par'),
+            h('th', {}, 'Statut'), h('th', {}, 'Date'))),
+          h('tbody', {}, ...withConv.map((r) => h('tr', { class: 'clickable', onclick: () => openConversation(r.match_id) },
+            h('td', { 'data-l': 'Motif' }, pill(REASONS[r.reason] || r.reason, SEVERITIES[r.severity]?.[1])),
+            h('td', { 'data-l': 'Compte visé' }, h('div', { class: 'who-cell' }, avatar(r.reported.photo),
+              h('div', {},
+                h('div', { class: 'nm', text: r.reported.display_name || 'Sans nom' }),
+                r.reported.public_id ? h('div', { class: 'meta', text: r.reported.public_id }) : null))),
+            h('td', { 'data-l': 'Signalé par', text: r.reporter?.display_name || 'Compte supprimé' }),
+            h('td', { 'data-l': 'Statut' }, pill(STATUSES[r.status]?.[0] || r.status, STATUSES[r.status]?.[1])),
+            h('td', { 'data-l': 'Date', class: 'hint', text: ago(r.created_at) }))))))
+      : h('div', { class: 'card' }, empty('Aucun signalement avec conversation jointe.')));
 }
 
 const DAY_MS = 86400000;
@@ -224,18 +260,13 @@ export async function pageTesters(root) {
 
   const strip = (p) => {
     const set = new Set(p.dates || []);
-    return h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '3px', maxWidth: '260px' } },
+    return h('div', { class: 'tcal' },
       ...calendar.map((d) => {
         const on = set.has(d);
         const future = d > today;
         return h('span', {
+          class: `tday${on ? ' on' : ''}${future ? ' future' : ''}${d === today ? ' today' : ''}`,
           title: `${dayLabel(d)}${on ? ', confirmé' : future ? ', à venir' : ', pas confirmé'}`,
-          style: {
-            width: '14px', height: '14px', borderRadius: '4px', display: 'inline-block',
-            background: on ? '#fd267a' : future ? 'transparent' : '#e7e9ee',
-            border: d === today ? '2px solid #101113' : future ? '1px dashed #c9ccd4' : '0',
-            boxSizing: 'border-box',
-          },
         });
       }));
   };
@@ -271,18 +302,15 @@ export async function pageTesters(root) {
     onclick: p.user_id ? () => openUser(p.user_id) : null,
   },
     h('td', { 'data-l': 'Testeur' },
-      h('b', { text: p.display_name || '—' }),
-      h('div', { class: 'hint', text: p.email || p.phone || 'sans adresse' }),
-      p.public_id ? h('div', { class: 'hint', text: p.public_id }) : null,
-      // Inscrit pendant le programme sans être sur la liste d'invitation.
-      p.user_id && p.invited === false
-        ? h('div', { style: { marginTop: '4px' } }, pill('Hors liste', 'grey'))
-        : null),
-    h('td', { 'data-l': 'Jours' },
-      h('b', { text: `${p.days} / ${required}` }),
-      h('div', { class: 'hint', text: p.last_checkin ? `dernier jour ${dayLabel(p.last_checkin)}` : 'aucun jour confirmé' })),
+      h('div', { class: 'nm-line' },
+        h('b', { text: p.display_name || p.email || p.phone || '—' }),
+        // Inscrit pendant le programme sans être sur la liste d'invitation.
+        p.user_id && p.invited === false ? pill('Hors liste', 'grey') : null),
+      h('div', { class: 'hint', text: [p.public_id, p.display_name ? (p.email || p.phone) : null].filter(Boolean).join(' · ') || (p.display_name ? 'sans adresse' : '') })),
+    h('td', { 'data-l': 'Jours', class: 'num' }, h('b', { text: `${p.days} / ${required}` })),
     h('td', { 'data-l': 'Calendrier' }, strip(p)),
-    h('td', { 'data-l': 'Activité', class: 'hint', text: p.last_active_at ? `vu ${ago(p.last_active_at)}` : (p.user_id ? '—' : 'pas de compte') }),
+    h('td', { 'data-l': 'Dernier jour', class: 'hint', text: p.last_checkin ? dayLabel(p.last_checkin) : 'aucun' }),
+    h('td', { 'data-l': 'Vu', class: 'hint', text: p.last_active_at ? ago(p.last_active_at) : (p.user_id ? '—' : 'pas de compte') }),
     h('td', { 'data-l': 'Récompense' }, rewardCell(p))));
 
   const stamp = new Date().toISOString().slice(0, 10);
@@ -295,23 +323,24 @@ export async function pageTesters(root) {
     downloadText(`zola-testeurs-${stamp}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
   };
 
+  pageActions(h('button', { class: 'btn ghost', onclick: exportCsv, disabled: !people.length }, 'Exporter CSV'));
+
   root.append(
-    h('p', { class: 'page-intro' },
-      `Le défi des ${required} jours. Tout compte créé depuis le début du programme apparaît ici, même si son adresse n’était pas sur la liste d’invitation. Chaque jour où un testeur ouvre Zola, il confirme sa présence d’un appui. Les cases roses sont les jours confirmés, la case encadrée est aujourd’hui. Au ${required}e jour, sa récompense passe « À remettre ». Les jours n’ont pas besoin de se suivre.`),
-    h('div', { class: 'grid k4' },
-      statCard('Testeurs', num(people.length),
-        `${num(inApp)} déjà dans l’app${offList ? `, dont ${num(offList)} hors liste` : ''}`),
-      statCard('Actifs aujourd’hui', num(activeToday), 'jour confirmé aujourd’hui', activeToday ? 'good' : null),
-      statCard(`${required} jours terminés`, num(done), 'récompense débloquée'),
-      statCard('À remettre', num(toGrant), 'récompenses en attente', toGrant ? 'alert' : null)),
-    h('div', { class: 'card' },
-      h('div', { class: 'btn-row', style: { marginBottom: '12px' } },
-        h('button', { class: 'btn ghost sm', onclick: exportCsv }, 'Exporter en CSV')),
-      rows.length
-        ? h('div', { class: 'table-wrap' }, h('table', {},
-            h('thead', {}, h('tr', {},
-              h('th', {}, 'Testeur'), h('th', {}, 'Jours'), h('th', {}, 'Calendrier'),
-              h('th', {}, 'Activité'), h('th', {}, 'Récompense'))),
-            h('tbody', {}, ...rows)))
-        : empty('Aucun testeur pour le moment.')));
+    kpiStrip([
+      { label: 'Testeurs', value: num(people.length), sub: `${num(inApp)} dans l’app${offList ? `, ${num(offList)} hors liste` : ''}` },
+      { label: 'Actifs aujourd’hui', value: num(activeToday), sub: 'jour confirmé aujourd’hui' },
+      { label: `${required} jours terminés`, value: num(done), sub: 'récompense débloquée' },
+      { label: 'À remettre', value: num(toGrant), sub: 'récompenses en attente', alert: toGrant > 0 },
+    ]),
+    h('p', { class: 'tester-legend hint' },
+      h('span', { class: 'tday on' }), ' jour confirmé ',
+      h('span', { class: 'tday today' }), ' aujourd’hui · ',
+      `récompense « À remettre » au ${required}e jour confirmé, les jours n’ont pas besoin de se suivre.`),
+    rows.length
+      ? h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {},
+            h('th', {}, 'Testeur'), h('th', { class: 'num' }, 'Jours'), h('th', {}, 'Calendrier'),
+            h('th', {}, 'Dernier jour'), h('th', {}, 'Vu'), h('th', {}, 'Récompense'))),
+          h('tbody', {}, ...rows)))
+      : h('div', { class: 'card' }, empty('Aucun testeur pour le moment.')));
 }
