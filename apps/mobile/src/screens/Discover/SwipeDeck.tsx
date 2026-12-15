@@ -8,11 +8,15 @@ import React, {
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   Extrapolation,
   interpolate,
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withDelay,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -76,6 +80,12 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
   // Vrai pendant l'envol d'une carte : ignore les commandes en rafale et fige
   // le geste. Shared value : lue depuis les worklets du geste (thread UI).
   const leaving = useSharedValue(false);
+  // Décision en cours, posée par les boutons : 1 pour un Like, -1 pour un
+  // Passer, 0 sinon. `pop` fait paraître le tampon et la teinte dès l'appui,
+  // avec un rebond, sans attendre que la carte ait parcouru de la distance.
+  const decision = useSharedValue(0);
+  const pop = useSharedValue(0);
+  const reduceMotion = useReducedMotion();
 
   const top = profiles[0];
   const next = profiles[1];
@@ -113,26 +123,50 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
   const finishSwipe = useCallback(
     (liked: boolean) => {
       leaving.set(false);
+      decision.set(0);
+      pop.set(0);
       translateX.set(0);
       if (top) onSwipe(top, liked);
     },
-    [top, onSwipe, translateX, leaving],
+    [top, onSwipe, translateX, leaving, decision, pop],
   );
 
-  // Envol de la carte, lancé par les boutons : à droite pour un Like, à
-  // gauche pour un Passer, avec le tampon qui se révèle en route.
+  // Envol de la carte, lancé par les boutons, en trois temps pour qu'on voie
+  // la décision : le tampon et la teinte paraissent aussitôt avec un rebond
+  // pendant que la carte bascule à peine, un court arrêt pour lire le tampon,
+  // puis l'envol (à droite pour un Like, à gauche pour un Passer). Un Passer
+  // reste plus sobre : moins de bascule, pause plus courte, sortie plus vive.
+  // Avec « réduire les animations », la carte part simplement, tampon visible.
   const swipeOut = useCallback(
     (liked: boolean) => {
       if (!top || leaving.value) return;
       // Les boutons vibrent déjà de leur côté : pas de second retour ici.
       leaving.set(true);
-      translateX.set(withTiming(
-        (liked ? 1 : -1) * width * 1.4,
-        { duration: 260 },
-        () => runOnJS(finishSwipe)(liked),
+      const dir = liked ? 1 : -1;
+      const exit = dir * width * 1.4;
+      const done = () => runOnJS(finishSwipe)(liked);
+      decision.set(dir);
+      if (reduceMotion) {
+        pop.set(1);
+        translateX.set(withTiming(exit, { duration: 200 }, done));
+        return;
+      }
+      pop.set(withSpring(1, { damping: liked ? 9 : 14, stiffness: 340, mass: 0.7 }));
+      translateX.set(withSequence(
+        withTiming(dir * width * (liked ? 0.08 : 0.05), {
+          duration: 120,
+          easing: Easing.out(Easing.quad),
+        }),
+        withDelay(
+          liked ? 110 : 50,
+          withTiming(exit, {
+            duration: liked ? 320 : 260,
+            easing: Easing.in(Easing.cubic),
+          }, done),
+        ),
       ));
     },
-    [top, width, translateX, leaving, finishSwipe],
+    [top, width, translateX, leaving, decision, pop, reduceMotion, finishSwipe],
   );
 
   useImperativeHandle(ref, () => ({ swipeOut }), [swipeOut]);
@@ -184,22 +218,32 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
     ],
   }));
 
-  // Les tampons grandissent en même temps qu'ils apparaissent.
+  // Les tampons grandissent en même temps qu'ils apparaissent. Après un appui
+  // sur un bouton, `pop` les montre tout de suite ; son rebond (valeur qui
+  // dépasse 1 un instant) se lit dans l'échelle, l'opacité reste plafonnée.
   const likeStyle = useAnimatedStyle(() => {
-    const t = interpolate(translateX.value, [width * STAMP_FROM, width * STAMP_FULL], [0, 1], Extrapolation.CLAMP);
-    return { opacity: t, transform: [{ rotate: '-14deg' }, { scale: 0.8 + t * 0.25 }] };
+    const p = decision.value === 1 ? pop.value : 0;
+    const drag = interpolate(translateX.value, [width * STAMP_FROM, width * STAMP_FULL], [0, 1], Extrapolation.CLAMP);
+    const t = Math.max(drag, p);
+    return { opacity: Math.min(t, 1), transform: [{ rotate: '-14deg' }, { scale: 0.8 + t * 0.25 }] };
   });
   const nopeStyle = useAnimatedStyle(() => {
-    const t = interpolate(translateX.value, [-width * STAMP_FULL, -width * STAMP_FROM], [1, 0], Extrapolation.CLAMP);
-    return { opacity: t, transform: [{ rotate: '14deg' }, { scale: 0.8 + t * 0.25 }] };
+    const p = decision.value === -1 ? pop.value : 0;
+    const drag = interpolate(translateX.value, [-width * STAMP_FULL, -width * STAMP_FROM], [1, 0], Extrapolation.CLAMP);
+    const t = Math.max(drag, p);
+    return { opacity: Math.min(t, 1), transform: [{ rotate: '14deg' }, { scale: 0.8 + t * 0.25 }] };
   });
   // Teinte de toute la carte : verte vers le like, rouge vers le non.
-  const likeTint = useAnimatedStyle(() => ({
-    opacity: interpolate(translateX.value, [0, width * 0.5], [0, 0.2], Extrapolation.CLAMP),
-  }));
-  const nopeTint = useAnimatedStyle(() => ({
-    opacity: interpolate(translateX.value, [-width * 0.5, 0], [0.2, 0], Extrapolation.CLAMP),
-  }));
+  const likeTint = useAnimatedStyle(() => {
+    const p = decision.value === 1 ? Math.min(pop.value, 1) * 0.2 : 0;
+    const drag = interpolate(translateX.value, [0, width * 0.5], [0, 0.2], Extrapolation.CLAMP);
+    return { opacity: Math.max(drag, p) };
+  });
+  const nopeTint = useAnimatedStyle(() => {
+    const p = decision.value === -1 ? Math.min(pop.value, 1) * 0.2 : 0;
+    const drag = interpolate(translateX.value, [-width * 0.5, 0], [0.2, 0], Extrapolation.CLAMP);
+    return { opacity: Math.max(drag, p) };
+  });
   // Avancement de l'envol : 0 au repos, 1 quand la carte du dessus est sortie.
   // Chaque carte de la pile glisse d'un rang pendant ce trajet.
   const nextStyle = useAnimatedStyle(() => {

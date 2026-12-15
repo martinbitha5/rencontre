@@ -42,6 +42,10 @@ import { colors, onLight, spacing } from '@/theme';
 import type { DirectMessageResult, EventSummary, FeedProfile } from '@/types';
 import { styles } from './Discover.styles';
 
+// Durée de fermeture de la fiche profil (Modal en « slide ») avant de lancer
+// l'envol de la carte : l'animation se joue sur un écran dégagé.
+const DETAIL_CLOSE_MS = 320;
+
 // Au-delà de cette absence en arrière-plan, ce que sert l'écran (soirée en
 // cours et paquet de profils) est considéré comme périmé et rechargé au retour
 // dans l'app. En deçà, et surtout d'un onglet à l'autre, rien ne se relance :
@@ -448,6 +452,26 @@ export default function Discover() {
 
   const top = profiles[0];
 
+  // Like ou Passer depuis le profil complet : la fiche se ferme, puis la
+  // carte s'envole avec la même animation que sous les boutons du fil. Si le
+  // profil n'est plus la carte du dessus (paquet rechargé entre-temps), la
+  // décision part directement, sans animation.
+  const decideFromDetail = useCallback(
+    (p: FeedProfile, liked: boolean) => {
+      setDetailProfile(null);
+      if (top?.user_id !== p.user_id || !deck.current) {
+        handleSwipe(p, liked);
+        return;
+      }
+      // Le temps que la fiche finisse de glisser vers le bas.
+      setTimeout(() => {
+        if (deck.current) deck.current.swipeOut(liked);
+        else handleSwipe(p, liked);
+      }, DETAIL_CLOSE_MS);
+    },
+    [top, handleSwipe],
+  );
+
   // En soirée, la flèche de retour ouvre l'historique DE LA SOIRÉE : ce qu'on
   // y a passé se revoit là, et nulle part ailleurs.
   const historyRoute =
@@ -747,7 +771,7 @@ export default function Discover() {
           detailProfile
             ? () => {
                 haptic.impact();
-                handleSwipe(detailProfile, true);
+                decideFromDetail(detailProfile, true);
               }
             : undefined
         }
@@ -755,7 +779,7 @@ export default function Discover() {
           detailProfile
             ? () => {
                 haptic.tap();
-                handleSwipe(detailProfile, false);
+                decideFromDetail(detailProfile, false);
               }
             : undefined
         }
