@@ -1,5 +1,7 @@
 // Compteur de la page d'accueil (migration 061, fonction public_counter).
-// Avant le lancement : personnes en liste d'attente. Après : comptes créés.
+// Avant le lancement : personnes en liste d'attente. Depuis le 17/12/2026
+// (migration 112) : vrais membres, profil terminé et non banni. Le site ne
+// fait que lire ce nombre.
 // Le mode se change dans la base (site_settings.counter_mode), pas ici.
 import { SUPABASE_URL, SUPABASE_KEY } from './supabase-public.js';
 
