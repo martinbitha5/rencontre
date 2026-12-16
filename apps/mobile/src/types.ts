@@ -290,7 +290,9 @@ export interface Message {
   match_id: string;
   sender_id: string;
   content: string;
-  kind: 'text' | 'audio' | 'image' | 'video';
+  // 'call' : trace d'un appel, écrite par le serveur seul (migration 110).
+  // media_path vaut alors call/<id>/<audio|video>/<statut>/<secondes>.
+  kind: 'text' | 'audio' | 'image' | 'video' | 'call';
   media_path: string | null;
   created_at: string;
   read_at: string | null;

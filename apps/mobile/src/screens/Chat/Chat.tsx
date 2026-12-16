@@ -62,6 +62,8 @@ import {
   unmatch,
   voiceDurationOf,
 } from '@/services/api';
+import { formatCallDuration, parseCallTrace, startCall } from '@/services/calls';
+import { IS_EXPO_GO } from '@/utils/expoGo';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { showToast } from '@/components/TopToast';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
@@ -740,6 +742,42 @@ function SwipeToReply({ onReply, children }: { onReply: () => void; children: Re
   );
 }
 
+// Trace d'un appel dans le fil (message kind 'call', posé par le serveur à la
+// fin de l'appel). Lue du point de vue de chacun : l'appelant voit « Pas de
+// réponse », l'appelé « Appel manqué », en rouge.
+function CallTraceBody({ trace, mine }: { trace: NonNullable<ReturnType<typeof parseCallTrace>>; mine: boolean }) {
+  const title = trace.video ? 'Appel vidéo' : 'Appel audio';
+  const missedForMe = !mine && trace.status === 'missed';
+  const subtitle =
+    trace.status === 'ended'
+      ? formatCallDuration(trace.seconds)
+      : trace.status === 'declined'
+        ? mine
+          ? 'Refusé'
+          : 'Tu as refusé'
+        : mine
+          ? 'Pas de réponse'
+          : 'Manqué';
+  const icon = trace.video ? 'videocam' : 'call';
+  return (
+    <View style={styles.callTrace}>
+      <View style={[styles.callTraceIcon, missedForMe && styles.callTraceIconMissed]}>
+        <Ionicons
+          name={icon}
+          size={18}
+          color={missedForMe ? colors.danger : colors.text}
+        />
+      </View>
+      <View>
+        <Text style={[styles.callTraceTitle, mine && styles.bubbleTextMine, missedForMe && { color: colors.danger }]}>
+          {missedForMe ? `${title} manqué` : title}
+        </Text>
+        <Text style={[styles.callTraceSub, mine && styles.callTraceSubMine]}>{subtitle}</Text>
+      </View>
+    </View>
+  );
+}
+
 // Un message et ses satellites : repère horaire, avatar, réactions, état.
 // Mémoïsée : la frappe dans le composeur ou l'arrivée d'un message ne
 // re-rend plus tout l'historique, seulement les lignes qui changent.
@@ -758,6 +796,7 @@ const MessageRow = React.memo(function MessageRow({
   onReply,
   onOpenQuote,
   onReport,
+  onCallBack,
 }: {
   item: Message;
   // Message reçu qui contient un numéro, un lien ou un réseau social : le
@@ -778,6 +817,8 @@ const MessageRow = React.memo(function MessageRow({
   otherName?: string;
   onLongPress: (m: Message, rect: BubbleRect | null) => void;
   onOpenImage: (url: string) => void;
+  // Trace d'appel touchée : rappeler (audio ou vidéo), si l'appel est possible.
+  onCallBack?: (video: boolean) => void;
 }) {
   // Toucher une bulle montre son heure exacte, comme dans les messageries.
   const [showTime, setShowTime] = useState(false);
@@ -785,9 +826,11 @@ const MessageRow = React.memo(function MessageRow({
   // réactions s'ouvre collé à elle, pas en bas de l'écran.
   const bubbleRef = useRef<ComponentRef<typeof View>>(null);
   const deleted = !!item.deleted_at;
+  const callTrace = !deleted && item.kind === 'call' ? parseCallTrace(item.media_path) : null;
   const longPress = () => {
-    // Un message supprimé n'a plus rien à copier, modifier ni réagir.
-    if (deleted) return;
+    // Un message supprimé n'a plus rien à copier, modifier ni réagir. Une
+    // trace d'appel non plus : elle n'est pas un message qu'on a écrit.
+    if (deleted || callTrace) return;
     const node = bubbleRef.current;
     if (!node) {
       onLongPress(item, null);
@@ -853,6 +896,8 @@ const MessageRow = React.memo(function MessageRow({
       </Pressable>
     ) : item.kind === 'video' && item.media_path ? (
       <LazyVideoBubble path={item.media_path} />
+    ) : callTrace ? (
+      <CallTraceBody trace={callTrace} mine={mine} />
     ) : bigEmoji ? (
       <Text style={styles.bigEmoji}>{item.content}</Text>
     ) : (
@@ -862,7 +907,7 @@ const MessageRow = React.memo(function MessageRow({
   return (
     <View style={grouped ? styles.rowGrouped : styles.rowNewGroup}>
       {!!stamp && <Text style={styles.stamp}>{stamp}</Text>}
-      <SwipeToReply onReply={() => !deleted && onReply(item)}>
+      <SwipeToReply onReply={() => !deleted && !callTrace && onReply(item)}>
         <View style={[styles.msgLine, mine ? styles.msgLineMine : styles.msgLineTheirs]}>
           <View style={mine ? styles.msgColMine : styles.msgColTheirs}>
             {quote}
@@ -871,7 +916,10 @@ const MessageRow = React.memo(function MessageRow({
               // Un balayage pour répondre ne doit pas faire clignoter la
               // bulle : l'effet d'appui n'arrive qu'après un court instant.
               unstable_pressDelay={120}
-              onPress={() => setShowTime((v) => !v)}
+              onPress={() =>
+                callTrace && onCallBack ? onCallBack(callTrace.video) : setShowTime((v) => !v)
+              }
+              accessibilityHint={callTrace && onCallBack ? 'Touche pour rappeler' : undefined}
               onLongPress={longPress}
               delayLongPress={280}
               style={({ pressed }) => [
@@ -2155,6 +2203,40 @@ export default function Chat() {
   const favoriteIds = useFavoriteIds();
   const menuOtherId = resolveOtherId();
   const isFavorite = !!menuOtherId && favoriteIds.has(menuOtherId);
+  // Appel audio ou vidéo (migration 110). Seulement dans une conversation
+  // ouverte (pas un DM resté sans réponse) et dans une vraie build : Expo Go
+  // n'a pas le module Agora.
+  const canCall = locked === false && !IS_EXPO_GO;
+  const startingCall = useRef(false);
+  const callPeer = useCallback(
+    async (video: boolean) => {
+      if (!matchId || startingCall.current) return;
+      startingCall.current = true;
+      haptic.tap();
+      try {
+        const res = await startCall(matchId, video);
+        if (res.status === 'ok') {
+          router.push(`/call/${res.callId}`);
+          return;
+        }
+        showToast({
+          tone: 'error',
+          text:
+            res.status === 'busy'
+              ? `${name ?? 'Cette personne'} est déjà en appel. Réessaie dans un moment.`
+              : res.status === 'rate_limited'
+                ? 'Tu as passé beaucoup d’appels. Réessaie plus tard.'
+                : res.status === 'not_allowed'
+                  ? 'Tu ne peux pas appeler cette personne.'
+                  : 'Impossible de lancer l’appel. Vérifie ta connexion.',
+        });
+      } finally {
+        startingCall.current = false;
+      }
+    },
+    [matchId, name, router],
+  );
+
   const openMenu = () => {
     haptic.tap();
     setMenuOpen(true);
@@ -2296,14 +2378,36 @@ export default function Chat() {
             </Pressable>
           ),
           headerRight: () => (
-            <Pressable
-              onPress={openMenu}
-              style={styles.headerBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Options de la conversation"
-            >
-              <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
-            </Pressable>
+            <View style={styles.headerActions}>
+              {canCall && (
+                <>
+                  <Pressable
+                    onPress={() => callPeer(false)}
+                    style={styles.headerBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Appel audio"
+                  >
+                    <Ionicons name="call" size={23} color={colors.text} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => callPeer(true)}
+                    style={styles.headerBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Appel vidéo"
+                  >
+                    <Ionicons name="videocam" size={26} color={colors.text} />
+                  </Pressable>
+                </>
+              )}
+              <Pressable
+                onPress={openMenu}
+                style={styles.headerBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Options de la conversation"
+              >
+                <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -2430,6 +2534,7 @@ export default function Chat() {
                   repliedMine={!!replied && replied.sender_id === myId}
                   onReply={startReply}
                   onOpenQuote={openQuote}
+                  onCallBack={canCall ? callPeer : undefined}
                   onReport={
                     !mine && item.kind === 'text' && !item.deleted_at && CONTACT_RE.test(item.content)
                       ? askReport

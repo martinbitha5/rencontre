@@ -36,6 +36,8 @@ export const styles = StyleSheet.create({
   jumpBadgeText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
   // Cible tactile minimale des commandes du bandeau : 44 points, la taille
   // recommandée par les deux plateformes.
+  // Appel audio, appel vidéo et menu, serrés à droite de l'en-tête.
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
   headerBtn: {
     width: 44,
     height: 44,
@@ -324,6 +326,20 @@ export const styles = StyleSheet.create({
   bubblePending: { opacity: 0.7 },
   bubbleText: { fontSize: 16, lineHeight: 21, color: colors.text },
   bubbleTextMine: { color: colors.text },
+  // Trace d'appel (message kind 'call') : pastille d'icône, titre, durée.
+  callTrace: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2, minWidth: 150 },
+  callTraceIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)',
+  },
+  callTraceIconMissed: { backgroundColor: isDark ? 'rgba(248,113,113,0.18)' : 'rgba(220,38,38,0.1)' },
+  callTraceTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
+  callTraceSub: { fontSize: 13, color: colors.textMuted, marginTop: 1 },
+  callTraceSubMine: { color: colors.textMuted },
   // Emojis seuls : en grand, sans bulle.
   emojiBubble: { paddingVertical: 2 },
   bigEmoji: { fontSize: 40, lineHeight: 50 },

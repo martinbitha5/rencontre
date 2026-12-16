@@ -31,6 +31,7 @@ import { StyleSheet } from 'react-native';
 import { IntroSplash } from '@/components/IntroSplash';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { LiveSync } from '@/components/LiveSync';
+import { IncomingCallListener } from '@/components/IncomingCallListener';
 import { LockScreen } from '@/components/LockScreen';
 import { showToast, TopToastHost } from '@/components/TopToast';
 import { cacheGet, cacheSet } from '@/utils/cache';
@@ -289,6 +290,17 @@ export default function RootLayout() {
                       headerShadowVisible: false,
                     }}
                   />
+                  {/* Appel audio ou vidéo : plein écran, sans geste de retour
+                      (on raccroche avec le bouton, pas par erreur). */}
+                  <Stack.Screen
+                    name="call/[callId]"
+                    options={{
+                      presentation: 'fullScreenModal',
+                      animation: 'fade',
+                      gestureEnabled: false,
+                      contentStyle: { backgroundColor: '#0d0b12' },
+                    }}
+                  />
                   <Stack.Screen name="history" />
                   <Stack.Screen name="archives" />
                   <Stack.Screen name="rewards" />
@@ -323,6 +335,9 @@ export default function RootLayout() {
             {/* Mesure d'audience, sans affichage (services/analytics). */}
             <AnalyticsTracker />
             <LiveSync />
+            {/* Appel entrant : ouvre l'écran d'appel, app ouverte ou rouverte
+                pendant la sonnerie (voir components/IncomingCallListener). */}
+            <IncomingCallListener />
             <TopToastHost />
             {/* Nouvelle version sur le store : mise à jour obligatoire, par-dessus
                 toute l'app, connexion comprise (voir components/UpdatePrompt). */}

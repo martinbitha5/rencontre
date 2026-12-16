@@ -6,7 +6,8 @@
 // les deux avis de fin d'Incognito (trigger profiles_incognito_expiry,
 // migration 055), la photo retirée par la modération (migration 063) et la
 // décision de vérification du profil (migration 067) et les notifications
-// du centre de notifications de l'app (type notice, migration 068).
+// du centre de notifications de l'app (type notice, migration 068), les
+// appels entrants et manqués (incoming_call, call_missed, migration 110).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -49,6 +50,9 @@ interface PushMessage {
   priority: 'high';
   channelId: 'default';
   data: Record<string, string>;
+  // Durée de vie côté Expo/APNs/FCM, en secondes : une sonnerie d'appel qui
+  // arriverait après la fin de l'appel n'a plus de sens.
+  ttl?: number;
 }
 
 function push(
@@ -214,6 +218,35 @@ Deno.serve(async (req: Request) => {
         ...make(tokensA, user_b, nameB, photoB),
         ...make(tokensB, user_a, nameA, photoA),
       ]);
+    } else if (payload.type === 'incoming_call' || payload.type === 'call_missed') {
+      // Appels (migration 110). La sonnerie vit 45 s, comme l'appel ; le lien
+      // ouvre l'écran d'appel, qui relit l'état et se ferme si l'appel est
+      // déjà terminé. L'appel manqué ouvre la discussion.
+      const { call_id, match_id, caller_id, callee_id, video } = payload;
+      const [tokens, name, photo] = await Promise.all([
+        tokensFor(callee_id),
+        displayName(caller_id),
+        firstPhoto(caller_id),
+      ]);
+      if (!tokens.length) return new Response('ok');
+      const kind = video ? 'vidéo' : 'audio';
+      const incoming = payload.type === 'incoming_call';
+      await sendAll(
+        tokens.map((to) => ({
+          ...push(
+            to,
+            incoming ? `Appel ${kind} de ${name}` : `Appel ${kind} manqué`,
+            incoming ? 'Touche pour répondre' : `${name} a essayé de t'appeler`,
+            {
+              type: payload.type,
+              call_id,
+              match_id,
+              url: incoming ? `/call/${call_id}` : chatUrl(match_id, caller_id, name, photo),
+            },
+          ),
+          ...(incoming ? { ttl: 45 } : {}),
+        })),
+      );
     } else if (payload.type === 'incognito_ending') {
       // Trigger profiles_incognito_expiry (migration 055) : l'abonnement
       // Incognito se termine dans moins de 3 jours. Le lien ouvre le Profil,

@@ -188,6 +188,44 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 | `storage/v1/object/photos/{user_id}/…` | Storage | Upload photos (policy : son propre dossier uniquement) |
 | Realtime `messages` + `matches` | WS | Nouveaux messages / nouveaux matchs en direct |
 | `functions/v1/revenuecat-webhook` | Edge Fn | RevenueCat → met à jour `entitlements` (plus tard) |
+| `rpc/start_call(match_id, video)` · `rpc/answer_call(call_id, accept)` · `rpc/end_call(call_id)` | RPC | Appels audio et vidéo (migration 110), voir ci-dessous |
+| `functions/v1/agora-token` | Edge Fn | Jeton Agora d'un appel, signé côté serveur pour ses seuls deux membres |
+| Realtime `calls` | WS | Sonnerie chez l'appelé, réponse et fin chez l'appelant |
+
+### Appels audio et vidéo (Agora, migration 110, 16/12/2026)
+
+Boutons téléphone et caméra dans l'en-tête de la discussion, seulement dans une
+conversation ouverte (pas un DM resté sans réponse) et dans une vraie build (pas
+Expo Go). La voix et l'image passent par Agora (projet `z4GJf14ZD`, certificat
+activé : un jeton est obligatoire), jamais par nos serveurs.
+
+- **État côté serveur**, table `calls` : `ringing` → `accepted` → `ended`, ou
+  `declined`, ou `missed` (45 s sans réponse, ou l'appelant raccroche avant).
+  Écriture uniquement par `start_call`, `answer_call`, `end_call`. Un appel
+  n'est possible qu'entre les deux membres d'un match actif, sans blocage ni
+  compte banni ; « occupé » si l'autre est déjà en appel ; 20 appels lancés
+  par heure au plus. Pas de tâche planifiée : les sonneries oubliées sont
+  closes au passage suivant (`expire_calls_for`).
+- **Jeton** : `agora-token` relit `calls` et signe pour le canal de l'appel
+  (nom du canal = id de l'appel ; uid 1 l'appelant, 2 l'appelé). L'appelant
+  l'obtient dès la sonnerie, l'appelé après avoir décroché. Secret
+  `AGORA_APP_CERTIFICATE` dans Edge Functions > Secrets (sans lui la fonction
+  répond 503 `not_configured`) ; `AGORA_APP_ID` facultatif.
+- **Sonnerie** : push `incoming_call` (send-push, vit 45 s) qui ouvre
+  `/call/<id>`, et, app ouverte, `IncomingCallListener` (temps réel + relecture
+  au retour au premier plan). Appel manqué : push `call_missed`.
+- **Trace dans la discussion** : à la fin, le serveur pose un message
+  `kind = 'call'` écrit par l'appelant (« Appel vidéo · 2 min », « Appel audio
+  manqué », « … refusé »), sans push « nouveau message ». `media_path` vaut
+  `call/<id>/<audio|video>/<statut>/<secondes>` ; l'app l'affiche en carte
+  (touche pour rappeler), les versions sans les appels comme un message texte.
+  Les clients ne peuvent pas écrire `kind = 'call'` (politique `messages_insert`).
+- **Android** : `plugins/withAgoraCalls.js` exclut l'extension de partage
+  d'écran d'Agora (service `mediaProjection` et permission
+  `FOREGROUND_SERVICE_MEDIA_PROJECTION`, qui exigeraient une déclaration
+  Google Play). Appel en arrière-plan non géré pour l'instant (pas de service
+  de premier plan ni de CallKit) : l'appel continue tant que l'écran d'appel
+  est ouvert.
 
 ## 6. Monétisation
 

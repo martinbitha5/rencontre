@@ -44,8 +44,12 @@ function getNotifications(): NotificationsModule | null {
           | undefined;
         // Décision de vérification reçue app ouverte : l'app se met à jour et
         // l'annonce dans son propre bandeau (onPushReceived), pas de doublon.
+        // Appel entrant app ouverte : l'écran d'appel s'ouvre déjà de lui-même
+        // (IncomingCallListener), la bannière ferait doublon.
         const handledInApp =
-          data?.type === 'verification_approved' || data?.type === 'verification_rejected';
+          data?.type === 'verification_approved' ||
+          data?.type === 'verification_rejected' ||
+          data?.type === 'incoming_call';
         const muted =
           handledInApp ||
           (data?.type === 'message' &&
