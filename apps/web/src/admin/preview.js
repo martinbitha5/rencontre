@@ -258,3 +258,17 @@ PREVIEW.admin_list_audit.items.push(
   { action: 'ban_user', actor: 'nadege@zola-rdc.com', created_at: ago(26), target_name: 'Cédric L.', target_user_id: 'u5', reason: "Demande d'argent", metadata: {} },
   { action: 'view_conversation', actor: 'equipe@zola-rdc.com', created_at: ago(50), target_name: 'Sarah N.', target_user_id: 'u4', reason: 'Signalement harcèlement', metadata: {} },
 );
+
+// Appels : quota Agora du mois (aperçu local uniquement, données fictives).
+PREVIEW.admin_call_quota = {
+  month: '2026-12-01',
+  settings: { calls_enabled: true, monthly_units: 10000, safety_units: 500, block_minutes: 5 },
+  current: {
+    calls: 38, blocked_calls: 0, audio_minutes: 212, video_minutes: 341, ring_minutes: 9,
+    units_local: 3170, units_agora: 3012, agora_synced_at: '2026-12-16T08:00:00Z',
+    units_used: 3170, units_reserved: 41, open_calls: 1, units_remaining: 6830, units_available: 6289,
+  },
+  months: [
+    { month: '2026-12-01', calls: 38, blocked_calls: 0, audio_minutes: 212, video_minutes: 341, units: 3170, units_agora: 3012 },
+  ],
+};

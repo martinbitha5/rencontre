@@ -63,6 +63,14 @@ function loadAgora(): AgoraModule | null {
 const FINAL: CallStatus[] = ['declined', 'missed', 'ended'];
 // Temps d'affichage du message de fin avant de refermer l'écran.
 const CLOSE_AFTER_MS = 1400;
+// Appel que le serveur ne laisse pas passer (jeton refusé « unavailable ») :
+// l'écran sonne comme d'habitude puis s'arrête comme un appel sans réponse,
+// entre 12 et 20 secondes après le lancement. Aucun message particulier.
+const SILENT_RING_MIN_MS = 12_000;
+const SILENT_RING_SPREAD_MS = 8_000;
+// Vidéo plafonnée en HD (640 x 360) : chaque minute vidéo est décomptée au
+// tarif HD d'Agora (4 unités par participant), jamais au tarif Full HD.
+const VIDEO_ENCODER = { dimensions: { width: 640, height: 360 }, frameRate: 15, bitrate: 0 };
 // Vibration de l'appel entrant, répétée tant que ça sonne.
 const RING_PATTERN = [0, 900, 1100];
 
@@ -103,6 +111,8 @@ export default function CallScreen() {
   const finishedRef = useRef(false);
   const closingRef = useRef(false);
   const joiningRef = useRef(false);
+  const silentRef = useRef(false);
+  const silentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const callRef = useRef<Call | null>(null);
   const connectedAtRef = useRef<number | null>(null);
   useEffect(() => {
@@ -124,6 +134,10 @@ export default function CallScreen() {
   // Coupe le moteur Agora (canal, caméra, micro) et rend la session audio.
   const teardown = useCallback(() => {
     Vibration.cancel();
+    if (silentTimerRef.current) {
+      clearTimeout(silentTimerRef.current);
+      silentTimerRef.current = null;
+    }
     const engine = engineRef.current;
     engineRef.current = null;
     if (engine) {
@@ -165,7 +179,7 @@ export default function CallScreen() {
   // Démarre Agora et rejoint le canal de l'appel.
   const join = useCallback(
     async (c: Call) => {
-      if (joiningRef.current || engineRef.current || finishedRef.current) return;
+      if (joiningRef.current || engineRef.current || finishedRef.current || silentRef.current) return;
       joiningRef.current = true;
       try {
         const agora = loadAgora();
@@ -220,9 +234,17 @@ export default function CallScreen() {
             setRemoteVideoOn(state !== agora.RemoteVideoState.RemoteVideoStateStopped);
           },
           onTokenPrivilegeWillExpire: () => {
+            // Le serveur prolonge l'appel bloc par bloc. S'il refuse, l'appel
+            // s'arrête comme un appel terminé ; une simple coupure réseau
+            // laisse Agora fermer la connexion à l'échéance du jeton.
             fetchCallToken(c.id)
               .then((t) => engineRef.current?.renewToken(t.token))
-              .catch(() => {});
+              .catch((err) => {
+                const code = err instanceof CallTokenError ? err.code : 'error';
+                if (code === 'unavailable' || code === 'not_allowed') {
+                  endCall(c.id).then((s) => finish(s ?? 'ended'));
+                }
+              });
           },
           onConnectionStateChanged: (_conn, state) => {
             if (state === agora.ConnectionStateType.ConnectionStateFailed) {
@@ -232,6 +254,7 @@ export default function CallScreen() {
         });
         if (c.video) {
           engine.enableVideo();
+          engine.setVideoEncoderConfiguration(VIDEO_ENCODER);
           engine.startPreview();
         } else {
           engine.disableVideo();
@@ -249,6 +272,21 @@ export default function CallScreen() {
         });
       } catch (e) {
         const code = e instanceof CallTokenError ? e.code : 'error';
+        if (code === 'unavailable') {
+          // Rien n'a été ouvert chez Agora ni chez l'autre personne : on laisse
+          // sonner encore un peu, puis fin « Pas de réponse ».
+          silentRef.current = true;
+          const delay = SILENT_RING_MIN_MS + Math.random() * SILENT_RING_SPREAD_MS;
+          const left = new Date(c.created_at).getTime() + delay - Date.now();
+          silentTimerRef.current = setTimeout(
+            () => {
+              silentTimerRef.current = null;
+              endCall(c.id).then((s) => finish(s ?? 'missed'));
+            },
+            Math.max(0, left),
+          );
+          return;
+        }
         if (code !== 'not_allowed') {
           showToast({
             tone: 'error',

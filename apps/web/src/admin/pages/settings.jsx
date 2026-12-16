@@ -104,6 +104,142 @@ export async function pageEconomy(root) {
         : empty('Aucune transaction.')));
 }
 
+// Appels audio et vidéo (migrations 110 et 111) : consommation du quota
+// mensuel Agora et interrupteur des appels. Le quota se compte en unités :
+// audio 1, vidéo HD 4, par minute et par participant. Quand il ne reste plus
+// de quoi réserver un appel, ou que les appels sont coupés ici, l'appel sonne
+// chez l'appelant puis s'arrête comme un appel sans réponse ; l'autre personne
+// ne reçoit rien.
+export async function pageCalls(root) {
+  const d = await rpc('admin_call_quota');
+  const s = d.settings;
+  const c = d.current;
+  const monthLabel = (m) => {
+    const t = new Date(`${m}T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+  const pct = s.monthly_units ? Math.min(100, Math.round((c.units_used / s.monthly_units) * 100)) : 100;
+  const exhausted = c.units_available <= 0;
+
+  const toggle = async () => {
+    const on = !s.calls_enabled;
+    const v = await ask({
+      title: on ? 'Activer les appels' : 'Couper les appels',
+      text: on
+        ? 'Les membres pourront de nouveau s’appeler, dans la limite du quota du mois.'
+        : 'Les nouveaux appels sonneront chez l’appelant puis s’arrêteront comme un appel sans réponse. L’autre personne ne reçoit rien. Les appels en cours se terminent à la fin de leur bloc de minutes.',
+      confirmLabel: on ? 'Activer' : 'Couper les appels',
+      danger: !on,
+    });
+    if (!v) return;
+    try {
+      await rpc('admin_set_calls_enabled', { p_on: on });
+      toast(on ? 'Appels activés.' : 'Appels coupés.');
+      go('calls');
+    } catch (e) { toast(errText(e), true); }
+  };
+
+  const editQuota = async () => {
+    const v = await ask({
+      title: 'Quota mensuel',
+      text: 'En unités Agora standard. La marge est gardée de côté : aucun appel ne la consomme.',
+      confirmLabel: 'Enregistrer',
+      fields: [
+        { name: 'monthly', label: 'Quota par mois (unités)', type: 'number', value: String(s.monthly_units) },
+        { name: 'safety', label: 'Marge de sécurité (unités)', type: 'number', value: String(s.safety_units) },
+      ],
+    });
+    if (!v) return;
+    try {
+      await rpc('admin_set_call_quota', { p_monthly_units: Number(v.monthly), p_safety_units: Number(v.safety) });
+      toast('Quota enregistré.');
+      go('calls');
+    } catch (e) { toast(errText(e), true); }
+  };
+
+  const syncAgora = async () => {
+    if (isPreview()) { toast('Aperçu : pas de relecture Agora.'); return; }
+    try {
+      const { data, error } = await supabase.functions.invoke('agora-token', { body: { action: 'sync_usage' } });
+      if (error || !data?.ok) { toast('Relecture impossible : clé API Agora absente ou refusée.', true); return; }
+      toast('Consommation Agora relue.');
+      go('calls');
+    } catch (e) { toast(errText(e), true); }
+  };
+
+  if (isAdminPlus()) {
+    pageActions(
+      h('button', { class: 'btn ghost', type: 'button', onclick: syncAgora }, 'Relire chez Agora'),
+      isOwner() ? h('button', { class: 'btn ghost', type: 'button', onclick: editQuota }, 'Modifier le quota') : null,
+      h('button', { class: s.calls_enabled ? 'btn danger' : 'btn', type: 'button', onclick: toggle },
+        s.calls_enabled ? 'Couper les appels' : 'Activer les appels'),
+    );
+  }
+
+  root.append(
+    h('p', { class: 'eco-pause' },
+      s.calls_enabled
+        ? (exhausted ? pill('Quota atteint', 'red') : pill('Appels ouverts', 'green'))
+        : pill('Appels coupés', 'orange'),
+      h('span', {
+        text: !s.calls_enabled
+          ? 'Coupés depuis le backoffice : les nouveaux appels s’arrêtent comme un appel sans réponse.'
+          : exhausted
+            ? 'Plus de quoi réserver un appel ce mois-ci : ils s’arrêtent comme un appel sans réponse jusqu’au 1er du mois prochain.'
+            : `${monthLabel(d.month)} : le compteur repart de zéro le 1er de chaque mois (heure UTC).`,
+      })),
+    kpiStrip([
+      { label: 'Unités consommées', value: num(c.units_used), sub: `${pct} % de ${num(s.monthly_units)}`, alert: pct >= 90 },
+      { label: 'Unités restantes', value: num(c.units_remaining), sub: `dont ${num(s.safety_units)} de marge` },
+      { label: 'Disponibles pour appeler', value: num(c.units_available), sub: c.open_calls ? `${num(c.units_reserved)} réservées par ${c.open_calls} appel(s) en cours` : 'aucun appel en cours', alert: exhausted },
+      { label: 'Appels ce mois', value: num(c.calls), sub: c.blocked_calls ? `${num(c.blocked_calls)} bloqué(s)` : 'aucun bloqué' },
+    ]),
+    h('div', { class: 'grid k2 eco-grid' },
+      h('div', { class: 'card' },
+        h('h2', { text: 'Détail du mois' }),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
+          h('thead', {}, h('tr', {}, h('th', {}, 'Poste'), h('th', { class: 'num' }, 'Minutes'), h('th', { class: 'num' }, 'Unités'))),
+          h('tbody', {},
+            h('tr', {}, h('td', { 'data-l': 'Poste', text: 'Appels audio (2 participants)' }),
+              h('td', { 'data-l': 'Minutes', class: 'num', text: num(c.audio_minutes) }),
+              h('td', { 'data-l': 'Unités', class: 'num hint', text: '× 2 × 1' })),
+            h('tr', {}, h('td', { 'data-l': 'Poste', text: 'Appels vidéo HD (2 participants)' }),
+              h('td', { 'data-l': 'Minutes', class: 'num', text: num(c.video_minutes) }),
+              h('td', { 'data-l': 'Unités', class: 'num hint', text: '× 2 × 4' })),
+            h('tr', {}, h('td', { 'data-l': 'Poste', text: 'Sonneries (appelant seul, audio)' }),
+              h('td', { 'data-l': 'Minutes', class: 'num', text: num(c.ring_minutes) }),
+              h('td', { 'data-l': 'Unités', class: 'num hint', text: '× 1' })),
+            h('tr', {}, h('td', { 'data-l': 'Poste', text: 'Total décompté par Zola' }),
+              h('td', { 'data-l': 'Minutes', class: 'num', text: '' }),
+              h('td', { 'data-l': 'Unités', class: 'num', text: num(c.units_local) })))))),
+      h('div', { class: 'card' },
+        h('h2', { text: 'Compteur officiel Agora' }),
+        c.units_agora === null || c.units_agora === undefined
+          ? h('p', { class: 'hint', text: 'Pas encore relu. Ajoute la clé API REST Agora (AGORA_CUSTOMER_ID et AGORA_CUSTOMER_SECRET) dans les secrets Supabase : la consommation officielle sera relue chaque heure. En attendant, seul le décompte de Zola fait foi.' })
+          : h('div', {},
+              h('p', {}, h('b', { text: `${num(c.units_agora)} unités` }),
+                h('span', { class: 'hint', text: ` relevées chez Agora ${c.agora_synced_at ? `le ${fmtFull(c.agora_synced_at)}` : ''}` })),
+              h('p', { class: 'hint', text: 'Agora publie sa consommation avec un jour de retard environ. Le quota retient le plus élevé des deux compteurs.' })))),
+    h('div', { class: 'card' },
+      h('h2', { text: 'Historique par mois' }),
+      d.months.length
+        ? h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
+            h('thead', {}, h('tr', {},
+              h('th', {}, 'Mois'), h('th', { class: 'num' }, 'Appels'), h('th', { class: 'num' }, 'Audio (min)'),
+              h('th', { class: 'num' }, 'Vidéo (min)'), h('th', { class: 'num' }, 'Unités Zola'), h('th', { class: 'num' }, 'Unités Agora'),
+              h('th', { class: 'num' }, 'Bloqués'))),
+            h('tbody', {}, ...d.months.map((m) => h('tr', {},
+              h('td', { 'data-l': 'Mois', text: monthLabel(m.month) }),
+              h('td', { 'data-l': 'Appels', class: 'num', text: num(m.calls) }),
+              h('td', { 'data-l': 'Audio (min)', class: 'num', text: num(m.audio_minutes) }),
+              h('td', { 'data-l': 'Vidéo (min)', class: 'num', text: num(m.video_minutes) }),
+              h('td', { 'data-l': 'Unités Zola', class: 'num', text: num(m.units) }),
+              h('td', { 'data-l': 'Unités Agora', class: 'num', text: m.units_agora === null ? '—' : num(m.units_agora) }),
+              h('td', { 'data-l': 'Bloqués', class: 'num', text: num(m.blocked_calls) }))))))
+        : empty('Aucun appel pour l’instant.')),
+    h('p', { class: 'hint', text: `Chaque appel réserve ${s.block_minutes} minutes avant de sonner, puis se prolonge bloc par bloc tant qu’il reste des unités. Marge gardée de côté : ${num(s.safety_units)} unités.` }));
+}
+
 export async function pageAudit(root) {
   const data = await rpc('admin_list_audit', { p_limit: 200, p_offset: 0, p_action: null });
   const tone = (action) => (action.includes('ban') || action.includes('deleted') || action.includes('csae') ? 'red'

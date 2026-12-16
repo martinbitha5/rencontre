@@ -227,6 +227,44 @@ activé : un jeton est obligatoire), jamais par nos serveurs.
   de premier plan ni de CallKit) : l'appel continue tant que l'écran d'appel
   est ouvert.
 
+### Quota mensuel Agora (migration 111, 16/12/2026)
+
+Le compte Agora gratuit donne 10 000 unités standard par mois : audio 1,
+vidéo HD 4, vidéo Full HD 9, par minute **et par participant**. L'app plafonne
+la vidéo à 640 x 360 (`VIDEO_ENCODER` dans `Call.tsx`) : un appel vidéo n'est
+jamais compté au tarif Full HD.
+
+- **Comptabilité serveur**, jamais celle du téléphone : `call_usage` (une ligne
+  par appel : sonnerie, conversation, unités, réservation) et
+  `call_usage_months` (un compteur par mois UTC ; le mois suivant ouvre une
+  nouvelle ligne, l'historique reste). Sonnerie = l'appelant seul dans le canal,
+  comptée en audio ; conversation = 2 participants × minutes entamées × 1 ou 4.
+  Temps mesuré entre l'horodatage serveur du décroché et la fin, borné par
+  l'échéance du dernier jeton signé.
+- **Réservation, pas de dépassement** : `start_call` réserve sous le verrou de
+  la ligne du mois (`call_quota_lock`) la sonnerie et un premier bloc de
+  5 minutes (41 unités en vidéo, 11 en audio). Le jeton Agora ne vaut que
+  jusqu'à la fin du bloc ; `call_token_grant` (appelé par `agora-token`)
+  prolonge d'un bloc quand l'app en redemande un, seulement s'il reste de quoi.
+  Disponible = quota − marge (500) − consommé − réservé par les appels ouverts.
+- **Compteur officiel** : `agora-token` relit l'API Usage d'Agora (v3, projet
+  `z4GJf14ZD`) au plus une fois par heure, en arrière-plan, et le range dans
+  `call_usage_months.agora_units`. Le quota retient le plus élevé des deux.
+  Secrets nécessaires : `AGORA_CUSTOMER_ID` et `AGORA_CUSTOMER_SECRET` (clé API
+  REST de la console Agora) ; sans eux seul le décompte Zola compte.
+- **Quota épuisé ou appels coupés** (`call_settings.calls_enabled`) : l'appel
+  est créé avec `call_usage.blocked`, invisible pour l'appelé (politique
+  `calls_select` via `call_visible()`, donc pas de temps réel), sans push, sans
+  jeton (`agora-token` répond `unavailable`), sans trace dans la discussion.
+  L'appelant voit l'écran habituel sonner 12 à 20 s puis « Pas de réponse ».
+  Aucun message ne parle du quota. Un appel en cours dont la prolongation est
+  refusée s'arrête à la fin de son bloc.
+- **Backoffice** : Paramètres > Appels (`pageCalls`, RPC `admin_call_quota`) :
+  unités consommées, restantes et disponibles, minutes audio et vidéo,
+  historique par mois, compteur Agora. Couper ou rouvrir les appels
+  (`admin_set_calls_enabled`, rôle admin) ; changer le quota et la marge
+  (`admin_set_call_quota`, propriétaire). Chaque action va au journal.
+
 ## 6. Monétisation
 
 - **Gratuit** : chat illimité avec ses matchs, 5 DM offerts (au total), et les likes — 100/jour pour un compte vérifié, 25/jour sinon.
