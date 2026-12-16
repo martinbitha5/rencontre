@@ -757,7 +757,7 @@ function CallTraceBody({ trace, mine }: { trace: NonNullable<ReturnType<typeof p
           : 'Tu as refusé'
         : mine
           ? 'Pas de réponse'
-          : 'Manqué';
+          : 'Touche pour rappeler';
   const icon = trace.video ? 'videocam' : 'call';
   return (
     <View style={styles.callTrace}>

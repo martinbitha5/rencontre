@@ -41,24 +41,10 @@ import {
 } from '@/services/calls';
 import { realtimeChannel } from '@/services/supabase';
 import { restAudioSession } from '@/utils/audioSession';
-import { IS_EXPO_GO } from '@/utils/expoGo';
 import { haptic } from '@/utils/haptics';
 import { safeBack } from '@/utils/safeBack';
+import { loadAgora } from './agora';
 
-// Module natif chargé à la demande : il n'existe pas dans Expo Go, où un
-// import en tête ferait tomber l'app au chargement de la route.
-type AgoraModule = typeof import('react-native-agora');
-let agoraModule: AgoraModule | null | undefined;
-function loadAgora(): AgoraModule | null {
-  if (agoraModule !== undefined) return agoraModule;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    agoraModule = IS_EXPO_GO ? null : (require('react-native-agora') as AgoraModule);
-  } catch {
-    agoraModule = null;
-  }
-  return agoraModule;
-}
 
 const FINAL: CallStatus[] = ['declined', 'missed', 'ended'];
 // Temps d'affichage du message de fin avant de refermer l'écran.
