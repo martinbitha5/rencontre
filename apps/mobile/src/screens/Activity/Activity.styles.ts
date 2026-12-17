@@ -60,6 +60,20 @@ export const styles = StyleSheet.create({
   // ---- Pages ----
   pagerWrap: { flex: 1 },
   pageList: { flex: 1 },
+  // ---- Grille des likes reçus ----
+  likerGrid: { paddingHorizontal: 16 },
+  likerGridRow: { gap: 12, marginBottom: 12 },
+  likerCard: {
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+  },
+  likerCardLetter: { fontSize: 40, fontWeight: '800', color: colors.textMuted },
+  likerCardShade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
+  likerCardInfo: { position: 'absolute', left: 12, right: 12, bottom: 12 },
+  likerCardNameLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  likerCardName: { flexShrink: 1, fontSize: 17, fontWeight: '800', color: '#ffffff' },
+  likerCardSub: { marginTop: 2, fontSize: 12, color: 'rgba(255,255,255,0.85)' },
   listContent: { paddingTop: 4, paddingBottom: spacing.xl },
   sentContent: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
   pageCaption: {

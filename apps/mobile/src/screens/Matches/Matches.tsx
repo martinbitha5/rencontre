@@ -31,17 +31,20 @@ import { afterInteractions } from '@/utils/afterInteractions';
 import { styles } from './Matches.styles';
 import { TEAM_AVATAR, TEAM_NAME } from '@/config/team';
 import { Photo } from '@/components/Photo';
-import { LikesTeaserRow } from '@/components/LikesTeaserRow';
+import { LikersCarousel } from '@/components/LikersCarousel';
 
 // Discussions.
 //
 //   En-tête     : « Discussions » à gauche ; Archives, cloche des
 //                 notifications (pastille) et loupe de recherche à droite.
-//   Likes et Matchs : bande horizontale. D'abord la bulle « Likes » (photo
-//                 nette, anneau et pastille rouges), puis les nouveaux
+//   Likes et Matchs : bande horizontale. D'abord la bulle « Likes » (les
+//                 photos des derniers likes défilent en fondu, anneau et
+//                 pastille rouges), puis les nouveaux
 //                 matchs sans message, puis des emplacements vides.
-//   Messages    : titre et « Trier par », la ligne des likes reçus, puis les
-//                 conversations (avatar, nom, aperçu, étoile favori).
+//   Messages    : titre et « Trier par », puis les conversations (avatar,
+//                 nom, aperçu, étoile favori). Rien d'autre : une ligne de
+//                 likes reçus y passait pour un message, elle a été retirée
+//                 (les likes sont dans la bulle du haut).
 //
 // Une seule FlatList virtualisée porte tout l'écran : la bande et les titres
 // sont son en-tête, le défilement reste natif et fluide même sur une longue
@@ -55,7 +58,6 @@ const SORT_OPTIONS: SortOption<SortKey>[] = [
 ];
 
 type Row =
-  | { kind: 'likes'; count: number; photo: string | null; at: string }
   | { kind: 'match'; m: MatchSummary; at: string }
   | { kind: 'team'; team: TeamInbox; at: string };
 
@@ -405,27 +407,13 @@ export default function Matches() {
       return 0;
     };
     conv.sort((a, b) => rank(a) - rank(b) || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-    const rows: Row[] = likers.length
-      ? [
-          {
-            kind: 'likes',
-            count: likers.length,
-            photo: likers[0]?.photos?.[0]?.path ?? null,
-            at: '',
-          },
-          ...conv,
-        ]
-      : conv;
-    return { freshMatches, rows };
-  }, [matches, team, likers, sort, favorites]);
+    return { freshMatches, rows: conv };
+  }, [matches, team, sort, favorites]);
 
   const bellCount = unreadNotices + badges.views;
 
   const renderItem = useCallback(
     ({ item: row }: { item: Row }) => {
-      if (row.kind === 'likes') {
-        return <LikesTeaserRow count={row.count} photo={row.photo} onPress={openLikes} />;
-      }
       if (row.kind === 'team') return <TeamRow team={row.team} onPress={openTeam} />;
       return (
         <ConversationRow
@@ -437,7 +425,7 @@ export default function Matches() {
         />
       );
     },
-    [favorites, openChat, openPreview, confirmArchive, openLikes, openTeam],
+    [favorites, openChat, openPreview, confirmArchive, openTeam],
   );
 
   if (loading) {
@@ -466,12 +454,8 @@ export default function Matches() {
             accessibilityLabel={`Likes reçus : ${likers.length}`}
           >
             <View style={[styles.likesRing, badges.likes > 0 && styles.likesRingNew]}>
-              {likers[0]?.photos?.[0]?.path ? (
-                <Photo
-                  path={likers[0].photos[0].path}
-                  style={styles.stripAvatar}
-                  contentFit="cover"
-                />
+              {likers.some((l) => l.photos?.[0]?.path) ? (
+                <LikersCarousel likers={likers} style={styles.stripAvatar} />
               ) : (
                 <View style={[styles.stripAvatar, styles.stripPlaceholder]}>
                   <Ionicons name="heart-outline" size={30} color={colors.textMuted} />
@@ -534,7 +518,7 @@ export default function Matches() {
       <FlatList
         data={rows}
         keyExtractor={(r) =>
-          r.kind === 'match' ? r.m.match_id : r.kind === 'team' ? 'team' : 'likes'
+          r.kind === 'match' ? r.m.match_id : 'team'
         }
         renderItem={renderItem}
         ListHeaderComponent={strip}

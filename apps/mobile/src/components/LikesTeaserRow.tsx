@@ -2,65 +2,80 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Photo } from '@/components/Photo';
 import { colors } from '@/theme';
+import type { Liker } from '@/types';
 
 // Rouge des pastilles de nouveauté (likes, non lus) : un rouge franc,
 // distinct du rose de marque, lisible d'un coup d'oeil.
 export const ALERT_RED = '#d32f2f';
 
-const AVATAR = 64;
+const AVATAR = 44;
+const MAX_FACES = 3;
 
-// Ligne « Tu veux voir les X personnes qui t'ont donné un Like ? » : photo
-// nette (jamais floutée chez Zola), point rouge. Partagée par Discussions et Notifications ; elle
-// ouvre la page Likes d'Activité, où les profils sont visibles.
-export function LikesTeaserRow({
-  count,
-  photo,
-  onPress,
-}: {
-  count: number;
-  photo: string | null;
-  onPress: () => void;
-}) {
+// « Merveille t'a liké », « Merveille et Nadège t'ont liké »,
+// « Merveille et 3 autres personnes t'ont liké ». Le prénom seul : le nom
+// affiché peut être long, la phrase doit tenir sur deux lignes.
+export function likersSentence(likers: Liker[]): { lead: string; rest: string } {
+  const first = (l: Liker) => l.display_name.trim().split(/\s+/)[0] || l.display_name;
+  const n = likers.length;
+  if (n === 1) return { lead: first(likers[0]), rest: ' t’a liké' };
+  if (n === 2) return { lead: `${first(likers[0])} et ${first(likers[1])}`, rest: ' t’ont liké' };
+  const others = n - 1;
+  return { lead: first(likers[0]), rest: ` et ${others} autres personnes t’ont liké` };
+}
+
+// Ligne des likes reçus, en tête des Notifications. Elle ne doit pas passer
+// pour un message : photos empilées des derniers likes (jusqu'à trois), une
+// phrase avec les prénoms, et un chevron vers la page Likes d'Activité, où
+// les profils sont visibles. Les photos restent nettes (jamais floutées chez
+// Zola).
+export function LikesTeaserRow({ likers, onPress }: { likers: Liker[]; onPress: () => void }) {
+  const faces = likers.filter((l) => l.photos?.[0]?.path).slice(0, MAX_FACES);
+  const { lead, rest } = likersSentence(likers);
   return (
     <Pressable
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Voir les ${count} personnes qui t'ont liké`}
+      accessibilityLabel={`${lead}${rest}. Voir les likes`}
     >
-      <View>
-        {photo ? (
-          <Photo path={photo} style={styles.avatar} contentFit="cover" />
+      <View style={[styles.faces, { width: AVATAR + Math.max(faces.length - 1, 0) * (AVATAR * 0.55) }]}>
+        {faces.length ? (
+          faces.map((l, i) => (
+            <Photo
+              key={l.user_id}
+              path={l.photos[0].path}
+              style={[styles.avatar, { left: i * AVATAR * 0.55, zIndex: MAX_FACES - i }]}
+              contentFit="cover"
+            />
+          ))
         ) : (
           <View style={[styles.avatar, styles.fallback]}>
-            <Ionicons name="heart" size={28} color={colors.accent} />
+            <Ionicons name="heart" size={20} color={colors.accent} />
           </View>
         )}
-        <View style={styles.dot} />
       </View>
       <Text style={styles.text} numberOfLines={2}>
-        {count === 1
-          ? 'Tu veux voir la personne qui t’a donné un Like ?'
-          : `Tu veux voir les ${count} personnes qui t’ont donné un Like ?`}
+        <Text style={styles.lead}>{lead}</Text>
+        {rest}
       </Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 10 },
-  avatar: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2 },
-  fallback: { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  dot: {
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  faces: { height: AVATAR },
+  avatar: {
     position: 'absolute',
     top: 0,
-    right: 0,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: ALERT_RED,
-    borderWidth: 2.5,
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
+    borderWidth: 2,
     borderColor: colors.background,
   },
-  text: { flex: 1, fontSize: 16, lineHeight: 22, color: colors.text },
+  fallback: { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.text },
+  lead: { fontWeight: '700' },
 });

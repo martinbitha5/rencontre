@@ -88,7 +88,7 @@ function when(iso: string): string {
 }
 
 type Row =
-  | { kind: 'likes'; key: string; count: number; photo: string | null }
+  | { kind: 'likes'; key: string; likers: Liker[] }
   | { kind: 'view'; key: string; v: ProfileView; at: string; unread: boolean }
   | { kind: 'notice'; key: string; n: UserNotification; at: string; unread: boolean };
 
@@ -223,7 +223,7 @@ export default function Notifications() {
     // Les likes restent en tête, comme sur la liste des Discussions.
     return likers.length
       ? [
-          { kind: 'likes', key: 'likes', count: likers.length, photo: likers[0]?.photos?.[0]?.path ?? null },
+          { kind: 'likes', key: 'likes', likers },
           ...list,
         ]
       : list;
@@ -236,7 +236,7 @@ export default function Notifications() {
   const renderItem = useCallback(
     ({ item }: { item: Row }) => {
       if (item.kind === 'likes') {
-        return <LikesTeaserRow count={item.count} photo={item.photo} onPress={openLikes} />;
+        return <LikesTeaserRow likers={item.likers} onPress={openLikes} />;
       }
       if (item.kind === 'view') {
         return <ViewRow v={item.v} favorite={favorites.has(item.v.user_id)} onOpen={setPreview} />;

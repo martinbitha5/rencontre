@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import { useLatestTap } from '@/hooks/useLatestTap';
@@ -11,6 +12,7 @@ import {
   FlatList,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   useWindowDimensions,
   View,
@@ -35,7 +37,6 @@ import { Mascot, type MascotVariant } from '@/components/mascot';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { ReplyModal } from './ReplyModal';
 import { Centered, VerifiedBadge } from '@/components/ui';
-import { formatCoins } from '@/config/economy';
 import { PAYMENTS_ENABLED } from '@/config/features';
 import { useAuth } from '@/providers/auth';
 import { cacheGet, cacheSet } from '@/utils/cache';
@@ -101,6 +102,10 @@ const rowLayout = (_: unknown, index: number) => ({ length: ROW_H, offset: ROW_H
 
 // Réglages communs des listes : rendu par petits paquets, lignes hors écran
 // détachées, rien de plus que ce que l'écran montre.
+// Grille des likes reçus : marges et espace entre les deux colonnes.
+const LIKER_GRID_PAD = 16;
+const LIKER_GRID_GAP = 12;
+
 const LIST_PERF = {
   initialNumToRender: 10,
   maxToRenderPerBatch: 8,
@@ -280,43 +285,55 @@ const SentCard = React.memo(function SentCard({
   );
 });
 
-const LikerRow = React.memo(function LikerRow({
+// Carte d'un like reçu, en grille de deux colonnes : la photo d'abord
+// (portrait 3:4, nette), le prénom et l'âge posés en bas sur un dégradé
+// sombre, la ville et le moment du like en dessous. Pas de cœur sur la
+// carte : on like en retour depuis la fiche complète, qui s'ouvre au toucher
+// (on regarde la personne avant de répondre).
+const LikerCard = React.memo(function LikerCard({
   item,
-  likeCost,
+  cardWidth,
   onOpen,
-  onLikeBack,
 }: {
   item: Liker;
-  likeCost: string | null;
+  cardWidth: number;
   onOpen: (l: Liker) => void;
-  onLikeBack: (l: Liker) => void;
 }) {
+  const path = item.photos?.[0]?.path;
   return (
     <Pressable
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [
+        styles.likerCard,
+        { width: cardWidth, height: Math.round((cardWidth * 4) / 3) },
+        pressed && { opacity: 0.9 },
+      ]}
       onPress={() => onOpen(item)}
       accessibilityRole="button"
+      accessibilityLabel={`${item.display_name}, ${ageFromBirthDate(item.birth_date)}, t’a liké ${timeAgo(item.liked_at)}`}
     >
-      <RowAvatar path={item.photos?.[0]?.path} name={item.display_name} verified={item.is_verified} />
-      <View style={styles.rowBody}>
-        <Text style={styles.rowName} numberOfLines={1}>
-          {item.display_name}, {ageFromBirthDate(item.birth_date)}
-        </Text>
-        <Text style={styles.rowSub} numberOfLines={1}>
-          {subLine(item.city_name, `t’a liké ${timeAgo(item.liked_at)}`)}
+      {path ? (
+        <Photo path={path} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={path} />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.noPhoto]}>
+          <Text style={styles.likerCardLetter}>{item.display_name?.[0]?.toUpperCase() ?? '?'}</Text>
+        </View>
+      )}
+      <LinearGradient
+        colors={['transparent', 'rgba(0,0,0,0.72)']}
+        style={styles.likerCardShade}
+        pointerEvents="none"
+      />
+      <View style={styles.likerCardInfo} pointerEvents="none">
+        <View style={styles.likerCardNameLine}>
+          <Text style={styles.likerCardName} numberOfLines={1}>
+            {item.display_name.trim().split(/\s+/)[0]}, {ageFromBirthDate(item.birth_date)}
+          </Text>
+          {item.is_verified && <VerifiedBadge size={16} />}
+        </View>
+        <Text style={styles.likerCardSub} numberOfLines={1}>
+          {subLine(item.city_name, timeAgo(item.liked_at))}
         </Text>
       </View>
-      <Pressable
-        style={({ pressed }) => [styles.likeBtn, pressed && { transform: [{ scale: 0.9 }] }]}
-        onPress={() => onLikeBack(item)}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={`Liker ${item.display_name} en retour`}
-      >
-        <Ionicons name="heart" size={22} color={colors.textOnAccent} />
-        {/* Le coût du like en retour n'est annoncé que si le paiement est actif. */}
-        {likeCost && <Text style={styles.accentPillText}>{likeCost}</Text>}
-      </Pressable>
     </Pressable>
   );
 });
@@ -746,7 +763,6 @@ export default function Activity() {
   // Poignées stables pour les rangées mémoïsées.
   const openMatchProfileS = useStable(openMatchProfile);
   const withdrawDmS = useStable(withdrawDm);
-  const doLikeBackS = useStable(doLikeBack);
   const unfavoriteS = useStable(unfavorite);
   // Étoile d'une visite : le favori part au serveur, puis la page Favoris
   // se relit pour l'accueillir (ou le retirer).
@@ -937,8 +953,10 @@ export default function Activity() {
               <FlatList
                 data={likers}
                 keyExtractor={(l) => l.user_id}
+                numColumns={2}
+                columnWrapperStyle={styles.likerGridRow}
                 style={styles.pageList}
-                contentContainerStyle={styles.listContent}
+                contentContainerStyle={[styles.listContent, styles.likerGrid]}
                 ListHeaderComponent={
                   <PageCaption
                     text={`${likers.length} ${likers.length > 1 ? 'personnes t’ont liké' : 'personne t’a liké'} · un cœur et c’est un match`}
@@ -947,11 +965,10 @@ export default function Activity() {
                 {...LIST_PERF}
                 getItemLayout={undefined}
                 renderItem={({ item }) => (
-                  <LikerRow
+                  <LikerCard
                     item={item}
-                    likeCost={PAYMENTS_ENABLED ? formatCoins(costs.like_back_cost) : null}
+                    cardWidth={(width - LIKER_GRID_PAD * 2 - LIKER_GRID_GAP) / 2}
                     onOpen={setLikerDetail}
-                    onLikeBack={doLikeBackS}
                   />
                 )}
               />
