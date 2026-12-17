@@ -68,6 +68,11 @@ type CachedFeed = { at: number; profiles: FeedProfile[] };
 // s'affiche déjà complète quand on balaie.
 const PREFETCH_CARDS = 5;
 
+// Objectif du jour affiché à l'arrivée sur Rencontres, une fois par jour.
+const SWIPE_GOAL = 20;
+const SWIPE_GOAL_MIN = 5;
+const SWIPE_GOAL_KEY = 'zola:swipe-goal-day';
+
 export default function Discover() {
   const router = useRouter();
   const { profile, refreshProfile } = useAuth();
@@ -418,6 +423,45 @@ export default function Discover() {
       }
     },
     [consumeLike, eventId, syncEvent],
+  );
+
+  // Objectif du jour (17/12/2026) : à l'arrivée sur Rencontres, un bandeau
+  // propose de liker N profils, une fois par jour au plus (mémorisé sur le
+  // téléphone). Seulement s'il y a des cartes à montrer, hors soirée, et
+  // s'il reste assez de likes pour l'objectif : jamais une promesse que la
+  // limite quotidienne empêcherait de tenir.
+  const goalShownRef = useRef(false);
+  const quotaUnlimited = likeQuota.unlimited;
+  const quotaLeft = likeQuota.left;
+  const hasCards = !loading && profiles.length > 0;
+  useFocusEffect(
+    useCallback(() => {
+      if (goalShownRef.current || !hasCards || eventId) return;
+      if (!quotaUnlimited && quotaLeft === null) return; // quota pas encore connu
+      const goal = quotaUnlimited ? SWIPE_GOAL : Math.min(SWIPE_GOAL, quotaLeft ?? 0);
+      if (goal < SWIPE_GOAL_MIN) return;
+      let cancelled = false;
+      const timer = setTimeout(() => {
+        const today = new Date().toDateString();
+        AsyncStorage.getItem(SWIPE_GOAL_KEY)
+          .then((last) => {
+            if (cancelled || last === today) return;
+            goalShownRef.current = true;
+            AsyncStorage.setItem(SWIPE_GOAL_KEY, today).catch(() => {});
+            showToast({
+              text: `Swipe à droite ${goal} fois pour mettre toutes les chances de ton côté !`,
+              tone: 'love',
+              duration: 5000,
+              key: 'swipe-goal',
+            });
+          })
+          .catch(() => {});
+      }, 1500);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }, [hasCards, eventId, quotaUnlimited, quotaLeft]),
   );
 
   // Recharge quand le paquet devient petit

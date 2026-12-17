@@ -21,7 +21,14 @@ import { colors, isDark, shadows } from '@/theme';
 //
 // Appelable de partout, y compris hors d'un composant : showToast({ ... }).
 
-export type ToastTone = 'info' | 'success' | 'pending' | 'error' | 'offline' | 'unstable';
+export type ToastTone =
+  | 'info'
+  | 'love'
+  | 'success'
+  | 'pending'
+  | 'error'
+  | 'offline'
+  | 'unstable';
 
 export interface ToastOptions {
   text: string;
@@ -56,6 +63,8 @@ export function hideToast(key?: string) {
 // d'oeil, l'icône le confirme.
 const TONES: Record<ToastTone, { bg: string; icon: keyof typeof Ionicons.glyphMap; ink: string }> = {
   info: { bg: '#ffe1ea', icon: 'notifications', ink: '#e6175f' },
+  // Encouragement (objectif du jour dans Rencontres).
+  love: { bg: '#e6175f', icon: 'heart', ink: '#ffffff' },
   pending: { bg: '#ffe1ea', icon: 'time-outline', ink: '#e6175f' },
   success: { bg: '#16a34a', icon: 'checkmark', ink: '#ffffff' },
   error: { bg: '#dc2626', icon: 'alert', ink: '#ffffff' },

@@ -7,7 +7,8 @@
 // migration 055), la photo retirée par la modération (migration 063) et la
 // décision de vérification du profil (migration 067) et les notifications
 // du centre de notifications de l'app (type notice, migration 068), les
-// appels entrants et manqués (incoming_call, call_missed, migration 110).
+// appels entrants et manqués (incoming_call, call_missed, migration 110),
+// les relances de Zola (nudge, migration 113), envoyées par lots.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -328,6 +329,37 @@ Deno.serve(async (req: Request) => {
               ),
         ),
       );
+    } else if (payload.type === 'nudge') {
+      // Relances quotidiennes (migration 113) : le texte et le lien sont
+      // choisis côté SQL. items : JSON [{ user_id, variant, title, body, url }].
+      let items: { user_id?: string; variant?: string; title?: string; body?: string; url?: string }[] = [];
+      try {
+        items = JSON.parse(payload.items ?? '[]');
+      } catch {
+        items = [];
+      }
+      const valid = items.filter((it) => it.user_id && it.title);
+      if (!valid.length) return new Response('ok');
+      const { data } = await supabase
+        .from('push_tokens')
+        .select('user_id, token')
+        .in('user_id', valid.map((it) => it.user_id as string));
+      const byUser = new Map<string, string[]>();
+      for (const row of (data ?? []) as { user_id: string; token: string }[]) {
+        byUser.set(row.user_id, [...(byUser.get(row.user_id) ?? []), row.token]);
+      }
+      const messages: PushMessage[] = [];
+      for (const it of valid) {
+        const url = typeof it.url === 'string' && it.url.startsWith('/') ? it.url : '/(tabs)';
+        for (const to of byUser.get(it.user_id as string) ?? []) {
+          messages.push(push(to, it.title as string, it.body ?? '', {
+            type: 'nudge',
+            variant: it.variant ?? '',
+            url,
+          }));
+        }
+      }
+      await sendAll(messages);
     } else if (payload.type === 'notice') {
       // Centre de notifications (migration 068) : le texte est écrit côté
       // SQL, en même temps que la notification enregistrée dans l'app. data.type

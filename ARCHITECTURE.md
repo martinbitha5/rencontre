@@ -265,6 +265,28 @@ jamais compté au tarif Full HD.
   (`admin_set_calls_enabled`, rôle admin) ; changer le quota et la marge
   (`admin_set_call_quota`, propriétaire). Chaque action va au journal.
 
+### Relances et objectif du jour (migration 113, 17/12/2026)
+
+**Relances push.** `pg_cron` (activé par 113, c'est la seule tâche planifiée
+du projet) lance `send_engagement_nudges()` chaque jour à 17h30 UTC, 18h30 à
+Kinshasa. Cibles : membres inscrits non bannis, avec un jeton push, inactifs
+depuis `engagement_settings.inactive_hours` (24 h). Au plus `max_per_week`
+relances (2) sur 7 jours glissants, jamais deux en moins de 47 h, jamais deux
+fois le même texte de suite. Le texte « Quelqu'un t'a liké » n'est choisi que
+s'il existe un like reçu non vu (`nudge_unseen_likes`, mêmes règles que le
+badge Likes de 080) et ouvre `/(tabs)/likes` ; les autres ouvrent Rencontres
+(`/(tabs)`). Journal : `engagement_nudges` (essais `is_test`, hors quotas).
+Envoi par lots de 200 vers `send-push`, type `nudge`. Backoffice :
+Paramètres > Relances (`admin_engagement`, `admin_set_nudges`,
+`admin_send_test_nudge`). Les relances n'entrent pas dans le centre de
+notifications (068).
+
+**Objectif du jour.** À l'arrivée sur Rencontres, un bandeau (`TopToast`, ton
+`love`) propose « Swipe à droite N fois… », N = 20, ou moins si la limite
+quotidienne de likes ne permet pas 20 ; rien sous 5. Une fois par jour au plus
+(clé `zola:swipe-goal-day` dans AsyncStorage), seulement avec des cartes à
+l'écran et hors soirée.
+
 ## 6. Monétisation
 
 - **Gratuit** : chat illimité avec ses matchs, 5 DM offerts (au total), et les likes — 100/jour pour un compte vérifié, 25/jour sinon.

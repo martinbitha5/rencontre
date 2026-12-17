@@ -24,6 +24,7 @@ export const PAGE_LABELS = {
   audit: 'Journal des actions',
   economy: 'Économie',
   calls: 'Appels',
+  nudges: 'Relances',
   guide: 'Guide de modération',
 };
 
@@ -51,7 +52,7 @@ export const SECTIONS = [
   { id: 'events', label: 'Soirées', icon: I.events, pages: ['events', 'partners'] },
   { id: 'content', label: 'Contenu', icon: I.content, pages: ['blog'] },
   { id: 'mail', label: 'Courrier', icon: I.mail, pages: ['mail', 'waitlist'] },
-  { id: 'settings', label: 'Paramètres', icon: I.settings, pages: ['team', 'audit', 'economy', 'calls', 'guide'], bottom: true },
+  { id: 'settings', label: 'Paramètres', icon: I.settings, pages: ['team', 'audit', 'economy', 'calls', 'nudges', 'guide'], bottom: true },
 ];
 
 export const sectionOf = (page) => SECTIONS.find((s) => s.pages.includes(page)) || SECTIONS[0];

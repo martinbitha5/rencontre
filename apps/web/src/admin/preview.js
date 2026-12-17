@@ -272,3 +272,15 @@ PREVIEW.admin_call_quota = {
     { month: '2026-12-01', calls: 38, blocked_calls: 0, audio_minutes: 212, video_minutes: 341, units: 3170, units_agora: 3012 },
   ],
 };
+
+PREVIEW.admin_engagement = {
+  settings: { nudges_enabled: true, max_per_week: 2, inactive_hours: 24, updated_at: '2026-12-17T08:00:00Z' },
+  schedule: 'Tous les jours à 18h30 (heure de Kinshasa)',
+  sent_today: 14, sent_7d: 41, people_7d: 23, came_back_7d: 9,
+  by_variant: [
+    { variant: 'sky', title: 'Les matchs ne tombent pas du ciel…', count: 12 },
+    { variant: 'likes', title: 'Quelqu’un t’a liké 💛', count: 10 },
+    { variant: 'profiles', title: 'Des profils t’attendent 👀', count: 8 },
+  ],
+  days: [{ day: '2026-12-17', count: 14 }, { day: '2026-12-15', count: 27 }],
+};

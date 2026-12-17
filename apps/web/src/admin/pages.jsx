@@ -3,6 +3,6 @@
 export { pageDashboard } from './pages/dashboard.jsx';
 export { pageReports, pageSafety, pageVerifications, pagePhotos, Compare } from './pages/moderation.jsx';
 export { pageUsers, pageConversation, pageTesters } from './pages/members.jsx';
-export { pageEconomy, pageCalls, pageAudit, pageTeam, pageGuide } from './pages/settings.jsx';
+export { pageEconomy, pageCalls, pageNudges, pageAudit, pageTeam, pageGuide } from './pages/settings.jsx';
 export { pageWaitlist } from './pages/contacts.jsx';
 export { pagePartners } from './pages/partners.jsx';

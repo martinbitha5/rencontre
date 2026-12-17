@@ -240,6 +240,103 @@ export async function pageCalls(root) {
     h('p', { class: 'hint', text: `Chaque appel réserve ${s.block_minutes} minutes avant de sonner, puis se prolonge bloc par bloc tant qu’il reste des unités. Marge gardée de côté : ${num(s.safety_units)} unités.` }));
 }
 
+export async function pageNudges(root) {
+  const d = await rpc('admin_engagement');
+  const s = d.settings;
+  const VARIANTS = {
+    likes: 'Quelqu’un t’a liké (vrai like reçu)',
+    sky: 'Les matchs ne tombent pas du ciel…',
+    profiles: 'Des profils t’attendent',
+    one_swipe: 'Ton prochain match est à un swipe',
+    evening: 'La soirée commence',
+  };
+  const dayLabel = (x) => new Date(`${x}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+  const toggle = async () => {
+    const on = !s.nudges_enabled;
+    const v = await ask({
+      title: on ? 'Activer les relances' : 'Couper les relances',
+      text: on
+        ? 'Zola enverra de nouveau une notification de relance aux membres inactifs, chaque soir à 18h30.'
+        : 'Plus aucune notification de relance ne partira. Les notifications de messages, matchs et appels ne changent pas.',
+      confirmLabel: on ? 'Activer' : 'Couper les relances',
+      danger: !on,
+    });
+    if (!v) return;
+    try {
+      await rpc('admin_set_nudges', { p_enabled: on, p_max_per_week: null });
+      toast(on ? 'Relances activées.' : 'Relances coupées.');
+      go('nudges');
+    } catch (e) { toast(errText(e), true); }
+  };
+
+  const editFreq = async () => {
+    const v = await ask({
+      title: 'Fréquence',
+      text: 'Nombre maximum de relances par personne sur 7 jours glissants (0 à 7). Jamais deux jours de suite.',
+      confirmLabel: 'Enregistrer',
+      fields: [{ name: 'max', label: 'Relances par semaine', type: 'number', value: String(s.max_per_week) }],
+    });
+    if (!v) return;
+    try {
+      await rpc('admin_set_nudges', { p_enabled: null, p_max_per_week: Number(v.max) });
+      toast('Fréquence enregistrée.');
+      go('nudges');
+    } catch (e) { toast(errText(e), true); }
+  };
+
+  const test = async () => {
+    if (isPreview()) { toast('Aperçu : pas d’envoi.'); return; }
+    try {
+      const r = await rpc('admin_send_test_nudge');
+      if (!r.ok) { toast('Aucun téléphone enregistré pour ton compte : ouvre l’app Zola et accepte les notifications.', true); return; }
+      toast(`Envoyée sur ton téléphone : « ${r.title} »`);
+    } catch (e) { toast(errText(e), true); }
+  };
+
+  pageActions(
+    h('button', { class: 'btn ghost', type: 'button', onclick: test }, 'M’envoyer un essai'),
+    isAdminPlus() ? h('button', { class: 'btn ghost', type: 'button', onclick: editFreq }, 'Modifier la fréquence') : null,
+    isAdminPlus() ? h('button', { class: s.nudges_enabled ? 'btn danger' : 'btn', type: 'button', onclick: toggle },
+      s.nudges_enabled ? 'Couper les relances' : 'Activer les relances') : null,
+  );
+
+  root.append(
+    h('p', { class: 'eco-pause' },
+      s.nudges_enabled ? pill('Relances actives', 'green') : pill('Relances coupées', 'orange'),
+      h('span', {
+        text: s.nudges_enabled
+          ? `${d.schedule}, aux membres inactifs depuis ${s.inactive_hours} h, ${s.max_per_week} fois par semaine au plus.`
+          : 'Coupées depuis le backoffice : aucune relance ne part.',
+      })),
+    kpiStrip([
+      { label: 'Envoyées aujourd’hui', value: num(d.sent_today) },
+      { label: 'Envoyées sur 7 jours', value: num(d.sent_7d), sub: `${num(d.people_7d)} personne(s)` },
+      { label: 'Revenus dans l’app', value: num(d.came_back_7d), sub: d.people_7d ? `${Math.round((d.came_back_7d / d.people_7d) * 100)} % des relancés` : 'sur 7 jours' },
+      { label: 'Fréquence', value: `${s.max_per_week} / sem.`, sub: 'jamais deux jours de suite' },
+    ]),
+    h('div', { class: 'grid k2 eco-grid' },
+      h('div', { class: 'card' },
+        h('h2', { text: 'Textes envoyés (30 jours)' }),
+        d.by_variant.length
+          ? h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
+              h('thead', {}, h('tr', {}, h('th', {}, 'Relance'), h('th', { class: 'num' }, 'Envois'))),
+              h('tbody', {}, ...d.by_variant.map((v) => h('tr', {},
+                h('td', { 'data-l': 'Relance', text: VARIANTS[v.variant] || v.title }),
+                h('td', { 'data-l': 'Envois', class: 'num', text: num(v.count) }))))))
+          : empty('Aucune relance envoyée pour l’instant.')),
+      h('div', { class: 'card' },
+        h('h2', { text: 'Par jour (14 jours)' }),
+        d.days.length
+          ? h('div', { class: 'table-wrap' }, h('table', { class: 'st-table' },
+              h('thead', {}, h('tr', {}, h('th', {}, 'Jour'), h('th', { class: 'num' }, 'Envois'))),
+              h('tbody', {}, ...d.days.map((x) => h('tr', {},
+                h('td', { 'data-l': 'Jour', text: dayLabel(x.day) }),
+                h('td', { 'data-l': 'Envois', class: 'num', text: num(x.count) }))))))
+          : empty('Rien pour l’instant.'))),
+    h('p', { class: 'hint', text: 'Toucher la relance ouvre Rencontres. La relance « Quelqu’un t’a liké » n’est envoyée que si la personne a vraiment un like reçu non vu, et ouvre l’onglet Likes.' }));
+}
+
 export async function pageAudit(root) {
   const data = await rpc('admin_list_audit', { p_limit: 200, p_offset: 0, p_action: null });
   const tone = (action) => (action.includes('ban') || action.includes('deleted') || action.includes('csae') ? 'red'

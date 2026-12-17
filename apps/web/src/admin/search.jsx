@@ -34,6 +34,7 @@ export const SEARCH = {
   guide: { placeholder: 'Chercher dans le guide', items: '.doc > p, .doc li, .doc tbody tr' },
   economy: { placeholder: 'Chercher un réglage ou une opération' },
   calls: { placeholder: 'Chercher un mois' },
+  nudges: { placeholder: 'Chercher' },
 };
 
 const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
