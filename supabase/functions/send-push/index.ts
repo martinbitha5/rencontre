@@ -7,7 +7,8 @@
 // migration 055), la photo retirée par la modération (migration 063) et la
 // décision de vérification du profil (migration 067) et les notifications
 // du centre de notifications de l'app (type notice, migration 068), les
-// appels entrants et manqués (incoming_call, call_missed, migration 110),
+// appels entrants et manqués (incoming_call, call_missed, migration 110 ;
+// appel Android natif et call_cancel, migration 114),
 // les relances de Zola (nudge, migration 113), envoyées par lots.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -45,11 +46,11 @@ function sameSecret(a: string, b: string): boolean {
 
 interface PushMessage {
   to: string;
-  title: string;
-  body: string;
-  sound: 'default';
+  title?: string;
+  body?: string;
+  sound?: 'default';
   priority: 'high';
-  channelId: 'default';
+  channelId?: 'default';
   data: Record<string, string>;
   // Durée de vie côté Expo/APNs/FCM, en secondes : une sonnerie d'appel qui
   // arriverait après la fin de l'appel n'a plus de sens.
@@ -63,6 +64,35 @@ function push(
   data: Record<string, string>,
 ): PushMessage {
   return { to, title, body, sound: 'default', priority: 'high', channelId: 'default', data };
+}
+
+// Message de données sans titre ni texte : Android le remet à l'app sans rien
+// afficher, l'app réveillée affiche elle-même l'appel (migration 114).
+function dataOnly(to: string, data: Record<string, string>, ttl: number): PushMessage {
+  return { to, priority: 'high', data, ttl };
+}
+
+// Jetons de l'appelé, séparés selon que l'app sait afficher un appel Android
+// (android_calls, build 20 et suivants) ou non.
+async function callTokensFor(userId: string): Promise<{ native: string[]; legacy: string[] }> {
+  const { data } = await supabase
+    .from('push_tokens')
+    .select('token, android_calls')
+    .eq('user_id', userId);
+  const rows = (data ?? []) as { token: string; android_calls: boolean | null }[];
+  return {
+    native: rows.filter((r) => r.android_calls).map((r) => r.token),
+    legacy: rows.filter((r) => !r.android_calls).map((r) => r.token),
+  };
+}
+
+async function declineToken(callId: string): Promise<string> {
+  const { data } = await supabase
+    .from('call_secrets')
+    .select('decline_token')
+    .eq('call_id', callId)
+    .maybeSingle();
+  return data?.decline_token ?? '';
 }
 
 async function tokensFor(userId: string): Promise<string[]> {
@@ -220,34 +250,77 @@ Deno.serve(async (req: Request) => {
         ...make(tokensB, user_a, nameA, photoA),
       ]);
     } else if (payload.type === 'incoming_call' || payload.type === 'call_missed') {
-      // Appels (migration 110). La sonnerie vit 45 s, comme l'appel ; le lien
-      // ouvre l'écran d'appel, qui relit l'état et se ferme si l'appel est
-      // déjà terminé. L'appel manqué ouvre la discussion.
+      // Appels (migrations 110 et 114). La sonnerie vit 45 s, comme l'appel.
+      //
+      // Téléphones Android à jour (android_calls) : message de données
+      // silencieux, l'app affiche l'appel avec la sonnerie du téléphone,
+      // l'écran plein et Répondre / Refuser. À l'appel manqué, call_cancel
+      // arrête cette sonnerie, puis la notification « manqué » habituelle.
+      //
+      // Les autres : la notification d'avant, dont le lien ouvre l'écran
+      // d'appel (qui relit l'état et se ferme si l'appel est déjà terminé).
+      // L'appel manqué ouvre la discussion.
       const { call_id, match_id, caller_id, callee_id, video } = payload;
-      const [tokens, name, photo] = await Promise.all([
-        tokensFor(callee_id),
+      const incoming = payload.type === 'incoming_call';
+      const [tokens, name, photo, secret] = await Promise.all([
+        callTokensFor(callee_id),
         displayName(caller_id),
         firstPhoto(caller_id),
+        incoming ? declineToken(call_id) : Promise.resolve(''),
       ]);
-      if (!tokens.length) return new Response('ok');
-      const kind = video ? 'vidéo' : 'audio';
-      const incoming = payload.type === 'incoming_call';
-      await sendAll(
-        tokens.map((to) => ({
-          ...push(
-            to,
-            incoming ? `Appel ${kind} de ${name}` : `Appel ${kind} manqué`,
-            incoming ? 'Touche pour répondre' : `${name} a essayé de t'appeler`,
-            {
-              type: payload.type,
+      if (!tokens.native.length && !tokens.legacy.length) return new Response('ok');
+      const isVideo = String(video) === 'true';
+      const kind = isVideo ? 'vidéo' : 'audio';
+      const messages: PushMessage[] = [];
+      if (incoming) {
+        // Sans jeton de refus, l'app ne pourrait pas refuser depuis la
+        // notification : on retombe sur l'ancienne notification.
+        const native = secret ? tokens.native : [];
+        const legacy = secret ? tokens.legacy : [...tokens.native, ...tokens.legacy];
+        native.forEach((to) =>
+          messages.push(
+            dataOnly(
+              to,
+              {
+                type: 'incoming_call',
+                call_id,
+                match_id,
+                caller_name: name,
+                caller_photo: photo,
+                video: isVideo ? 'true' : 'false',
+                decline_token: secret,
+              },
+              45,
+            ),
+          ),
+        );
+        legacy.forEach((to) =>
+          messages.push({
+            ...push(to, `Appel ${kind} de ${name}`, 'Touche pour répondre', {
+              type: 'incoming_call',
               call_id,
               match_id,
-              url: incoming ? `/call/${call_id}` : chatUrl(match_id, caller_id, name, photo),
-            },
+              url: `/call/${call_id}`,
+            }),
+            ttl: 45,
+          }),
+        );
+      } else {
+        tokens.native.forEach((to) =>
+          messages.push(dataOnly(to, { type: 'call_cancel', call_id }, 60)),
+        );
+        [...tokens.native, ...tokens.legacy].forEach((to) =>
+          messages.push(
+            push(to, `Appel ${kind} manqué`, `${name} a essayé de t'appeler`, {
+              type: 'call_missed',
+              call_id,
+              match_id,
+              url: chatUrl(match_id, caller_id, name, photo),
+            }),
           ),
-          ...(incoming ? { ttl: 45 } : {}),
-        })),
-      );
+        );
+      }
+      await sendAll(messages);
     } else if (payload.type === 'incognito_ending') {
       // Trigger profiles_incognito_expiry (migration 055) : l'abonnement
       // Incognito se termine dans moins de 3 jours. Le lien ouvre le Profil,

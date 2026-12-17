@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import type { NotificationResponse } from 'expo-notifications';
+import { registerCallTask } from '@/services/callTask';
 import { supabase } from '@/services/supabase';
 import { cacheSet } from '@/utils/cache';
 import { IS_EXPO_GO } from '@/utils/expoGo';
@@ -46,10 +47,15 @@ function getNotifications(): NotificationsModule | null {
         // l'annonce dans son propre bandeau (onPushReceived), pas de doublon.
         // Appel entrant app ouverte : l'écran d'appel s'ouvre déjà de lui-même
         // (IncomingCallListener), la bannière ferait doublon.
+        // Message de données sans titre (appel Android, call_cancel) : rien à
+        // afficher, sinon une bannière vide apparaîtrait.
+        const content = notification.request.content;
         const handledInApp =
+          (!content.title && !content.body) ||
           data?.type === 'verification_approved' ||
           data?.type === 'verification_rejected' ||
-          data?.type === 'incoming_call';
+          data?.type === 'incoming_call' ||
+          data?.type === 'call_cancel';
         const muted =
           handledInApp ||
           (data?.type === 'message' &&
@@ -138,9 +144,17 @@ export async function registerForPushNotifications(): Promise<void> {
     const userId = sessionData.session?.user.id;
     if (!userId || !token) return;
 
-    await supabase
-      .from('push_tokens')
-      .upsert({ user_id: userId, token, updated_at: new Date().toISOString() });
+    // Android : si la tâche des appels est branchée, le serveur peut envoyer
+    // l'appel entrant en message silencieux que l'app affiche comme un vrai
+    // appel (migration 114). Sinon, il garde l'ancienne notification.
+    const androidCalls = Platform.OS === 'android' && (await registerCallTask());
+
+    await supabase.from('push_tokens').upsert({
+      user_id: userId,
+      token,
+      updated_at: new Date().toISOString(),
+      android_calls: androidCalls,
+    });
   } catch {
     // jamais bloquant
   }

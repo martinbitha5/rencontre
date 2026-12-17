@@ -265,6 +265,32 @@ jamais compté au tarif Full HD.
   (`admin_set_calls_enabled`, rôle admin) ; changer le quota et la marge
   (`admin_set_call_quota`, propriétaire). Chaque action va au journal.
 
+### Appel entrant Android natif (migration 114, 17/12/2026)
+
+Avant, un appel entrant n'était qu'une notification en haut de l'écran. Sur
+Android, à partir du build 20 :
+
+- **Appelé, app fermée ou en arrière-plan** : `send-push` envoie un message de
+  données silencieux aux jetons `push_tokens.android_calls = true`. La tâche
+  `zola-incoming-call` (`src/services/callTask.ts`, importée en tête de
+  `index.ts`, le nouveau point d'entrée) le reçoit même app tuée et appelle le
+  module natif local `modules/zola-call` (Kotlin) : canal « Appels » avec la
+  sonnerie du téléphone en boucle, style d'appel Android, plein écran sur
+  l'écran verrouillé, Répondre (`zola://call/<id>?answer=1`) et Refuser.
+  Refuser passe par `decline_call_with_token()` avec le jeton de l'appel
+  (`call_secrets`, créé par trigger), sans ouvrir l'app. Quand l'appelant
+  raccroche, `call_cancel` arrête la sonnerie.
+- **Appelé, écran d'appel ouvert** : sonnerie du téléphone (muette en mode
+  silencieux ou vibreur) + vibration.
+- **Appelant** : tonalité de retour « tuuu… tuuu… » (`ToneGenerator`, flux
+  d'appel vocal, suit écouteur ou haut-parleur), tonalité « occupé » si refus
+  ou pas de réponse.
+- Les anciens builds (`android_calls = false`) et iOS gardent la notification
+  d'avant. iOS (CallKit, push VoIP) reste à faire.
+- Android 14+ : le plein écran demande l'autorisation `USE_FULL_SCREEN_INTENT`,
+  à déclarer dans la Play Console (usage « appels »). Sans elle, l'appel
+  s'affiche en bannière qui sonne.
+
 ### Relances et objectif du jour (migration 113, 17/12/2026)
 
 **Relances push.** `pg_cron` (activé par 113, c'est la seule tâche planifiée

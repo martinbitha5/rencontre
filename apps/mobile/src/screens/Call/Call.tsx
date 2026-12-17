@@ -44,6 +44,7 @@ import { restAudioSession } from '@/utils/audioSession';
 import { haptic } from '@/utils/haptics';
 import { safeBack } from '@/utils/safeBack';
 import { loadAgora } from './agora';
+import { ZolaCall } from '../../../modules/zola-call';
 
 
 const FINAL: CallStatus[] = ['declined', 'missed', 'ended'];
@@ -70,11 +71,25 @@ function endLabel(status: CallStatus, mineIsCaller: boolean): string {
 
 export default function CallScreen() {
   useKeepAwake();
-  const params = useLocalSearchParams<{ callId: string }>();
+  const params = useLocalSearchParams<{ callId: string; answer?: string }>();
   const callId = typeof params.callId === 'string' ? params.callId : '';
+  // Bouton « Répondre » de la notification d'appel Android : on décroche dès
+  // que l'appel est chargé.
+  const answerOnOpen = params.answer === '1';
   // Ouvert par la notification : l'écoute des appels entrants ne le rouvre pas.
+  // L'écran prend le relais de la notification d'appel Android (sa sonnerie
+  // s'arrête, l'écran sonne lui-même) et s'affiche par-dessus l'écran
+  // verrouillé le temps de l'appel.
   useEffect(() => {
-    if (callId) markCallOpened(callId);
+    if (!callId) return;
+    markCallOpened(callId);
+    ZolaCall.cancelIncomingCall(callId);
+    ZolaCall.setShowOnLockScreen(true);
+    return () => {
+      ZolaCall.setShowOnLockScreen(false);
+      ZolaCall.stopRingtone();
+      ZolaCall.stopRingback();
+    };
   }, [callId]);
   const router = useRouter();
   const { session } = useAuth();
@@ -120,6 +135,8 @@ export default function CallScreen() {
   // Coupe le moteur Agora (canal, caméra, micro) et rend la session audio.
   const teardown = useCallback(() => {
     Vibration.cancel();
+    ZolaCall.stopRingtone();
+    ZolaCall.stopRingback();
     if (silentTimerRef.current) {
       clearTimeout(silentTimerRef.current);
       silentTimerRef.current = null;
@@ -144,6 +161,13 @@ export default function CallScreen() {
       finishedRef.current = true;
       teardown();
       const c = callRef.current;
+      // Tonalité de fin : « occupé » chez l'appelant refusé ou sans réponse,
+      // un bip quand une conversation se termine.
+      if (c && c.caller_id === myId && (status === 'declined' || status === 'missed')) {
+        ZolaCall.playEndTone(true);
+      } else if (status === 'ended' && connectedAtRef.current) {
+        ZolaCall.playEndTone(false);
+      }
       if (c) {
         const at = connectedAtRef.current;
         const secs = at ? Math.round((Date.now() - at) / 1000) : 0;
@@ -206,6 +230,7 @@ export default function CallScreen() {
             setConnectedAt((at) => at ?? Date.now());
             setPhase('connected');
             Vibration.cancel();
+            ZolaCall.stopRingback();
           },
           onUserOffline: (_conn, uid) => {
             if (uid !== creds.peer_uid) return;
@@ -350,10 +375,16 @@ export default function CallScreen() {
     }
   }, [call, myId, join]);
 
-  // Sonnerie : vibration côté appelé, délai maximal des deux côtés.
+  // Sonnerie : sonnerie du téléphone et vibration côté appelé, tonalité de
+  // retour (« tuuu… tuuu… ») côté appelant, délai maximal des deux côtés.
   useEffect(() => {
     if (!call || call.status !== 'ringing') return;
-    if (call.callee_id === myId) Vibration.vibrate(RING_PATTERN, true);
+    if (call.callee_id === myId) {
+      Vibration.vibrate(RING_PATTERN, true);
+      ZolaCall.startRingtone();
+    } else if (call.caller_id === myId) {
+      ZolaCall.startRingback();
+    }
     const left = new Date(call.created_at).getTime() + RING_SECONDS * 1000 - Date.now();
     const t = setTimeout(
       () => {
@@ -365,6 +396,8 @@ export default function CallScreen() {
     return () => {
       clearTimeout(t);
       Vibration.cancel();
+      ZolaCall.stopRingtone();
+      ZolaCall.stopRingback();
     };
   }, [call, myId, finish]);
 
@@ -396,6 +429,7 @@ export default function CallScreen() {
     if (!call) return;
     haptic.success();
     Vibration.cancel();
+    ZolaCall.stopRingtone();
     setPhase('connecting');
     const res = await answerCall(call.id, true);
     track('call_answered', { video: call.video, accepted: true });
@@ -410,10 +444,25 @@ export default function CallScreen() {
   const decline = useCallback(async () => {
     if (!call) return;
     haptic.impact();
+    ZolaCall.stopRingtone();
     track('call_answered', { video: call.video, accepted: false });
     await answerCall(call.id, false);
     finish('declined');
   }, [call, finish]);
+
+  // Ouvert par « Répondre » : on décroche une seule fois, dès que l'appel
+  // qui sonne est chargé.
+  const autoAnsweredRef = useRef(false);
+  useEffect(() => {
+    if (!answerOnOpen || autoAnsweredRef.current) return;
+    if (!call || call.callee_id !== myId || call.status !== 'ringing') return;
+    // Décroché différé d'un tour : l'écran finit de s'afficher d'abord.
+    const t = setTimeout(() => {
+      autoAnsweredRef.current = true;
+      accept();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [answerOnOpen, call, myId, accept]);
 
   const toggleMic = () => {
     const next = !micOn;
