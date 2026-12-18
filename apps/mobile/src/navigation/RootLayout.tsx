@@ -34,6 +34,7 @@ import { LiveSync } from '@/components/LiveSync';
 import { IncomingCallListener } from '@/components/IncomingCallListener';
 import { LockScreen } from '@/components/LockScreen';
 import { showToast, TopToastHost } from '@/components/TopToast';
+import { MatchCelebrationHost } from '@/components/MatchCelebration';
 import { cacheGet, cacheSet } from '@/utils/cache';
 import { colors, isDark, isIOS } from '@/theme';
 import { IS_EXPO_GO } from '@/utils/expoGo';
@@ -338,6 +339,8 @@ export default function RootLayout() {
             {/* Appel entrant : ouvre l'écran d'appel, app ouverte ou rouverte
                 pendant la sonnerie (voir components/IncomingCallListener). */}
             <IncomingCallListener />
+            {/* « C'est un match ! » plein écran (components/MatchCelebration). */}
+            <MatchCelebrationHost />
             <TopToastHost />
             {/* Nouvelle version sur le store : mise à jour obligatoire, par-dessus
                 toute l'app, connexion comprise (voir components/UpdatePrompt). */}

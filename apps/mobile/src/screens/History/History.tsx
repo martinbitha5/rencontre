@@ -26,6 +26,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { styles } from './History.styles';
 import { safeBack } from '@/utils/safeBack';
 import { Photo } from '@/components/Photo';
+import { showMatch } from '@/components/MatchCelebration';
 
 // Historique des profils passés : on peut se raviser et liker (le rewind,
 // payant en pièces depuis la migration 106, avec confirmation avant, et
@@ -151,7 +152,13 @@ export default function History() {
       setDetail(null);
       setPassed((prev) => prev.filter((p) => p.user_id !== profile.user_id));
       if (result.status === 'match') {
-        Alert.alert("C'est un match !", `${profile.display_name} et toi pouvez discuter.`);
+        showMatch({
+          matchId: result.match_id,
+          otherUserId: profile.user_id,
+          name: profile.display_name,
+          photoPath: profile.photos?.[0]?.path ?? null,
+          delayMs: 350,
+        });
         return;
       }
       Alert.alert('Like envoyé', `Si ${profile.display_name} te like aussi, c'est un match.`);

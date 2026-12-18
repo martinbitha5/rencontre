@@ -34,6 +34,7 @@ import { FingerprintDraw } from '@/components/ZolaLogo';
 import { PressableScale } from '@/components/motion';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
 import { showToast } from '@/components/TopToast';
+import { showMatch } from '@/components/MatchCelebration';
 import { SwipeDeck, type SwipeDeckHandle } from './SwipeDeck';
 import { Button, Centered } from '@/components/ui';
 import { Mascot } from '@/components/mascot';
@@ -94,7 +95,6 @@ export default function Discover() {
   const [limitReached, setLimitReached] = useState<number | null>(null);
   // Texte de la fenêtre « limite atteinte » : 25 likes non vérifié, 100 vérifié.
   const limitMessage = likeLimitMessage(likeQuota, limitReached ?? likeQuota.limit);
-  const [matchedName, setMatchedName] = useState<string | null>(null);
   // Nom du profil qui t'avait liké et que tu viens de passer. Purement
   // informatif : aucune action proposée, le profil reste dans l'historique.
   const [missedLiker, setMissedLiker] = useState<string | null>(null);
@@ -424,8 +424,15 @@ export default function Discover() {
         if (result.status === 'already_liked') return;
         if (liked) consumeLike();
         if (result.status === 'match') {
-          haptic.success();
-          setMatchedName(profile.display_name);
+          // L'écran de match dit déjà tout : l'explication du premier like
+          // n'a pas à s'afficher par-dessus.
+          setLikeExplainer(null);
+          showMatch({
+            matchId: result.match_id,
+            otherUserId: profile.user_id,
+            name: profile.display_name,
+            photoPath: profile.photos?.[0]?.path ?? null,
+          });
         } else if (!liked && likerIds.current.has(profile.user_id)) {
           // Averti seulement une fois le passage enregistré côté serveur : sur
           // un échec réseau la carte revient dans le paquet, il n'y a alors
@@ -935,33 +942,6 @@ export default function Discover() {
         </View>
       </Modal>
 
-      {/* Modal : c'est un match */}
-      <Modal
-        visible={matchedName !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMatchedName(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={[styles.modalIcon, styles.modalIconLove]}>
-              <Ionicons name="heart" size={30} color="#ffffff" />
-            </View>
-            <Text style={styles.matchTitle}>{"C'est un match !"}</Text>
-            <Text style={styles.matchText}>
-              {matchedName} et toi vous êtes likés mutuellement.
-            </Text>
-            <Button
-              title="Envoyer un message"
-              onPress={() => {
-                setMatchedName(null);
-                router.push('/(tabs)/matches');
-              }}
-            />
-            <Button title="Continuer à découvrir" variant="ghost" onPress={() => setMatchedName(null)} />
-          </View>
-        </View>
-      </Modal>
 
       {/* Modal : tu viens de passer quelqu'un qui t'avait liké. Informative,
           sans bouton de rattrapage : le profil reste dans l'historique, joignable

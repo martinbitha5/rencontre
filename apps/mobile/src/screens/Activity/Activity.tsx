@@ -60,6 +60,10 @@ import {
   type ViewableProfile,
 } from '@/types';
 import { Photo } from '@/components/Photo';
+import { showMatch } from '@/components/MatchCelebration';
+
+// Fermeture de la fiche profil (Modal) avant l'écran de match.
+const DETAIL_CLOSE_MS = 350;
 
 // L'onglet Activité regroupe tout ce qui bouge autour
 // de ton profil : les demandes de message reçues, tes favoris, et les likes.
@@ -609,22 +613,13 @@ export default function Activity() {
       setLikers((prev) => prev.filter((l) => l.user_id !== liker.user_id));
       // Match créé : le profil sort aussi des favoris, la conversation prend le relais.
       setFavorites((prev) => prev.filter((f) => f.user_id !== liker.user_id));
-      Alert.alert("C'est un match !", `${liker.display_name} et toi pouvez discuter.`, [
-        {
-          text: 'Envoyer un message',
-          onPress: () =>
-            router.push({
-              pathname: '/chat/[matchId]',
-              params: {
-                matchId: result.match_id,
-                name: liker.display_name,
-                otherUserId: liker.user_id,
-                photoPath: liker.photos?.[0]?.path ?? '',
-              },
-            }),
-        },
-        { text: 'Plus tard', style: 'cancel' },
-      ]);
+      showMatch({
+        matchId: result.match_id,
+        otherUserId: liker.user_id,
+        name: liker.display_name,
+        photoPath: liker.photos?.[0]?.path ?? null,
+        delayMs: DETAIL_CLOSE_MS,
+      });
     } catch {
       Alert.alert('Erreur', "Impossible de liker ce profil pour l'instant.");
     } finally {
@@ -649,7 +644,13 @@ export default function Activity() {
       setFavorites((prev) => prev.filter((f) => f.user_id !== profile.user_id));
       if (result.status === 'match') {
         setLikers((prev) => prev.filter((l) => l.user_id !== profile.user_id));
-        Alert.alert("C'est un match !", `${profile.display_name} et toi pouvez discuter.`);
+        showMatch({
+          matchId: result.match_id,
+          otherUserId: profile.user_id,
+          name: profile.display_name,
+          photoPath: profile.photos?.[0]?.path ?? null,
+          delayMs: DETAIL_CLOSE_MS,
+        });
       } else {
         Alert.alert('Like envoyé', `Si ${profile.display_name} te like aussi, c'est un match.`);
       }
