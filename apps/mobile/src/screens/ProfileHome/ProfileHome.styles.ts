@@ -45,7 +45,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  topBadgeText: { color: '#ffffff', fontSize: 10, fontWeight: '800' },
+  topBadgeText: { color: colors.textOnPrimary, fontSize: 10, fontWeight: '800' },
 
   // Identité.
   identity: {
@@ -69,12 +69,12 @@ export const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 2,
     alignSelf: 'center',
-    backgroundColor: isDark ? colors.primary : INK,
+    backgroundColor: colors.primary,
     borderRadius: 14,
     paddingHorizontal: 11,
     paddingVertical: 4,
   },
-  percentText: { fontSize: 14, fontWeight: '800', color: '#ffffff', fontVariant: ['tabular-nums'] },
+  percentText: { fontSize: 14, fontWeight: '800', color: colors.textOnPrimary, fontVariant: ['tabular-nums'] },
   identityText: { flex: 1, minWidth: 0, gap: 10 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   nameCompact: { fontSize: 23, letterSpacing: -0.3 },
@@ -148,7 +148,7 @@ export const styles = StyleSheet.create({
   },
   tabOn: { backgroundColor: colors.primary },
   tabText: { fontSize: 16, fontWeight: '800', color: colors.text },
-  tabTextOn: { color: '#ffffff' },
+  tabTextOn: { color: colors.textOnPrimary },
 
   // Zone grise des cartes.
   panel: {
@@ -201,14 +201,14 @@ export const styles = StyleSheet.create({
     width: 240,
     height: 240,
     borderRadius: 120,
-    backgroundColor: colors.primary,
-    opacity: 0.35,
+    backgroundColor: '#ffffff',
+    opacity: 0.06,
   },
   featureKicker: {
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 2,
-    color: '#ff8fb5',
+    color: 'rgba(255, 255, 255, 0.7)',
     textAlign: 'center',
   },
   featureTitle: {

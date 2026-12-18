@@ -399,7 +399,7 @@ export default function ProfileHome() {
                     <Ionicons
                       name={t === 'atouts' ? 'sparkles' : 'shield-checkmark'}
                       size={17}
-                      color={on ? '#ffffff' : colors.primary}
+                      color={on ? colors.textOnPrimary : colors.primary}
                     />
                     <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
                       {t === 'atouts' ? 'Mes atouts' : 'Sécurité'}

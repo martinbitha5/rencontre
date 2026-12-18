@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, radius, spacing } from '@/theme';
+import { colors, noPhotoBg, radius, spacing } from '@/theme';
 
 export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
@@ -36,7 +36,7 @@ export const styles = StyleSheet.create({
   },
   avatar: { width: 56, height: 56, borderRadius: 28 },
   avatarFallback: {
-    backgroundColor: colors.primary,
+    backgroundColor: noPhotoBg,
     alignItems: 'center',
     justifyContent: 'center',
   },

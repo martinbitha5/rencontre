@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, radius, shadows, spacing } from '@/theme';
+import { brandRose, colors, radius, shadows, spacing } from '@/theme';
 
 export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
@@ -42,6 +42,9 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Seul rappel du rose de la marque hors du logo (18/12/2026) : le cœur du
+  // like et du match, un petit moment de couleur dans l'app noir et blanc.
+  modalIconLove: { backgroundColor: brandRose },
   eventName: { color: colors.primaryDeep, fontSize: 14, fontWeight: '800' },
   eventHint: { color: colors.textMuted, fontSize: 12, marginTop: 1 },
   eventAction: { color: colors.primary, fontSize: 12, fontWeight: '800' },

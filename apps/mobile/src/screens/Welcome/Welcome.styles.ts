@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { brandSurface, colors, onDark, onLight, radius, spacing } from '@/theme';
+import { brandSurface, onDark, onLight, radius, spacing } from '@/theme';
 
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: brandSurface },
@@ -24,13 +24,12 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnLime: { backgroundColor: colors.accent },
-  btnFill: { borderRadius: 999 },
-  btnLimeText: { fontSize: 16, fontWeight: '700', color: colors.textOnAccent },
-  // Bouton blanc posé sur la vidéo : son encre reste sombre dans les deux
-  // thèmes, sans quoi le libellé disparaissait en mode sombre.
-  btnWhite: { backgroundColor: '#fff' },
-  btnWhiteText: { fontSize: 16, fontWeight: '700', color: onLight.ink },
+  // Posés sur la vidéo, fixes dans les deux thèmes : « Connexion » en
+  // pilule blanche à l'encre sombre, « Créer un compte » en contour blanc.
+  btnLime: { backgroundColor: '#ffffff' },
+  btnLimeText: { fontSize: 16, fontWeight: '700', color: onLight.ink },
+  btnWhite: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#ffffff' },
+  btnWhiteText: { fontSize: 16, fontWeight: '700', color: '#ffffff' },
   legal: {
     color: 'rgba(255,255,255,.65)',
     fontSize: 12,

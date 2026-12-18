@@ -145,7 +145,7 @@ export default function Team() {
                         <Text style={styles.ctaText} numberOfLines={1}>
                           Voir l’offre
                         </Text>
-                        <Ionicons name="chevron-forward" size={16} color="#fff" />
+                        <Ionicons name="chevron-forward" size={16} color={colors.textOnPrimary} />
                       </Pressable>
                     ) : item.cta_label && item.cta_url ? (
                       <Pressable
@@ -160,7 +160,7 @@ export default function Team() {
                         <Ionicons
                           name={item.cta_url.startsWith('/') ? 'chevron-forward' : 'open-outline'}
                           size={16}
-                          color="#fff"
+                          color={colors.textOnPrimary}
                         />
                       </Pressable>
                     ) : null}
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     backgroundColor: colors.primary,
   },
-  ctaText: { fontSize: 15, fontWeight: '700', color: '#fff', flexShrink: 1 },
+  ctaText: { fontSize: 15, fontWeight: '700', color: colors.textOnPrimary, flexShrink: 1 },
   until: { fontSize: 12, color: colors.textMuted, marginTop: 6 },
   offerImage: {
     width: 220,

@@ -40,6 +40,6 @@ export const styles = StyleSheet.create({
   hl: {
     color: colors.primaryDeep,
     fontWeight: '700',
-    backgroundColor: isDark ? 'rgba(253,38,122,0.25)' : '#ffe1ea',
+    backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : '#e7e9ee',
   },
 });

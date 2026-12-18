@@ -213,10 +213,10 @@ function VoiceBubble({
   useEffect(() => {
     prefetchVoice(path);
   }, [path]);
-  // Bulle envoyée violet pastel, bulle reçue gris clair : le texte est
+  // Bulle envoyée gris soutenu, bulle reçue gris clair : le texte est
   // sombre sur les deux, l'onde aussi.
   const fg = colors.text;
-  const dim = mine ? (isDark ? 'rgba(255,255,255,0.35)' : 'rgba(36,38,42,0.28)') : 'rgba(127,110,125,0.45)';
+  const dim = mine ? (isDark ? 'rgba(255,255,255,0.35)' : 'rgba(36,38,42,0.28)') : 'rgba(101,106,120,0.45)';
 
   // La note vocale met la musique de la personne en pause le temps de
   // jouer, puis la lui rend : focus pris avant play(), rendu dès que la
@@ -300,7 +300,7 @@ function VoiceBubble({
         <Ionicons
           name={status.playing ? 'pause' : 'play'}
           size={16}
-          color={mine ? colors.accent : '#ffffff'}
+          color={mine ? colors.text : colors.textOnAccent}
           style={!status.playing && { marginLeft: 2 }}
         />
       </View>

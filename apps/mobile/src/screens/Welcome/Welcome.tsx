@@ -7,7 +7,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ZolaMark } from '@/components/ZolaLogo';
-import { brandRamp, colors, flame } from '@/theme';
+import { brandRamp } from '@/theme';
 import { preloadWelcomeVideo, WELCOME_VIDEO } from '@/utils/welcomeVideo';
 import { styles } from './Welcome.styles';
 
@@ -95,7 +95,7 @@ export default function Welcome() {
           {/* Marque posée directement sur la vidéo, sans pastille : la vidéo
               reste visible à travers les interstices de l'empreinte. */}
           <View style={styles.logo}>
-            <ZolaMark size={72} color={colors.textOnAccent} strokeWidth={2} />
+            <ZolaMark size={72} color="#ffffff" strokeWidth={2} />
           </View>
           <Text style={styles.title}>ZOLA</Text>
           <Text style={styles.tagline}>
@@ -108,14 +108,6 @@ export default function Welcome() {
             style={({ pressed }) => [styles.btn, styles.btnLime, pressed && { opacity: 0.85 }]}
             onPress={() => router.push({ pathname: '/(auth)/methods', params: { mode: 'signin' } })}
           >
-            {/* Dégradé flamme des boutons du site. */}
-            <LinearGradient
-              pointerEvents="none"
-              colors={flame}
-              start={{ x: 0, y: 1 }}
-              end={{ x: 1, y: 0 }}
-              style={[StyleSheet.absoluteFill, styles.btnFill]}
-            />
             <Text style={styles.btnLimeText}>Connexion</Text>
           </Pressable>
           <Pressable

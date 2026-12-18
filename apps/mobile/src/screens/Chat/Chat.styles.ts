@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, isDark, radius, shadows, spacing } from '@/theme';
+import { colors, isDark, noPhotoBg, radius, shadows, spacing } from '@/theme';
 
 export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
@@ -33,7 +33,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  jumpBadgeText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
+  jumpBadgeText: { color: colors.textOnAccent, fontSize: 11, fontWeight: '800' },
   // Cible tactile minimale des commandes du bandeau : 44 points, la taille
   // recommandée par les deux plateformes.
   // Appel audio, appel vidéo et menu, serrés à droite de l'en-tête.
@@ -46,7 +46,7 @@ export const styles = StyleSheet.create({
   },
   headerAvatar: { width: 40, height: 40, borderRadius: 20 },
   headerAvatarFallback: {
-    backgroundColor: colors.primary,
+    backgroundColor: noPhotoBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -303,9 +303,10 @@ export const styles = StyleSheet.create({
   msgColMine: { alignItems: 'flex-end', maxWidth: '76%' },
   msgColTheirs: { alignItems: 'flex-start', maxWidth: '76%' },
   bubble: { paddingHorizontal: 14, paddingVertical: 9 },
-  // Bulle envoyée : violet pastel, texte sombre (comme sur la maquette).
-  bubbleMine: { backgroundColor: isDark ? '#4a3c6e' : '#e6dcfa' },
-  // Bulle reçue pleine, sans contour : un gris rosé en clair, un voile en sombre.
+  // Bulle envoyée : gris plus soutenu que la bulle reçue, texte sombre
+  // (noir et blanc, 18/12/2026 ; avant, violet pastel).
+  bubbleMine: { backgroundColor: isDark ? 'rgba(255,255,255,0.22)' : '#e2e3e8' },
+  // Bulle reçue pleine, sans contour : un gris clair, un voile en sombre.
   bubbleTheirs: { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : '#f2f2f4' },
   // Bulle « écrit… » : trois points dans une bulle reçue arrondie.
   typingRow: { marginTop: 6, marginBottom: 4 },
@@ -406,7 +407,7 @@ export const styles = StyleSheet.create({
   // ---- Note vocale ----
   voiceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2 },
   voicePlay: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  voicePlayMine: { backgroundColor: '#ffffff' },
+  voicePlayMine: { backgroundColor: colors.background },
   voicePlayTheirs: { backgroundColor: colors.accent },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 26 },
   waveBar: { width: 3, borderRadius: 1.5 },
@@ -468,7 +469,7 @@ export const styles = StyleSheet.create({
     alignItems: 'flex-end',
     minHeight: 42,
     borderRadius: 21,
-    backgroundColor: isDark ? 'rgba(255, 225, 234,0.10)' : '#f0f1f4',
+    backgroundColor: isDark ? 'rgba(255, 255, 255, 0.10)' : '#f0f1f4',
     paddingLeft: 16,
     paddingRight: 6,
   },

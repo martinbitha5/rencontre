@@ -164,6 +164,13 @@ export const onDark = {
 // l'initiale en blanc translucide dans les deux thèmes.
 export const noPhotoBg = '#2a2b30';
 
+// Pastille des interrupteurs : posée sur le rail plein (encre), elle prend la
+// couleur du texte sur encre, sinon elle disparaissait sur le rail blanc du
+// thème sombre. Rail vide : blanc, comme avant.
+export function switchThumb(on: boolean): string {
+  return on ? colors.textOnPrimary : '#ffffff';
+}
+
 // Fond de marque plein : la seule surface qui se donne entièrement à la
 // couleur — l'écran de choix du mode de connexion, et le repli derrière la
 // vidéo d'accueil si elle ne charge pas. Contrairement à `primary`, elle

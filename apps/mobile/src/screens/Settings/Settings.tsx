@@ -19,7 +19,7 @@ import {
   setThemePref,
   type ThemePref,
 } from '@/utils/themePreference';
-import { colors } from '@/theme';
+import { colors, switchThumb } from '@/theme';
 import { readThemePrefSync } from '@/utils/themeStore';
 import { styles } from './Settings.styles';
 import { setDataSaverMode, useDataSaver, type DataSaverMode } from '@/utils/dataSaver';
@@ -243,7 +243,7 @@ export default function Settings() {
             value={!!profile?.incognito}
             onValueChange={toggleIncognito}
             trackColor={{ true: colors.primary, false: colors.border }}
-            thumbColor="#ffffff"
+            thumbColor={switchThumb(!!profile?.incognito)}
           />
         </View>
         <Row label="Confidentialité" onPress={() => router.push('/privacy')} />

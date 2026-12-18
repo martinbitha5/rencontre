@@ -662,7 +662,7 @@ function ProgressRow({
           ]}
         >
           {state === 'done' && <Ionicons name="checkmark" size={16} color="#ffffff" />}
-          {state === 'current' && <Ionicons name="time" size={15} color="#ffffff" />}
+          {state === 'current' && <Ionicons name="time" size={15} color={colors.textOnAccent} />}
         </View>
         {!last && (
           <View style={[styles.progressLine, state === 'done' && styles.progressLineDone]} />

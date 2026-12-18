@@ -119,7 +119,7 @@ export default function Offer() {
                 <Ionicons
                   name={offer.cta_url.startsWith('/') ? 'arrow-forward' : 'open-outline'}
                   size={18}
-                  color="#fff"
+                  color={colors.textOnPrimary}
                 />
               </Pressable>
             </View>
@@ -176,5 +176,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     backgroundColor: colors.primary,
   },
-  ctaText: { fontSize: 17, fontWeight: '700', color: '#fff', flexShrink: 1 },
+  ctaText: { fontSize: 17, fontWeight: '700', color: colors.textOnPrimary, flexShrink: 1 },
 });

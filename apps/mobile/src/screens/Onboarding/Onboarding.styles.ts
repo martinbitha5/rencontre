@@ -170,7 +170,7 @@ export const styles = StyleSheet.create({
     elevation: 2,
   },
   // La case à remplir maintenant : pastille rose, l'oeil va droit dessus.
-  photoPlusNext: { backgroundColor: colors.text },
+  photoPlusNext: { backgroundColor: colors.primary },
   mainTag: {
     position: 'absolute',
     left: 10,
@@ -178,12 +178,12 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.text,
+    backgroundColor: colors.primary,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  mainTagText: { fontSize: 12, fontWeight: '800', color: colors.background },
+  mainTagText: { fontSize: 12, fontWeight: '800', color: colors.textOnPrimary },
   photoRemove: {
     position: 'absolute',
     top: 10,

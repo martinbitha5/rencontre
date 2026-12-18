@@ -99,7 +99,7 @@ object CallNotifications {
     val text = if (options.video) "Appel vidéo entrant · Zola" else "Appel audio entrant · Zola"
     val builder = NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(android.R.drawable.sym_call_incoming)
-      .setColor(0xFFFD267A.toInt())
+      .setColor(0xFF101113.toInt())
       .setContentTitle(name)
       .setContentText(text)
       .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -123,7 +123,7 @@ object CallNotifications {
       // Style d'appel refusé par le système : simples boutons.
       NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(android.R.drawable.sym_call_incoming)
-        .setColor(0xFFFD267A.toInt())
+        .setColor(0xFF101113.toInt())
         .setContentTitle(name)
         .setContentText(text)
         .setPriority(NotificationCompat.PRIORITY_MAX)

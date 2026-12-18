@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { brandSurface, colors, onLight, radius, spacing } from '@/theme';
+import { brandSurface, onLight, radius, spacing } from '@/theme';
 
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: brandSurface },
@@ -7,7 +7,7 @@ export const styles = StyleSheet.create({
   backBtn: { alignSelf: 'flex-start', padding: 2 },
   hero: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: spacing.md },
   logo: { marginBottom: spacing.lg },
-  title: { color: colors.textOnPrimary, fontSize: 30, fontWeight: '800' },
+  title: { color: '#ffffff', fontSize: 30, fontWeight: '800' },
   tagline: {
     color: 'rgba(255,255,255,.92)',
     fontSize: 15,
@@ -31,7 +31,12 @@ export const styles = StyleSheet.create({
   btnWhiteText: { fontSize: 16, fontWeight: '700', color: onLight.ink },
   btnBlack: { backgroundColor: '#000' },
   btnBlackText: { fontSize: 16, fontWeight: '700', color: '#fff' },
-  btnLime: { backgroundColor: colors.accent },
-  btnFill: { borderRadius: 999 },
-  btnLimeText: { fontSize: 16, fontWeight: '700', color: colors.textOnAccent },
+  // Bouton e-mail : pilule noire posée sur la photo, liseré clair pour s'en
+  // détacher. Fixe dans les deux thèmes (la photo reste sombre).
+  btnLime: {
+    backgroundColor: onLight.ink,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  btnLimeText: { fontSize: 16, fontWeight: '700', color: '#ffffff' },
 });

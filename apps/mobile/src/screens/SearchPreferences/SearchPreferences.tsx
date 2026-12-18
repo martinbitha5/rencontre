@@ -28,23 +28,23 @@ import {
 } from '@/profileOptions';
 import { countryName, useCitiesOf, useMyCities } from '@/utils/countries';
 import { takeCityChoice } from '@/utils/citySearchBridge';
-import { colors, spacing } from '@/theme';
+import { colors, spacing, switchThumb } from '@/theme';
 import { styles } from './SearchPreferences.styles';
 import { notifyFeedFiltersChanged } from '@/utils/feedSignal';
 
 type TriState = 'oui' | 'non' | null;
 
-// Le corail doux des toggles : assez teinté pour se lire activé, assez clair
-// pour rester léger.
-const TOGGLE_PINK = '#fd267a';
+// Interrupteurs à l'encre du thème (noir et blanc, 18/12/2026).
+const TOGGLE_ON = colors.primary;
 
-// Une icône par intention, posée dans la carte de sélection.
+// Une icône par intention, posée dans la carte de sélection : toutes à
+// l'encre du texte depuis le passage en noir et blanc.
 const GOAL_COLORS: Record<string, string> = {
-  relation_serieuse: '#fd267a',
-  mariage: '#e6175f',
-  amitie: '#3B7D75',
-  rien_de_serieux: '#ff6036',
-  je_me_laisse_surprendre: '#C7963C',
+  relation_serieuse: colors.text,
+  mariage: colors.text,
+  amitie: colors.text,
+  rien_de_serieux: colors.text,
+  je_me_laisse_surprendre: colors.text,
 };
 const GOAL_ICONS: Record<string, { name: keyof typeof Ionicons.glyphMap; color: string }> =
   Object.fromEntries(
@@ -345,8 +345,8 @@ export default function SearchPreferences() {
             <Switch
               value={wholeCountry}
               onValueChange={setWholeCountry}
-              trackColor={{ true: TOGGLE_PINK, false: colors.border }}
-              thumbColor="#ffffff"
+              trackColor={{ true: TOGGLE_ON, false: colors.border }}
+              thumbColor={switchThumb(wholeCountry)}
             />
           </View>
 
@@ -365,8 +365,8 @@ export default function SearchPreferences() {
             <Switch
               value={dmStrict}
               onValueChange={setDmStrict}
-              trackColor={{ true: TOGGLE_PINK, false: colors.border }}
-              thumbColor="#ffffff"
+              trackColor={{ true: TOGGLE_ON, false: colors.border }}
+              thumbColor={switchThumb(dmStrict)}
             />
           </View>
         </View>
@@ -401,8 +401,8 @@ export default function SearchPreferences() {
             <Switch
               value={verifiedOnly}
               onValueChange={setVerifiedOnly}
-              trackColor={{ true: TOGGLE_PINK, false: colors.border }}
-              thumbColor="#ffffff"
+              trackColor={{ true: TOGGLE_ON, false: colors.border }}
+              thumbColor={switchThumb(verifiedOnly)}
             />
           </View>
         </View>
@@ -474,8 +474,8 @@ export default function SearchPreferences() {
             <Switch
               value={onlineOnly}
               onValueChange={setOnlineOnly}
-              trackColor={{ true: TOGGLE_PINK, false: colors.border }}
-              thumbColor="#ffffff"
+              trackColor={{ true: TOGGLE_ON, false: colors.border }}
+              thumbColor={switchThumb(onlineOnly)}
             />
           </View>
         </View>

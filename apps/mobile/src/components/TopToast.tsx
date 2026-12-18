@@ -62,10 +62,11 @@ export function hideToast(key?: string) {
 // Pastille colorée à gauche : la couleur dit la nature du message d'un coup
 // d'oeil, l'icône le confirme.
 const TONES: Record<ToastTone, { bg: string; icon: keyof typeof Ionicons.glyphMap; ink: string }> = {
-  info: { bg: '#ffe1ea', icon: 'notifications', ink: '#e6175f' },
-  // Encouragement (objectif du jour dans Rencontres).
+  info: { bg: '#f0f1f4', icon: 'notifications', ink: '#101113' },
+  // Encouragement (objectif du jour dans Rencontres) : garde le rose de la
+  // marque, comme le cœur du match (seuls rappels hors du logo).
   love: { bg: '#e6175f', icon: 'heart', ink: '#ffffff' },
-  pending: { bg: '#ffe1ea', icon: 'time-outline', ink: '#e6175f' },
+  pending: { bg: '#f0f1f4', icon: 'time-outline', ink: '#101113' },
   success: { bg: '#16a34a', icon: 'checkmark', ink: '#ffffff' },
   error: { bg: '#dc2626', icon: 'alert', ink: '#ffffff' },
   offline: { bg: '#24262a', icon: 'cloud-offline-outline', ink: '#ffffff' },

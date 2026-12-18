@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ZolaMark } from '@/components/ZolaLogo';
 import { ErrorText } from '@/components/ui';
 import { useAuth } from '@/providers/auth';
-import { colors, flame, onLight, photoScrim } from '@/theme';
+import { onLight, photoScrim } from '@/theme';
 import { styles } from './AuthMethods.styles';
 import { safeBack } from '@/utils/safeBack';
 
@@ -72,7 +72,7 @@ export default function AuthMethods() {
       />
       <SafeAreaView style={styles.safe}>
         <Pressable onPress={() => safeBack(router, '/(auth)/welcome')} hitSlop={10} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={26} color={colors.textOnPrimary} />
+          <Ionicons name="chevron-back" size={26} color="#ffffff" />
         </Pressable>
 
         <View style={styles.hero}>
@@ -81,7 +81,7 @@ export default function AuthMethods() {
               Le bloc tient dans le tiers haut, au-dessus de la tête du
               portrait ; le centre de l'écran est laissé au visage. */}
           <View style={styles.logo}>
-            <ZolaMark size={64} color={colors.textOnAccent} strokeWidth={2} />
+            <ZolaMark size={64} color="#ffffff" strokeWidth={2} />
           </View>
           <Text style={styles.title}>{isSignup ? 'Créer un compte' : 'Connexion'}</Text>
           <Text style={styles.tagline}>
@@ -121,18 +121,10 @@ export default function AuthMethods() {
               router.push(isSignup ? '/(auth)/sign-up' : '/(auth)/sign-in')
             }
           >
-            {/* Dégradé flamme des boutons du site. */}
-            <LinearGradient
-              pointerEvents="none"
-              colors={flame}
-              start={{ x: 0, y: 1 }}
-              end={{ x: 1, y: 0 }}
-              style={[StyleSheet.absoluteFill, styles.btnFill]}
-            />
             <Ionicons
               name="mail-outline"
               size={20}
-              color={colors.textOnAccent}
+              color="#ffffff"
               style={styles.btnIcon}
             />
             <Text style={styles.btnLimeText}>{`${verb} avec un e-mail`}</Text>

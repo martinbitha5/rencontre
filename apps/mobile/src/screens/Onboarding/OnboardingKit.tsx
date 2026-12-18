@@ -14,11 +14,6 @@ import { PressableScale, useSelectedBackground, useToggleProgress } from '@/comp
 import { haptic } from '@/utils/haptics';
 import { colors, motion, spacing } from '@/theme';
 
-// Onboarding en noir et blanc (18/12/2026, « trop rose ») : l'encre du texte
-// remplit ce qui est choisi et les boutons, le fond de l'écran sert d'encre
-// posée dessus. Les deux s'inversent d'eux-mêmes en thème sombre.
-const INK = colors.text;
-const ON_INK = colors.background;
 
 // Kit de l'onboarding. Une question par écran, sur fond clair : un grand
 // titre, une ligne d'explication, des réponses en lignes pleine largeur, et
@@ -80,7 +75,7 @@ export function OnboardingHeader({
 export function StepBadge({ icon }: { icon: keyof typeof Ionicons.glyphMap }) {
   return (
     <View style={kb.badge}>
-      <Ionicons name={icon} size={24} color={INK} />
+      <Ionicons name={icon} size={24} color={colors.primary} />
     </View>
   );
 }
@@ -130,10 +125,10 @@ export function GradientButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={ON_INK} />
+        <ActivityIndicator color={colors.textOnPrimary} />
       ) : (
         <>
-          {icon !== null && <Ionicons name={icon} size={18} color={ON_INK} />}
+          {icon !== null && <Ionicons name={icon} size={18} color={colors.textOnPrimary} />}
           <Text style={kg.text}>{title}</Text>
         </>
       )}
@@ -165,8 +160,8 @@ function Mark({ on, multi }: { on: boolean; multi?: boolean }) {
   const shell = useAnimatedStyle(() => {
     const t = Math.min(Math.max(p.value, 0), 1);
     return {
-      borderColor: INK,
-      backgroundColor: interpolateColor(t, [0, 1], ['transparent', INK]),
+      borderColor: colors.primary,
+      backgroundColor: interpolateColor(t, [0, 1], ['transparent', colors.primary]),
     };
   });
   const inner = useAnimatedStyle(() => ({
@@ -177,7 +172,7 @@ function Mark({ on, multi }: { on: boolean; multi?: boolean }) {
     <Animated.View style={[multi ? km.box : km.ring, shell]}>
       <Animated.View style={inner}>
         {multi ? (
-          <Ionicons name="checkmark" size={15} color={ON_INK} />
+          <Ionicons name="checkmark" size={15} color={colors.textOnPrimary} />
         ) : (
           <View style={km.dot} />
         )}
@@ -263,12 +258,12 @@ export function PersonTile({
       >
         <View style={[kp.card, selected && kp.cardOn]}>
           <View style={[kp.iconWrap, selected && kp.iconWrapOn]}>
-            <Ionicons name={icon} size={38} color={selected ? ON_INK : INK} />
+            <Ionicons name={icon} size={38} color={selected ? colors.textOnPrimary : colors.primary} />
           </View>
           <Text style={[kp.label, selected && kp.labelOn]}>{label}</Text>
           {selected && (
             <View style={kp.check}>
-              <Ionicons name="checkmark" size={14} color={ON_INK} />
+              <Ionicons name="checkmark" size={14} color={colors.textOnPrimary} />
             </View>
           )}
         </View>
@@ -294,8 +289,8 @@ export function ChoiceTile({
   const fill = useAnimatedStyle(() => {
     const t = Math.min(Math.max(p.value, 0), 1);
     return {
-      backgroundColor: interpolateColor(t, [0, 1], ['transparent', INK]),
-      borderColor: INK,
+      backgroundColor: interpolateColor(t, [0, 1], ['transparent', colors.primary]),
+      borderColor: colors.primary,
     };
   });
   return (
@@ -330,7 +325,7 @@ export function BounceChip({
   active?: boolean;
   onPress: () => void;
 }) {
-  const bg = useSelectedBackground(!!active, colors.surface, INK);
+  const bg = useSelectedBackground(!!active, colors.surface, colors.primary);
   return (
     <PressableScale
       onPress={() => {
@@ -346,14 +341,14 @@ export function BounceChip({
           <MaterialCommunityIcons
             name={icon}
             size={17}
-            color={active ? ON_INK : INK}
+            color={active ? colors.textOnPrimary : colors.primary}
           />
         )}
         <Text style={[kc.text, active && kc.textOn]}>{label}</Text>
         <Ionicons
           name={active ? 'checkmark' : 'add'}
           size={16}
-          color={active ? ON_INK : INK}
+          color={active ? colors.textOnPrimary : colors.primary}
         />
       </Animated.View>
     </PressableScale>
@@ -490,14 +485,14 @@ const kg = StyleSheet.create({
   btn: {
     height: 54,
     borderRadius: 27,
-    backgroundColor: INK,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   btnOff: { opacity: 0.4 },
-  text: { fontSize: 16, fontWeight: '700', color: ON_INK },
+  text: { fontSize: 16, fontWeight: '700', color: colors.textOnPrimary },
   skip: { alignSelf: 'center', paddingVertical: 10, marginBottom: 4 },
   skipText: { fontSize: 15, fontWeight: '600', color: colors.text },
 });
@@ -516,7 +511,7 @@ const km = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: ON_INK,
+    backgroundColor: colors.textOnPrimary,
   },
   box: {
     width: 22,
@@ -543,7 +538,7 @@ const ko = StyleSheet.create({
     paddingVertical: 12,
   },
   rowTall: { paddingVertical: 16 },
-  rowOn: { borderColor: INK },
+  rowOn: { borderColor: colors.primary },
   icon: { width: 24 },
   // Drapeau : un peu plus grand qu'une icône, centré sur la même colonne.
   emoji: { width: 32, fontSize: 26, lineHeight: 32, textAlign: 'center' },
@@ -567,7 +562,7 @@ const kp = StyleSheet.create({
     minHeight: 150,
     backgroundColor: colors.surface,
   },
-  cardOn: { borderColor: INK, backgroundColor: colors.background },
+  cardOn: { borderColor: colors.primary, backgroundColor: colors.background },
   iconWrap: {
     width: 68,
     height: 68,
@@ -576,9 +571,9 @@ const kp = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.background,
   },
-  iconWrapOn: { backgroundColor: INK },
+  iconWrapOn: { backgroundColor: colors.primary },
   label: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  labelOn: { color: INK },
+  labelOn: { color: colors.primary },
   check: {
     position: 'absolute',
     top: 10,
@@ -588,7 +583,7 @@ const kp = StyleSheet.create({
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: INK,
+    backgroundColor: colors.primary,
   },
 });
 
@@ -603,7 +598,7 @@ const kt = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   label: { fontSize: 15, fontWeight: '700', color: colors.text },
-  labelOn: { color: ON_INK },
+  labelOn: { color: colors.textOnPrimary },
 });
 
 const kc = StyleSheet.create({
@@ -618,7 +613,7 @@ const kc = StyleSheet.create({
   },
   emoji: { fontSize: 15 },
   text: { fontSize: 14, fontWeight: '600', color: colors.text },
-  textOn: { color: ON_INK, fontWeight: '700' },
+  textOn: { color: colors.textOnPrimary, fontWeight: '700' },
 });
 
 const kf = StyleSheet.create({

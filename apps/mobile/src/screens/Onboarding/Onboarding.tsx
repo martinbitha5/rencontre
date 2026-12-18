@@ -1002,7 +1002,7 @@ export default function Onboarding() {
                               />
                               {i === 0 && (
                                 <View style={styles.mainTag}>
-                                  <Ionicons name="star" size={11} color={colors.background} />
+                                  <Ionicons name="star" size={11} color={colors.textOnPrimary} />
                                   <Text style={styles.mainTagText}>Principale</Text>
                                 </View>
                               )}
@@ -1040,7 +1040,7 @@ export default function Onboarding() {
                                   <Ionicons
                                     name="add"
                                     size={20}
-                                    color={isNext ? colors.background : onLight.ink}
+                                    color={isNext ? colors.textOnPrimary : onLight.ink}
                                   />
                                 </View>
                               </>

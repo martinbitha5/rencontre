@@ -923,8 +923,8 @@ export default function Discover() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <View style={styles.modalIcon}>
-              <Ionicons name="heart" size={30} color={colors.textOnAccent} />
+            <View style={[styles.modalIcon, styles.modalIconLove]}>
+              <Ionicons name="heart" size={30} color="#ffffff" />
             </View>
             <Text style={styles.matchTitle}>{likeExplainer} te plaît !</Text>
             <Text style={styles.matchText}>
@@ -944,8 +944,8 @@ export default function Discover() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <View style={styles.modalIcon}>
-              <Ionicons name="heart" size={30} color={colors.textOnAccent} />
+            <View style={[styles.modalIcon, styles.modalIconLove]}>
+              <Ionicons name="heart" size={30} color="#ffffff" />
             </View>
             <Text style={styles.matchTitle}>{"C'est un match !"}</Text>
             <Text style={styles.matchText}>

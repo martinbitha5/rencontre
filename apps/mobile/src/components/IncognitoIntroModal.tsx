@@ -29,7 +29,7 @@ import { PAYMENTS_ENABLED } from '@/config/features';
 import { INCOGNITO_KEEPS, INCOGNITO_PERKS } from '@/config/incognito';
 import { photoUrl } from '@/services/api';
 import { haptic } from '@/utils/haptics';
-import { colors, flame } from '@/theme';
+import { colors, flame, isDark } from '@/theme';
 
 // Introduction du mode Incognito : un écran entier, aux couleurs du site
 // (fond blanc voilé de rose en haut, cartes claires, rose et dégradé flamme). Il s'ouvre
@@ -110,7 +110,7 @@ export function IncognitoIntroModal({
         />
         {/* Filigrane d'empreinte, la signature de la marque, en haut à droite. */}
         <View style={styles.watermark} pointerEvents="none">
-          <ZolaMark size={360} color="rgba(253, 38, 122, 0.035)" strokeWidth={1.6} />
+          <ZolaMark size={360} color={isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(16, 17, 19, 0.035)'} strokeWidth={1.6} />
         </View>
 
         <View

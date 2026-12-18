@@ -23,7 +23,7 @@ import {
   isAnalyticsAvailable,
   setAnalyticsEnabled,
 } from '@/services/analytics';
-import { colors } from '@/theme';
+import { colors, switchThumb } from '@/theme';
 import { haptic } from '@/utils/haptics';
 import { styles } from './Privacy.styles';
 import { Photo } from '@/components/Photo';
@@ -334,7 +334,7 @@ function ToggleRow({
           value={value}
           onValueChange={onChange}
           trackColor={{ true: colors.primary, false: colors.border }}
-          thumbColor="#ffffff"
+          thumbColor={switchThumb(value)}
           accessibilityLabel={title}
         />
       )}
