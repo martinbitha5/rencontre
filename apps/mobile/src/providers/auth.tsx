@@ -238,18 +238,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           loadProfile(s);
           return;
         }
-        // Démarrage à froid sans compte complet connu sur ce téléphone :
-        // inscription laissée en plan, session d'un essai précédent, ou profil
-        // illisible faute de réseau. L'app ne saute pas d'elle-même dans
-        // l'onboarding : après l'intro, l'accueil laisse choisir entre créer
-        // un compte et se connecter (se reconnecter reprend l'inscription là
-        // où elle en était).
+        // Démarrage à froid sans compte complet connu sur ce téléphone.
+        // Inscription laissée en plan (e-mail déjà confirmé, profil pas fini) :
+        // depuis le 18/12/2026, la session est GARDÉE et la navigation renvoie
+        // droit dans l'onboarding, au prénom, tant qu'il n'est pas terminé.
+        // Avant, la session était coupée et la personne devait se reconnecter
+        // ou se réinscrire à chaque ouverture.
         const fresh = offline ? null : await loadProfile(s);
-        if (!fresh?.is_onboarded) {
-          // On ne coupe la session que pour un compte réellement pas fini. Un
-          // profil illisible (réseau) n'efface rien : la session reste stockée
-          // et la prochaine ouverture avec du réseau la reprendra.
-          if (fresh) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        if (!fresh) {
+          // Profil illisible (réseau) : rien n'est effacé, la session reste
+          // stockée et la prochaine ouverture avec du réseau la reprendra.
+          // On ne l'ouvre pas ici, sinon un compte complet dont le téléphone
+          // n'a pas de copie atterrirait dans l'onboarding.
           setProfile(null);
           setLoading(false);
           return;
@@ -268,7 +268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // mémoire reste bon. Relire la base ici ferait repartir une requête à
       // chaque rafraîchissement automatique de session.
       if (event === 'TOKEN_REFRESHED') {
-        // Ne réveille pas une session écartée au démarrage (compte pas fini,
+        // Ne réveille pas une session écartée au démarrage (profil illisible,
         // voir plus haut) : seule une session déjà ouverte est mise à jour.
         if (!sessionRef.current) return;
         setSession(s);

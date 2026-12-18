@@ -315,7 +315,7 @@ function profileSaveError(e: unknown): string {
 }
 
 export default function Onboarding() {
-  const { refreshProfile } = useAuth();
+  const { refreshProfile, signOut } = useAuth();
   const [stepIndex, setStepIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   // Prénom : le clavier s'ouvre une fois l'écran posé et l'intro terminée,
@@ -605,7 +605,19 @@ export default function Onboarding() {
     if (stepIndex > 0) {
       setError(null);
       goTo(stepIndex - 1);
+      return;
     }
+    // Premier écran : l'inscription reprend ici à chaque ouverture tant
+    // qu'elle n'est pas finie. Le retour est la seule sortie, pour changer de
+    // compte (mauvaise adresse, compte d'un proche...).
+    Alert.alert(
+      'Changer de compte ?',
+      'Ton inscription est gardée : en te reconnectant avec cette adresse, tu la reprendras ici.',
+      [
+        { text: 'Continuer mon inscription', style: 'cancel' },
+        { text: 'Changer de compte', style: 'destructive', onPress: () => signOut() },
+      ],
+    );
   };
 
   // Ajout d'une photo : chaque issue a désormais son message, plus aucune
