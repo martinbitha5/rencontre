@@ -245,6 +245,17 @@ vidéo HD 4, vidéo Full HD 9, par minute **et par participant**. L'app plafonne
 la vidéo à 640 x 360 (`VIDEO_ENCODER` dans `Call.tsx`) : un appel vidéo n'est
 jamais compté au tarif Full HD.
 
+**Fluidité des appels (18/12/2026).** La vidéo passe de 15 à 24 images par
+seconde : le tarif dépend de la taille de l'image, pas de la cadence, donc
+même coût. Mode Agora « appel à deux » (`setVideoScenario(ApplicationScenario1v1)`)
+et `degradationPreference: MaintainFramerate` : sur réseau faible, l'image perd
+en netteté mais reste fluide. Pendant l'appel, un bandeau « Ta connexion est
+faible » (ou celle de l'autre) s'affiche après deux relevés Agora à « Bad »
+ou pire, avec un raccourci « Couper ma caméra ». L'événement d'analyse
+`call_finished` porte la qualité mesurée : type de réseau, pire note, secondes
+en réseau faible, perte de paquets maximale, temps de réponse moyen, taux de
+gel du son et de l'image.
+
 - **Comptabilité serveur**, jamais celle du téléphone : `call_usage` (une ligne
   par appel : sonnerie, conversation, unités, réservation) et
   `call_usage_months` (un compteur par mois UTC ; le mois suivant ouvre une

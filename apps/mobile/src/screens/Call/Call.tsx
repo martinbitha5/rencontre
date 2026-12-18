@@ -56,8 +56,50 @@ const CLOSE_AFTER_MS = 1400;
 const SILENT_RING_MIN_MS = 12_000;
 const SILENT_RING_SPREAD_MS = 8_000;
 // Vidéo plafonnée en HD (640 x 360) : chaque minute vidéo est décomptée au
-// tarif HD d'Agora (4 unités par participant), jamais au tarif Full HD.
-const VIDEO_ENCODER = { dimensions: { width: 640, height: 360 }, frameRate: 15, bitrate: 0 };
+// tarif HD d'Agora (4 unités par participant), jamais au tarif Full HD. Le
+// tarif dépend de la taille de l'image reçue, pas du nombre d'images par
+// seconde : 24 i/s (au lieu de 15 jusqu'au 18/12/2026) rend l'image fluide
+// pour le même prix. Quand le réseau faiblit, Agora baisse la netteté et
+// garde la cadence (degradationPreference posé au démarrage, l'énum vient
+// du module natif chargé à la demande).
+const VIDEO_ENCODER = { dimensions: { width: 640, height: 360 }, frameRate: 24, bitrate: 0 };
+// Réseau jugé faible à partir de la note Agora « Bad » (4 sur 6), deux
+// relevés de suite (un relevé toutes les 2 s) pour ne pas clignoter ; il
+// redevient correct dès un relevé à « Poor » (3) ou mieux.
+const WEAK_QUALITY = 4;
+const WEAK_STREAK = 2;
+const NETWORK_NAMES: Record<number, string> = {
+  [-1]: 'unknown',
+  0: 'disconnected',
+  1: 'lan',
+  2: 'wifi',
+  3: '2g',
+  4: '3g',
+  5: '4g',
+  6: '5g',
+};
+
+// Relevés de qualité cumulés pendant l'appel, envoyés avec call_finished.
+type QualityLog = {
+  network: string;
+  worst: number;
+  weakTicks: number;
+  maxLoss: number;
+  rttSum: number;
+  rttCount: number;
+  audioFrozen: number;
+  videoFrozen: number;
+};
+const emptyQuality = (): QualityLog => ({
+  network: 'unknown',
+  worst: 0,
+  weakTicks: 0,
+  maxLoss: 0,
+  rttSum: 0,
+  rttCount: 0,
+  audioFrozen: 0,
+  videoFrozen: 0,
+});
 // Vibration de l'appel entrant, répétée tant que ça sonne.
 const RING_PATTERN = [0, 900, 1100];
 
@@ -107,6 +149,8 @@ export default function CallScreen() {
   const [connectedAt, setConnectedAt] = useState<number | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [joined, setJoined] = useState(false);
+  // Qui a une connexion faible en ce moment : moi, l'autre, ou personne.
+  const [weakNet, setWeakNet] = useState<'me' | 'peer' | null>(null);
 
   const engineRef = useRef<IRtcEngine | null>(null);
   const finishedRef = useRef(false);
@@ -116,6 +160,7 @@ export default function CallScreen() {
   const silentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const callRef = useRef<Call | null>(null);
   const connectedAtRef = useRef<number | null>(null);
+  const qualityRef = useRef<QualityLog>(emptyQuality());
   useEffect(() => {
     callRef.current = call;
   }, [call]);
@@ -171,7 +216,21 @@ export default function CallScreen() {
       if (c) {
         const at = connectedAtRef.current;
         const secs = at ? Math.round((Date.now() - at) / 1000) : 0;
-        track('call_finished', { video: c.video, status, seconds: secs });
+        const q = qualityRef.current;
+        track('call_finished', {
+          video: c.video,
+          status,
+          seconds: secs,
+          ...(secs > 0 && {
+            network: q.network,
+            worst_quality: q.worst,
+            weak_seconds: q.weakTicks * 2,
+            max_loss_pct: q.maxLoss,
+            avg_rtt_ms: q.rttCount ? Math.round(q.rttSum / q.rttCount) : 0,
+            audio_frozen_pct: q.audioFrozen,
+            video_frozen_pct: c.video ? q.videoFrozen : 0,
+          }),
+        });
       }
       setEndText(endLabel(status, !!c && c.caller_id === myId));
       setPhase('ended');
@@ -222,8 +281,48 @@ export default function CallScreen() {
           appId: creds.app_id,
           channelProfile: agora.ChannelProfileType.ChannelProfileCommunication,
         });
+        qualityRef.current = emptyQuality();
+        // Séries de relevés faibles, pour moi (uid 0) et pour l'autre.
+        const streak = { me: 0, peer: 0 };
         engine.registerEventHandler({
           onJoinChannelSuccess: () => setJoined(true),
+          onNetworkQuality: (_conn, uid, tx, rx) => {
+            const isMe = uid === 0;
+            if (!isMe && uid !== creds.peer_uid) return;
+            const worst = Math.max(tx, rx);
+            // 0 = pas encore mesuré, 6 = coupé : géré par l'état de connexion.
+            if (worst === agora.QualityType.QualityUnknown || worst >= agora.QualityType.QualityDown) return;
+            const q = qualityRef.current;
+            if (connectedAtRef.current) {
+              q.worst = Math.max(q.worst, worst);
+              if (isMe && worst >= WEAK_QUALITY) q.weakTicks += 1;
+            }
+            const key = isMe ? 'me' : 'peer';
+            streak[key] = worst >= WEAK_QUALITY ? streak[key] + 1 : 0;
+            const meWeak = streak.me >= WEAK_STREAK;
+            const peerWeak = streak.peer >= WEAK_STREAK;
+            setWeakNet(meWeak ? 'me' : peerWeak ? 'peer' : null);
+          },
+          onRtcStats: (_conn, stats) => {
+            if (!connectedAtRef.current) return;
+            const q = qualityRef.current;
+            q.maxLoss = Math.max(q.maxLoss, stats.txPacketLossRate ?? 0, stats.rxPacketLossRate ?? 0);
+            if (stats.gatewayRtt) {
+              q.rttSum += stats.gatewayRtt;
+              q.rttCount += 1;
+            }
+          },
+          // Taux de gel cumulés depuis l'arrivée de l'autre : le dernier
+          // relevé vaut pour tout l'appel.
+          onRemoteAudioStats: (_conn, stats) => {
+            if (stats.uid === creds.peer_uid) qualityRef.current.audioFrozen = stats.frozenRate ?? 0;
+          },
+          onRemoteVideoStats: (_conn, stats) => {
+            if (stats.uid === creds.peer_uid) qualityRef.current.videoFrozen = stats.frozenRate ?? 0;
+          },
+          onNetworkTypeChanged: (_conn, type) => {
+            qualityRef.current.network = NETWORK_NAMES[type] ?? 'unknown';
+          },
           onUserJoined: (_conn, uid) => {
             if (uid !== creds.peer_uid) return;
             setRemoteUid(uid);
@@ -265,7 +364,14 @@ export default function CallScreen() {
         });
         if (c.video) {
           engine.enableVideo();
-          engine.setVideoEncoderConfiguration(VIDEO_ENCODER);
+          // Réglages Agora pour l'appel vidéo à deux : délai réduit, meilleure
+          // tenue sur réseau faible et sur téléphones modestes. À poser avant
+          // de rejoindre le canal.
+          engine.setVideoScenario(agora.VideoApplicationScenarioType.ApplicationScenario1v1);
+          engine.setVideoEncoderConfiguration({
+            ...VIDEO_ENCODER,
+            degradationPreference: agora.DegradationPreference.MaintainFramerate,
+          });
           engine.startPreview();
         } else {
           engine.disableVideo();
@@ -545,6 +651,22 @@ export default function CallScreen() {
           {phase === 'connected' && video && !remoteVideoOn && (
             <Text style={styles.hint}>Caméra coupée</Text>
           )}
+          {phase === 'connected' && weakNet && (
+            <View style={styles.weak} accessibilityLiveRegion="polite">
+              <Ionicons name="cellular-outline" size={15} color="#fff" />
+              <Text style={styles.weakText}>
+                {weakNet === 'me'
+                  ? 'Ta connexion est faible'
+                  : `La connexion de ${peer.name ?? 'ton correspondant'} est faible`}
+              </Text>
+              {/* Couper sa caméra libère du débit : le son passe mieux. */}
+              {weakNet === 'me' && video && camOn && (
+                <Pressable onPress={toggleCam} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.weakAction}>Couper ma caméra</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
         </View>
 
         {showLocalPip && RtcSurfaceView && (
@@ -669,6 +791,20 @@ const styles = StyleSheet.create({
     textShadowRadius: 6,
   },
   hint: { color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 8 },
+  weak: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  weakText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  weakAction: { color: '#fff', fontSize: 14, fontWeight: '800', textDecorationLine: 'underline' },
   pip: {
     position: 'absolute',
     right: 16,
