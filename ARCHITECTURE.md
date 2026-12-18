@@ -48,6 +48,17 @@
 | Mesure d'audience | **PostHog** (région UE, projet 390252) | Entonnoirs, rétention, plantages. Voir §8 pour les règles de confidentialité |
 | Landing | **HTML/CSS statique** sur **Vercel** | 1 page, la solution la plus simple et la plus rapide qui existe |
 
+**Couleurs de l'app (18/12/2026) : noir et blanc.** Tout vient de
+`apps/mobile/src/theme.ts`. Les jetons `primary`, `accent`, `selected` et
+`flame` portent l'encre : noir en thème clair, blanc en thème sombre, avec
+`textOnPrimary` / `textOnAccent` qui s'inversent. Le rose `#fd267a` ne vit plus
+que dans `brandRose` / `brandFlame` : l'animation du logo (`IntroSplash`,
+`AppLoading`), l'écran de lancement et l'icône (`app.json`), le cœur des
+fenêtres « like » et « match », le toast d'encouragement. Sur une surface qui
+reste sombre (vidéo, photo, alerte noire), utiliser `onDark.fill` /
+`onDark.onFill`, jamais `colors.primary`. Ne pas écrire `#ffffff` en dur sur un
+fond `primary` : il disparaît en thème sombre.
+
 ---
 
 ## 3. Structure de fichiers (monorepo)
