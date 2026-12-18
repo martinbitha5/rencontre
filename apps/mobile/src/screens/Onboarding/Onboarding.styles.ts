@@ -30,7 +30,7 @@ export const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
-    color: colors.primary,
+    color: colors.textMuted,
   },
   titleAfterEyebrow: { marginTop: 0 },
 
@@ -47,7 +47,7 @@ export const styles = StyleSheet.create({
   recapLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   recapText: { flex: 1, fontSize: 14, color: colors.textMuted, lineHeight: 20 },
   recapStrong: { color: colors.text, fontWeight: '700' },
-  recapEdit: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  recapEdit: { fontSize: 14, fontWeight: '700', color: colors.text, textDecorationLine: 'underline' },
 
   body: { paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.sm },
   cardStack: { gap: spacing.sm },
@@ -133,7 +133,7 @@ export const styles = StyleSheet.create({
   },
   note: { fontSize: 13, color: colors.textMuted, lineHeight: 18, marginTop: spacing.xs },
   changeCity: { alignSelf: 'center', paddingVertical: spacing.sm, marginTop: spacing.xs },
-  changeCityText: { fontSize: 15, fontWeight: '700', color: colors.primary, textDecorationLine: 'underline' },
+  changeCityText: { fontSize: 15, fontWeight: '700', color: colors.text, textDecorationLine: 'underline' },
 
   // Photos : grandes cases deux par ligne.
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: spacing.xs },
@@ -170,7 +170,7 @@ export const styles = StyleSheet.create({
     elevation: 2,
   },
   // La case à remplir maintenant : pastille rose, l'oeil va droit dessus.
-  photoPlusNext: { backgroundColor: colors.primary },
+  photoPlusNext: { backgroundColor: colors.text },
   mainTag: {
     position: 'absolute',
     left: 10,
@@ -178,12 +178,12 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.text,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  mainTagText: { fontSize: 12, fontWeight: '800', color: '#ffffff' },
+  mainTagText: { fontSize: 12, fontWeight: '800', color: colors.background },
   photoRemove: {
     position: 'absolute',
     top: 10,

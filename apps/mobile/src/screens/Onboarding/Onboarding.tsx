@@ -811,7 +811,7 @@ export default function Onboarding() {
                         <Ionicons
                           name="eye"
                           size={18}
-                          color={lookingFor ? colors.primary : colors.textMuted}
+                          color={lookingFor ? colors.text : colors.textMuted}
                         />
                         <Text style={styles.recapText}>
                           {lookingFor ? (
@@ -925,7 +925,7 @@ export default function Onboarding() {
                   {/* État de la vérification de position. */}
                   {(locating || !place) && (
                     <View style={styles.privacyRow}>
-                      <ActivityIndicator size="small" color={colors.primary} />
+                      <ActivityIndicator size="small" color={colors.text} />
                       <Text style={styles.privacyText}>On cherche ta ville…</Text>
                     </View>
                   )}
@@ -990,7 +990,7 @@ export default function Onboarding() {
                               />
                               {i === 0 && (
                                 <View style={styles.mainTag}>
-                                  <Ionicons name="star" size={11} color="#ffffff" />
+                                  <Ionicons name="star" size={11} color={colors.background} />
                                   <Text style={styles.mainTagText}>Principale</Text>
                                 </View>
                               )}
@@ -1020,7 +1020,7 @@ export default function Onboarding() {
                             accessibilityLabel="Ajouter une photo"
                           >
                             {isNext && uploading ? (
-                              <ActivityIndicator color={colors.primary} />
+                              <ActivityIndicator color={colors.text} />
                             ) : (
                               <>
                                 <Ionicons name="camera" size={30} color={colors.textMuted} />
@@ -1028,7 +1028,7 @@ export default function Onboarding() {
                                   <Ionicons
                                     name="add"
                                     size={20}
-                                    color={isNext ? '#ffffff' : onLight.ink}
+                                    color={isNext ? colors.background : onLight.ink}
                                   />
                                 </View>
                               </>
