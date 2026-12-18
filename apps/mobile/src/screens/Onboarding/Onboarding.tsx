@@ -26,7 +26,7 @@ import {
 } from '@/services/api';
 import {
   BounceChip,
-  ChoiceTile,
+  PersonTile,
   FocusLine,
   GradientButton,
   HeightSlider,
@@ -142,7 +142,14 @@ const MAX_INTERESTS = 10;
 // Chaque étape a son icône, son titre et sa ligne d'explication.
 const STEP_META: Record<
   Step,
-  { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string }
+  {
+    icon: keyof typeof Ionicons.glyphMap;
+    title: string;
+    subtitle: string;
+    // Petite étiquette au-dessus du titre : dit de qui parle la question
+    // (toi, ou les personnes que tu veux rencontrer).
+    eyebrow?: string;
+  }
 > = {
   name: {
     icon: 'person',
@@ -154,19 +161,24 @@ const STEP_META: Record<
     title: 'Quelle est ta date de naissance ?',
     subtitle: 'On affiche seulement ton âge, jamais la date.',
   },
+  // Genre et profils à voir étaient confondus (18/12/2026) : deux écrans qui
+  // se ressemblaient, « Quel genre… » puis « Quels profils… ». Chacun dit
+  // maintenant de qui il parle : TOI, puis TES RENCONTRES, avec un récap.
   gender: {
-    icon: 'male-female',
-    title: 'Quel genre te correspond le mieux ?',
-    subtitle: 'Tu pourras le modifier plus tard dans ton profil.',
+    icon: 'person',
+    eyebrow: 'À propos de toi',
+    title: 'Tu es…',
+    subtitle: 'C’est ce qui s’affichera sur ton profil.',
   },
   lookingFor: {
-    icon: 'eye',
-    title: 'Quels profils veux-tu voir ?',
-    subtitle: 'On te montre les bonnes personnes. Tu pourras changer ta réponse plus tard.',
+    icon: 'people',
+    eyebrow: 'Tes rencontres',
+    title: 'Qui veux-tu rencontrer ?',
+    subtitle: 'Ce sont ces personnes qui apparaîtront dans Rencontres.',
   },
   goal: {
     icon: 'heart',
-    title: 'Que recherches-tu ?',
+    title: 'Quel type de relation cherches-tu ?',
     subtitle: 'Sois honnête, ça aide à croiser des personnes du même avis. Tu pourras changer à tout moment.',
   },
   country: {
@@ -673,7 +685,10 @@ export default function Onboarding() {
           >
             <View style={styles.titleBlock}>
               <StepBadge icon={meta.icon} />
-              <Text style={styles.title}>{meta.title}</Text>
+              {!!meta.eyebrow && <Text style={styles.eyebrow}>{meta.eyebrow}</Text>}
+              <Text style={[styles.title, !!meta.eyebrow && styles.titleAfterEyebrow]}>
+                {meta.title}
+              </Text>
               <Text style={styles.subtitle}>{meta.subtitle}</Text>
             </View>
 
@@ -740,14 +755,16 @@ export default function Onboarding() {
               )}
 
               {step === 'gender' && (
-                <View style={styles.pillStack}>
-                  <ChoiceTile
-                    label="Je suis un homme"
+                <View style={styles.tileRow}>
+                  <PersonTile
+                    icon="man"
+                    label="Un homme"
                     selected={gender === 'homme'}
                     onPress={() => setGender('homme')}
                   />
-                  <ChoiceTile
-                    label="Je suis une femme"
+                  <PersonTile
+                    icon="woman"
+                    label="Une femme"
                     selected={gender === 'femme'}
                     onPress={() => setGender('femme')}
                   />
@@ -755,18 +772,64 @@ export default function Onboarding() {
               )}
 
               {step === 'lookingFor' && (
-                <View style={styles.cardStack}>
-                  <OptionCard
-                    label="Je veux voir des profils d'hommes"
-                    selected={lookingFor === 'homme'}
-                    onPress={() => setLookingFor('homme')}
-                  />
-                  <OptionCard
-                    label="Je veux voir des profils de femmes"
-                    selected={lookingFor === 'femme'}
-                    onPress={() => setLookingFor('femme')}
-                  />
-                </View>
+                <>
+                  <View style={styles.tileRow}>
+                    <PersonTile
+                      icon="man"
+                      label="Des hommes"
+                      selected={lookingFor === 'homme'}
+                      onPress={() => setLookingFor('homme')}
+                    />
+                    <PersonTile
+                      icon="woman"
+                      label="Des femmes"
+                      selected={lookingFor === 'femme'}
+                      onPress={() => setLookingFor('femme')}
+                    />
+                  </View>
+                  {/* Récap des deux réponses : on voit d'un coup d'œil qui on
+                      est et qui on verra, et on corrige si besoin. */}
+                  {!!gender && (
+                    <View style={styles.genderRecap}>
+                      <View style={styles.recapLine}>
+                        <Ionicons
+                          name={gender === 'homme' ? 'man' : 'woman'}
+                          size={18}
+                          color={colors.textMuted}
+                        />
+                        <Text style={styles.recapText}>
+                          Tu es{' '}
+                          <Text style={styles.recapStrong}>
+                            {gender === 'homme' ? 'un homme' : 'une femme'}
+                          </Text>
+                        </Text>
+                        <Pressable onPress={back} hitSlop={10} accessibilityRole="button">
+                          <Text style={styles.recapEdit}>Modifier</Text>
+                        </Pressable>
+                      </View>
+                      <View style={styles.recapLine}>
+                        <Ionicons
+                          name="eye"
+                          size={18}
+                          color={lookingFor ? colors.primary : colors.textMuted}
+                        />
+                        <Text style={styles.recapText}>
+                          {lookingFor ? (
+                            <>
+                              Tu verras{' '}
+                              <Text style={styles.recapStrong}>
+                                {lookingFor === 'homme' ? 'des hommes' : 'des femmes'}
+                              </Text>{' '}
+                              dans Rencontres
+                            </>
+                          ) : (
+                            'Choisis qui tu verras dans Rencontres'
+                          )}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                </>
               )}
 
               {step === 'goal' && (

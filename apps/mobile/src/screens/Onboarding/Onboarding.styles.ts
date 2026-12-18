@@ -23,6 +23,31 @@ export const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   subtitle: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
+  // Étiquette « À PROPOS DE TOI » / « TES RENCONTRES » au-dessus du titre.
+  eyebrow: {
+    marginTop: spacing.md,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.primary,
+  },
+  titleAfterEyebrow: { marginTop: 0 },
+
+  // Genre et profils à voir : deux grandes cartes côte à côte, puis le récap.
+  tileRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
+  genderRecap: {
+    marginTop: spacing.lg,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  recapLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  recapText: { flex: 1, fontSize: 14, color: colors.textMuted, lineHeight: 20 },
+  recapStrong: { color: colors.text, fontWeight: '700' },
+  recapEdit: { fontSize: 14, fontWeight: '700', color: colors.primary },
 
   body: { paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.sm },
   cardStack: { gap: spacing.sm },

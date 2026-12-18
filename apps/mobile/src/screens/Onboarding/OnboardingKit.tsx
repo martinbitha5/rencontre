@@ -239,6 +239,50 @@ export function OptionCard({
 }
 
 // ---------------------------------------------------------------------------
+// Grande carte de choix avec une icône (genre, profils à voir), posée par deux
+// côte à côte. Choisie : fond rose pâle, bord rose, coche dans le coin.
+// ---------------------------------------------------------------------------
+export function PersonTile({
+  icon,
+  label,
+  selected,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+}) {
+  const bg = useSelectedBackground(!!selected, colors.surface, colors.selected);
+  return (
+    <View style={kp.wrap}>
+      <PressableScale
+        onPress={() => {
+          haptic.select();
+          onPress();
+        }}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: !!selected }}
+        accessibilityLabel={label}
+        scaleTo={0.97}
+      >
+        <Animated.View style={[kp.card, selected && kp.cardOn, bg]}>
+          <View style={[kp.iconWrap, selected && kp.iconWrapOn]}>
+            <Ionicons name={icon} size={38} color={selected ? colors.textOnPrimary : colors.text} />
+          </View>
+          <Text style={[kp.label, selected && kp.labelOn]}>{label}</Text>
+          {selected && (
+            <View style={kp.check}>
+              <Ionicons name="checkmark" size={14} color={colors.textOnPrimary} />
+            </View>
+          )}
+        </Animated.View>
+      </PressableScale>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Bouton de choix entouré, centré (genre). Choisi, il se remplit de prune.
 // ---------------------------------------------------------------------------
 export function ChoiceTile({
@@ -510,6 +554,44 @@ const ko = StyleSheet.create({
   label: { fontSize: 15, fontWeight: '600', color: colors.text },
   labelStrong: { fontSize: 16, fontWeight: '700' },
   hint: { fontSize: 13, lineHeight: 18, color: colors.textMuted },
+});
+
+const kp = StyleSheet.create({
+  wrap: { flex: 1 },
+  card: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.sm,
+    minHeight: 150,
+  },
+  cardOn: { borderColor: colors.primary },
+  iconWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
+  iconWrapOn: { backgroundColor: colors.primary },
+  label: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  labelOn: { color: colors.selectedInk },
+  check: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+  },
 });
 
 const kt = StyleSheet.create({
