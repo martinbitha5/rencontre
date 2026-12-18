@@ -64,6 +64,16 @@ const FEED_CACHE_KEY = 'feed:rencontres';
 const FEED_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 type CachedFeed = { at: number; profiles: FeedProfile[] };
 
+// Profils likés ou passés récemment, gardés eux aussi sur le téléphone
+// (18/12/2026). Sans cette liste, une carte balayée juste avant de quitter
+// l'app pouvait encore figurer dans le paquet gardé (écriture du paquet pas
+// terminée, ou dernier profil du paquet) : à la réouverture elle réapparaissait
+// quelques secondes, jusqu'à la réponse du serveur. Les deux listes sont lues
+// ensemble et le paquet gardé est filtré AVANT d'être affiché.
+const SWIPED_CACHE_KEY = 'feed:rencontres:swiped';
+const SWIPED_CACHE_MAX = 300;
+type SwipedEntry = { id: string; at: number };
+
 // Photos des premières cartes téléchargées d'avance : la carte suivante
 // s'affiche déjà complète quand on balaie.
 const PREFETCH_CARDS = 5;
@@ -118,6 +128,13 @@ export default function Discover() {
   // sinon la même carte revient et on la like une deuxième fois.
   const decided = useRef<Set<string>>(new Set());
   const notDecided = (feed: FeedProfile[]) => feed.filter((p) => !decided.current.has(p.user_id));
+  // Copie persistée des swipes du fil Rencontres (voir SWIPED_CACHE_KEY).
+  const swiped = useRef<SwipedEntry[]>([]);
+  const rememberSwipe = useCallback((id: string, keep: boolean) => {
+    const rest = swiped.current.filter((e) => e.id !== id);
+    swiped.current = keep ? [...rest, { id, at: Date.now() }].slice(-SWIPED_CACHE_MAX) : rest;
+    cacheSet(SWIPED_CACHE_KEY, swiped.current);
+  }, []);
   // Poignée du paquet de cartes : les boutons Like / Passer déclenchent
   // l'animation d'envol au lieu de retirer la carte sèchement.
   const deck = useRef<SwipeDeckHandle>(null);
@@ -160,9 +177,20 @@ export default function Discover() {
 
   // Paquet gardé du dernier passage : affiché tout de suite, s'il est récent.
   useEffect(() => {
-    cacheGet<CachedFeed>(FEED_CACHE_KEY).then((cached) => {
-      if (!cached?.profiles?.length || Date.now() - cached.at > FEED_CACHE_MAX_AGE_MS) return;
-      setProfiles((prev) => (prev.length ? prev : cached.profiles));
+    Promise.all([
+      cacheGet<CachedFeed>(FEED_CACHE_KEY),
+      cacheGet<SwipedEntry[]>(SWIPED_CACHE_KEY),
+    ]).then(([cached, swipedList]) => {
+      const now = Date.now();
+      const recent = (swipedList ?? []).filter((e) => now - e.at < FEED_CACHE_MAX_AGE_MS);
+      // Swipes faits depuis l'ouverture (rares à ce stade) gardés aussi.
+      const known = new Set(recent.map((e) => e.id));
+      swiped.current = [...recent, ...swiped.current.filter((e) => !known.has(e.id))];
+      for (const e of recent) decided.current.add(e.id);
+      if (!cached?.profiles?.length || now - cached.at > FEED_CACHE_MAX_AGE_MS) return;
+      const cards = notDecided(cached.profiles);
+      if (!cards.length) return;
+      setProfiles((prev) => (prev.length ? prev : cards));
       setLoading(false);
     });
   }, []);
@@ -186,8 +214,9 @@ export default function Discover() {
   // même soirée ne doivent pas compter comme un changement.
   const eventId = activeEvent?.event_id ?? null;
   // Une soirée a ses propres swipes : quand on change de mode, on repart à zéro.
+  // De retour sur Rencontres, les swipes gardés du fil reprennent effet.
   useEffect(() => {
-    decided.current = new Set();
+    decided.current = eventId ? new Set() : new Set(swiped.current.map((e) => e.id));
   }, [eventId]);
   const fetchFeed = useCallback(
     (limit: number) =>
@@ -275,14 +304,17 @@ export default function Discover() {
   // et les photos des prochaines cartes partent d'avance.
   useEffect(() => {
     if (eventId) return;
-    if (profiles.length) {
+    // Paquet vide aussi écrit : sinon le dernier profil balayé restait gardé.
+    // Sauf pendant le premier chargement, pour ne pas effacer le paquet gardé
+    // avant de l'avoir lu.
+    if (profiles.length || !loading) {
       cacheSet(FEED_CACHE_KEY, { at: Date.now(), profiles: profiles.slice(0, 20) });
     }
     prefetchPhotos(
       profiles.slice(0, PREFETCH_CARDS).flatMap((p) => (p.photos ?? []).map((ph) => ph.path)),
       'full',
     );
-  }, [profiles, eventId]);
+  }, [profiles, eventId, loading]);
 
   // Premier affichage (une fois la soirée connue), et bascule automatique
   // quand la soirée en cours change (elle commence ou se termine).
@@ -362,6 +394,7 @@ export default function Discover() {
         return;
       }
       decided.current.add(profile.user_id);
+      if (!eventId) rememberSwipe(profile.user_id, true);
       setDetailProfile(null);
       setProfiles((prev) => prev.filter((p) => p.user_id !== profile.user_id));
       // Première fois qu'on like : petite explication du fonctionnement du match.
@@ -383,6 +416,7 @@ export default function Discover() {
           setLimitReached(result.limit);
           // le swipe n'a pas été compté : on remet le profil dans le paquet
           decided.current.delete(profile.user_id);
+          if (!eventId) rememberSwipe(profile.user_id, false);
           setProfiles((prev) => [profile, ...prev]);
           return;
         }
@@ -419,10 +453,11 @@ export default function Discover() {
           return;
         }
         decided.current.delete(profile.user_id);
+        if (!eventId) rememberSwipe(profile.user_id, false);
         setProfiles((prev) => [profile, ...prev]);
       }
     },
-    [consumeLike, eventId, syncEvent],
+    [consumeLike, eventId, syncEvent, rememberSwipe],
   );
 
   // Objectif du jour (17/12/2026) : à l'arrivée sur Rencontres, un bandeau
