@@ -15,7 +15,7 @@ import Animated, {
 import { useAppLock } from '@/providers/applock';
 import { useAuth } from '@/providers/auth';
 import { FingerprintDraw } from '@/components/ZolaLogo';
-import { flame } from '@/theme';
+import { brandFlame as flame } from '@/theme';
 
 // Intro de démarrage, dans le prolongement EXACT de l'écran de démarrage
 // natif (app.json : logo empreinte blanc, 76 pt, centré, sur #fd267a).

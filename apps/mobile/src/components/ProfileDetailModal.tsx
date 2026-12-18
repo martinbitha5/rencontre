@@ -45,7 +45,7 @@ import {
   WANTS_CHILDREN_OPTIONS,
   labelFor,
 } from '@/profileOptions';
-import { colors, onLight, photoScrim, radius, shadows, sigCorner, spacing } from '@/theme';
+import { colors, noPhotoBg, onLight, photoScrim, radius, shadows, sigCorner, spacing } from '@/theme';
 import { activeLabel, ageFromBirthDate, type ViewableProfile } from '@/types';
 
 interface Props {
@@ -113,7 +113,7 @@ function StatColumn({
   return (
     <View style={styles.stat}>
       <View style={styles.statCircle}>
-        <Ionicons name={icon} size={26} color="#ffffff" />
+        <Ionicons name={icon} size={26} color={colors.textOnAccent} />
       </View>
       <Text style={styles.statLabel}>{label}</Text>
       <Text style={styles.statValue}>{value}</Text>
@@ -734,7 +734,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   noPhoto: {
-    backgroundColor: colors.primary,
+    backgroundColor: noPhotoBg,
     alignItems: 'center',
     justifyContent: 'center',
   },

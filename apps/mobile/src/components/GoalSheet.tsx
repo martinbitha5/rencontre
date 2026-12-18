@@ -108,7 +108,7 @@ export function GoalSheet({
           />
         )}
         {saving ? (
-          <ActivityIndicator color="#ffffff" />
+          <ActivityIndicator color={colors.textOnPrimary} />
         ) : (
           <Text style={[styles.ctaText, (!picked || unchanged) && styles.ctaTextOff]}>
             {unchanged && current ? 'C’est déjà ton intention' : 'Ajouter à mon profil'}
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   },
   // Choisi : anneau épais rose, point blanc au centre.
   radioOn: { borderWidth: 0, backgroundColor: colors.primary },
-  radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: '#ffffff' },
+  radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: colors.textOnPrimary },
   cta: {
     marginTop: 18,
     height: 58,
@@ -164,6 +164,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaOff: { backgroundColor: colors.surface },
-  ctaText: { fontSize: 17, fontWeight: '800', color: '#ffffff' },
+  ctaText: { fontSize: 17, fontWeight: '800', color: colors.textOnPrimary },
   ctaTextOff: { color: colors.textMuted },
 });

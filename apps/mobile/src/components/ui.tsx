@@ -582,7 +582,7 @@ export function HeaderBand({
             largeur, assez épais pour se voir, dans la palette pour rester
             élégant. */}
         <LinearGradient
-          colors={[flame[0], flame[1], flame[0]]}
+          colors={[colors.border, colors.border, colors.border]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.headerBandEdge}

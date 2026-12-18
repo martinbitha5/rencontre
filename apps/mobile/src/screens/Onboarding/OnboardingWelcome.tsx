@@ -18,7 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { haptic } from '@/utils/haptics';
 import { FingerprintDraw, LOGO_FORMED_MS } from '@/components/ZolaLogo';
-import { flame } from '@/theme';
+import { brandRamp } from '@/theme';
 
 // Page de bienvenue : la célébration de fin d'inscription. L'empreinte se
 // dessine (la même signature que l'intro de l'app), le prénom apparaît, trois
@@ -135,9 +135,9 @@ export function OnboardingWelcome({
 
   return (
     <LinearGradient
-      colors={flame}
-      start={{ x: 0, y: 1 }}
-      end={{ x: 1, y: 0 }}
+      colors={brandRamp}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0, y: 1 }}
       style={pc.fill}
     >
       {PARTICLES.map((p) => (
@@ -253,7 +253,7 @@ const pc = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#7a1033',
+    shadowColor: '#000000',
     shadowOpacity: 0.25,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },

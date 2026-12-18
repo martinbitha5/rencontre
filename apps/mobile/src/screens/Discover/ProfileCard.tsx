@@ -7,7 +7,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import { photoUrl } from '@/services/api';
 import { VerifiedBadgeButton } from '@/components/ui';
 import { GOAL_OPTIONS, goalIcon, labelFor } from '@/profileOptions';
-import { colors, flame, onLight, radius, spacing } from '@/theme';
+import { colors, noPhotoBg, onDark, onLight, radius, spacing } from '@/theme';
 import { ageFromBirthDate, isNewMember, presenceOf, type FeedProfile } from '@/types';
 import { COUNTRIES, useMyCountry } from '@/utils/countries';
 
@@ -136,13 +136,7 @@ export function ProfileCard({
         <View style={styles.pills}>
           {isNewMember(profile.created_at) && (
             <View style={styles.newPill}>
-              <LinearGradient
-                colors={flame}
-                start={{ x: 0, y: 1 }}
-                end={{ x: 1, y: 0 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <Ionicons name="sparkles" size={11} color="#ffffff" />
+              <Ionicons name="sparkles" size={11} color={onDark.onFill} />
               <Text style={styles.newPillText}>Vient de s’inscrire</Text>
             </View>
           )}
@@ -257,7 +251,7 @@ const styles = StyleSheet.create({
   },
   photo: { ...StyleSheet.absoluteFill },
   noPhoto: {
-    backgroundColor: colors.primary,
+    backgroundColor: noPhotoBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -311,8 +305,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingHorizontal: 9,
     paddingVertical: 4,
+    backgroundColor: onDark.fill,
   },
-  newPillText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
+  newPillText: { color: onDark.onFill, fontSize: 11, fontWeight: '800' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   pill: {
     flexDirection: 'row',

@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 import { GestureImage } from '@/components/GestureArt';
 import { VerifiedBadge } from '@/components/ui';
-import { flame } from '@/theme';
+import { brandRamp } from '@/theme';
 
 // Carte « pose à reproduire » : une silhouette sur le dégradé de la marque, et
 // la main 3D qui fait le geste, en grand, placée là où elle doit être (à côté
@@ -48,7 +48,7 @@ export function PoseCard({
   return (
     <View style={[styles.card, { width, height }]}>
       <LinearGradient
-        colors={flame}
+        colors={brandRamp}
         start={{ x: 0, y: 1 }}
         end={{ x: 1, y: 0 }}
         style={StyleSheet.absoluteFill}

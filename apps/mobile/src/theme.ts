@@ -5,11 +5,15 @@ import { readThemePrefSync, type ThemePref } from '@/utils/themeStore';
 // pour que l'app et le site se reconnaissent au premier coup d'oeil
 // (demande du 25/11/2026, qui remplace la palette « Velours » prune).
 //
-//   accent        #fd267a   rose de marque : boutons, like, états actifs
-//   accent hover  #e6175f   appui
-//   flamme        #fd267a -> #ff6036   dégradé rose vers orange (--flame)
-//   rose pâle     #ffe1ea   pastilles d'icônes, sélection (--accent-soft)
-//   rose voile    #fff1f5   fonds de section doux de l'accueil du site
+// NOIR ET BLANC (18/12/2026) : l'app passe en noir et blanc. Les jetons
+// `primary`, `accent`, `selected` et `flame` gardent leur nom (300 usages) mais
+// portent maintenant l'encre : noir en thème clair, blanc en thème sombre, avec
+// `textOnPrimary` / `textOnAccent` qui s'inversent en conséquence. Le rose ne
+// survit que dans `brandRose` / `brandFlame` : l'animation du logo au
+// démarrage, et le fond de l'écran de lancement natif (app.json).
+//
+//   rose marque   #fd267a   réservé au logo animé (brandRose)
+//   flamme        #fd267a -> #ff6036   dégradé de l'intro (brandFlame)
 //   texte         #24262a   corps de texte
 //   titres        #101113   titres et fonds sombres (--heading, --dark)
 //   gris          #656a78   texte secondaire (--muted)
@@ -25,27 +29,27 @@ import { readThemePrefSync, type ThemePref } from '@/utils/themeStore';
 // utils/themePreference.ts), jamais par une mutation à chaud.
 
 const ROSE = '#fd267a';
-const ROSE_HOVER = '#e6175f';
 const ORANGE = '#ff6036';
-const ROSE_PALE = '#ffe1ea';
-const ROSE_VOILE = '#fff1f5';
 const ENCRE = '#24262a';
 const NOIR = '#101113';
 const GRIS = '#656a78';
 const LIGNE = '#e7e9ee';
 const FOND_DOUX = '#f0f1f4';
 
-// Dégradé signature du site (--flame) : boutons forts, anneaux, cartes vedettes.
-export const flame = [ROSE, ORANGE] as const;
+// Rose de la marque, réservé à l'animation du logo (IntroSplash) et à l'écran
+// de lancement natif. Aucun écran de l'app ne doit s'en servir.
+export const brandRose = ROSE;
+export const brandFlame = [ROSE, ORANGE] as const;
+
 
 const light = {
-  primary: ROSE, // boutons, navigation active, indicateurs
-  primaryDark: ROSE_HOVER,
+  primary: NOIR, // boutons, navigation active, indicateurs
+  primaryDark: '#000000',
   primaryDeep: NOIR, // titres
-  accent: ROSE, // like, bouton d'action
-  accentPressed: ROSE_HOVER,
-  // Voile rose des rares fonds d'en-tête dégradés : le rose doux du site.
-  headerGradFrom: ROSE_VOILE,
+  accent: NOIR, // like, bouton d'action
+  accentPressed: '#000000',
+  // Voile des rares fonds d'en-tête dégradés : un gris à peine posé.
+  headerGradFrom: '#f6f6f8',
   headerGradTo: '#ffffff',
   // Ambre : tout ce qui touche à l'économie de pièces (masquée tant que le
   // paiement est désactivé). Les clés gardent leur nom historique.
@@ -57,11 +61,11 @@ const light = {
   surface: FOND_DOUX, // champs, segments
   card: 'rgba(255, 255, 255, 0.92)',
   cardSolid: '#ffffff',
-  // Dégradé des cartes mises en avant : rose pâle vers rose voile.
-  washFrom: ROSE_PALE,
-  washTo: ROSE_VOILE,
-  selected: ROSE_PALE,
-  selectedInk: ROSE_HOVER,
+  // Dégradé des cartes mises en avant : gris doux vers presque blanc.
+  washFrom: FOND_DOUX,
+  washTo: '#f8f8fa',
+  selected: FOND_DOUX,
+  selectedInk: NOIR,
   text: ENCRE,
   textMuted: GRIS,
   textOnPrimary: '#ffffff',
@@ -72,17 +76,15 @@ const light = {
   inputBg: '#f9f9fb', // fond des cartes du site
 };
 
-// Mode sombre : le fond sombre du pied de page du site (#101113), le même rose.
-// Le rose garde ses deux rôles (encre posée sur le fond, aplat qui porte du
-// blanc) : #fd267a tient environ 5:1 sur #101113 et porte le blanc comme sur
-// les boutons du site.
+// Mode sombre : le fond sombre du pied de page du site (#101113). L'encre
+// s'inverse : blanc posé sur le fond, et aplats blancs qui portent du noir.
 const dark: typeof light = {
-  primary: ROSE,
-  primaryDark: ROSE_HOVER,
+  primary: '#ffffff',
+  primaryDark: '#e5e5e7',
   primaryDeep: '#ffffff', // titres
-  accent: '#ff3d8b',
-  accentPressed: ROSE,
-  headerGradFrom: '#2a1019',
+  accent: '#ffffff',
+  accentPressed: '#e5e5e7',
+  headerGradFrom: '#1b1c20',
   headerGradTo: NOIR,
   purple: '#DFB362',
   purpleDark: '#C0954A',
@@ -91,14 +93,14 @@ const dark: typeof light = {
   surface: 'rgba(255, 255, 255, 0.07)',
   card: 'rgba(255, 255, 255, 0.08)',
   cardSolid: '#1b1c20',
-  washFrom: '#3a1424',
-  washTo: '#1f1418',
-  selected: '#3a1424',
-  selectedInk: '#ff8fb5',
+  washFrom: '#1f2024',
+  washTo: '#17181b',
+  selected: 'rgba(255, 255, 255, 0.12)',
+  selectedInk: '#ffffff',
   text: '#f3f4f6',
   textMuted: '#9ca3af',
-  textOnPrimary: '#ffffff',
-  textOnAccent: '#ffffff',
+  textOnPrimary: NOIR,
+  textOnAccent: NOIR,
   danger: '#f87171',
   success: '#4ade80',
   border: 'rgba(255, 255, 255, 0.12)',
@@ -121,6 +123,15 @@ if (themePref !== 'system' && Platform.OS !== 'web') {
 }
 export const colors = isDark ? dark : light;
 
+// Ex-dégradé rose-orange des boutons forts, anneaux et cartes vedettes. Il
+// porte maintenant l'encre pleine (deux fois la même teinte) : les écrans qui
+// dessinent un LinearGradient avec lui affichent un aplat noir, blanc en
+// thème sombre.
+export const flame = (isDark ? ['#ffffff', '#ffffff'] : [NOIR, NOIR]) as readonly [
+  string,
+  string,
+];
+
 // Clavier iOS accordé au thème : sans ça, un clavier blanc s'ouvrait sur les
 // écrans sombres. À poser sur chaque TextInput (Android suit le système).
 export const keyboardAppearance: 'dark' | 'light' = isDark ? 'dark' : 'light';
@@ -142,8 +153,16 @@ export const onLight = {
 // mot écrit en `accent` se devine au lieu de se lire. C'est le rose clair qui
 // tient ce rôle, la même teinte que les titres du mode sombre.
 export const onDark = {
-  brand: '#ff5c95',
+  brand: '#ffffff',
+  // Bouton plein posé sur une surface qui reste sombre (vidéo, photo, alerte
+  // noire) : blanc qui porte du noir, quel que soit le thème.
+  fill: '#ffffff',
+  onFill: NOIR,
 };
+
+// Fond d'une carte ou fiche sans photo : un gris anthracite fixe, qui porte
+// l'initiale en blanc translucide dans les deux thèmes.
+export const noPhotoBg = '#2a2b30';
 
 // Fond de marque plein : la seule surface qui se donne entièrement à la
 // couleur — l'écran de choix du mode de connexion, et le repli derrière la
@@ -157,7 +176,7 @@ export const brandSurface = NOIR;
 // de l'intro, de l'écran de chargement, de l'accueil d'onboarding et de la
 // feuille de message direct. Une seule définition pour que ces quatre surfaces
 // ne dérivent jamais l'une de l'autre.
-export const brandRamp = [NOIR, '#1d1015', '#3a0f22'] as const;
+export const brandRamp = [NOIR, '#151618', '#1e1f22'] as const;
 
 // Voile posé sur les photos de profil pour que le texte blanc reste lisible
 // par-dessus. Même noir que les voiles du site, posé en dégradé : la photo entre dans
@@ -217,13 +236,13 @@ const m3Light = {
   surfaceContainerLow: '#f9f9fb',
   surfaceContainer: FOND_DOUX,
   surfaceContainerHigh: LIGNE,
-  primaryContainer: ROSE_PALE,
-  onPrimaryContainer: ROSE_HOVER,
-  secondaryContainer: ROSE_PALE,
-  onSecondaryContainer: ROSE_HOVER,
+  primaryContainer: FOND_DOUX,
+  onPrimaryContainer: NOIR,
+  secondaryContainer: LIGNE,
+  onSecondaryContainer: NOIR,
   outline: 'rgba(16, 17, 19, 0.38)',
   outlineVariant: LIGNE,
-  ripple: 'rgba(253, 38, 122, 0.12)',
+  ripple: 'rgba(16, 17, 19, 0.10)',
   rippleOnPrimary: 'rgba(255, 255, 255, 0.22)',
 };
 
@@ -232,13 +251,13 @@ const m3Dark: typeof m3Light = {
   surfaceContainerLow: '#16171a',
   surfaceContainer: '#1b1c20',
   surfaceContainerHigh: '#25262b',
-  primaryContainer: '#5a0f2e',
-  onPrimaryContainer: ROSE_PALE,
-  secondaryContainer: '#3a1424',
-  onSecondaryContainer: '#ff8fb5',
+  primaryContainer: '#2a2b30',
+  onPrimaryContainer: '#ffffff',
+  secondaryContainer: 'rgba(255, 255, 255, 0.14)',
+  onSecondaryContainer: '#ffffff',
   outline: 'rgba(255, 255, 255, 0.38)',
   outlineVariant: 'rgba(255, 255, 255, 0.14)',
-  ripple: 'rgba(253, 38, 122, 0.18)',
+  ripple: 'rgba(255, 255, 255, 0.16)',
   rippleOnPrimary: 'rgba(255, 255, 255, 0.24)',
 };
 

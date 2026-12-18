@@ -169,7 +169,7 @@ export function IncognitoIntroModal({
                     end={{ x: 1, y: 0 }}
                     style={StyleSheet.absoluteFill}
                   />
-                  <Ionicons name="gift" size={13} color="#ffffff" />
+                  <Ionicons name="gift" size={13} color={colors.textOnPrimary} />
                   <Text style={styles.offerBadgeText}>{offer.badge}</Text>
                 </View>
                 <Text style={styles.offerText}>{offer.text}</Text>
@@ -223,10 +223,10 @@ export function IncognitoIntroModal({
                 style={StyleSheet.absoluteFill}
               />
               {activating ? (
-                <ActivityIndicator color="#ffffff" />
+                <ActivityIndicator color={colors.textOnPrimary} />
               ) : (
                 <>
-                  <Ionicons name="eye-off" size={18} color="#ffffff" />
+                  <Ionicons name="eye-off" size={18} color={colors.textOnPrimary} />
                   <Text style={styles.ctaText}>{cta}</Text>
                 </>
               )}
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
-  offerBadgeText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
+  offerBadgeText: { color: colors.textOnPrimary, fontSize: 12, fontWeight: '800' },
   offerText: { color: colors.text, fontSize: 14, lineHeight: 20 },
 
   sectionTitle: {
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  ctaText: { color: '#ffffff', fontSize: 16, fontWeight: '800' },
+  ctaText: { color: colors.textOnPrimary, fontSize: 16, fontWeight: '800' },
   later: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 16 },
   laterText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
 });

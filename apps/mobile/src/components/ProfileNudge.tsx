@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Mascot } from '@/components/mascot';
-import { LinearGradient } from 'expo-linear-gradient';
 import { usePathname } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,7 +7,7 @@ import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 import { useAuth } from '@/providers/auth';
 import { getMyPhotos, getMyVerification } from '@/services/api';
 import { onIntroDone } from '@/utils/introState';
-import { colors, flame } from '@/theme';
+import { onDark } from '@/theme';
 
 // Rappels pour un profil complet, à l'écran, par-dessus ce que fait le membre.
 //   - Photos : moins de 3 photos, on demande d'en ajouter. Prioritaire.
@@ -161,9 +160,9 @@ export function ProfileNudge() {
             style={({ pressed }) => [styles.btnWrap, pressed && { opacity: 0.85 }]}
             accessibilityRole="button"
           >
-            <LinearGradient colors={flame} style={styles.btn} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+            <View style={styles.btn}>
               <Text style={styles.btnText}>{cta}</Text>
-            </LinearGradient>
+            </View>
           </Pressable>
         </View>
       </View>
@@ -197,8 +196,8 @@ const styles = StyleSheet.create({
     width: 240,
     height: 240,
     borderRadius: 120,
-    backgroundColor: colors.primary,
-    opacity: 0.35,
+    backgroundColor: '#ffffff',
+    opacity: 0.06,
   },
   // Mascotte 3D en tête de l'alerte, à la place de l'ancienne pastille.
   mascot: { alignSelf: 'center', marginTop: -8 },
@@ -207,7 +206,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.primary,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -236,6 +235,6 @@ const styles = StyleSheet.create({
   },
   laterText: { fontSize: 16, fontWeight: '700', color: '#ffffff' },
   btnWrap: { borderRadius: 999, overflow: 'hidden' },
-  btn: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  btnText: { fontSize: 16, fontWeight: '800', color: '#ffffff' },
+  btn: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: onDark.fill },
+  btnText: { fontSize: 16, fontWeight: '800', color: onDark.onFill },
 });

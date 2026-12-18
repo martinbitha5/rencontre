@@ -322,14 +322,14 @@ export function DirectMessageModal({
                 />
               )}
               {sending ? (
-                <ActivityIndicator color="#ffffff" />
+                <ActivityIndicator color={colors.textOnPrimary} />
               ) : (
                 <>
                   <Text style={[styles.sendText, !canSend && styles.sendTextOff]}>Envoyer</Text>
                   <Ionicons
                     name="paper-plane"
                     size={17}
-                    color={canSend ? '#ffffff' : colors.textMuted}
+                    color={canSend ? colors.textOnPrimary : colors.textMuted}
                   />
                 </>
               )}
@@ -459,6 +459,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sendBtnOff: { backgroundColor: colors.surface },
-  sendText: { fontSize: 16, fontWeight: '800', color: '#ffffff' },
+  sendText: { fontSize: 16, fontWeight: '800', color: colors.textOnPrimary },
   sendTextOff: { color: colors.textMuted },
 });
