@@ -17,13 +17,26 @@ import * as ImagePicker from 'expo-image-picker';
 // vrai JPEG (les iPhone livrent du HEIC) et un fichier largement sous la
 // limite de 5 Mo du bucket.
 //
-// Économie de données : 1080 pixels suffisent à l'écran d'un téléphone, même
-// en plein écran, et une compression à 0,75 reste nette à l'oeil. Une photo
-// pèse ainsi environ 120 Ko au lieu de 250 à 500 Ko, à l'envoi comme pour
-// chaque personne qui la regarde. Une miniature de 400 pixels (une vingtaine
-// de Ko) est produite en même temps, pour les vignettes et les listes.
-const MAX_EDGE = 1080;
-const QUALITY = 0.75;
+// Qualité (19/12/2026) : la photo s'affiche bord à bord sur la carte, et un
+// téléphone récent a 1170 à 1440 pixels de large. On bornait avant la plus
+// GRANDE dimension à 1080 pixels avec une compression à 0,75 : un portrait
+// partait en 810 x 1080, étiré d'une fois et demie à l'écran, donc flou à
+// côté des autres applis de rencontre. On borne maintenant la plus PETITE
+// dimension à 1440 pixels (un portrait 3:4 part en 1440 x 1920), la plus
+// grande à 2560 pour les panoramas, et on compresse à 0,88. Une photo pèse
+// autour de 300 à 500 Ko. La miniature de 400 pixels reste inchangée, pour
+// les vignettes et les listes : c'est elle qui fait l'économie de données.
+const SHORT_EDGE = 1440;
+const LONG_EDGE = 2560;
+const QUALITY = 0.88;
+
+// Dimensions finales : jamais d'agrandissement, proportions conservées.
+function targetSize(w: number, h: number): { width: number; height: number } | null {
+  if (!w || !h) return null;
+  const scale = Math.min(1, SHORT_EDGE / Math.min(w, h), LONG_EDGE / Math.max(w, h));
+  if (scale >= 1) return null;
+  return { width: Math.round(w * scale), height: Math.round(h * scale) };
+}
 
 export type PickPhotoResult =
   | { status: 'ok'; base64: string; thumbBase64?: string }
@@ -81,11 +94,8 @@ export async function pickProfilePhoto(source: PhotoSource = 'library'): Promise
     const context = ImageManipulator.manipulate(asset.uri);
 
     // On ne borne que si l'image dépasse : jamais d'agrandissement.
-    const longest = Math.max(asset.width ?? 0, asset.height ?? 0);
-    if (longest > MAX_EDGE) {
-      const portrait = (asset.height ?? 0) >= (asset.width ?? 0);
-      context.resize(portrait ? { height: MAX_EDGE } : { width: MAX_EDGE });
-    }
+    const size = targetSize(asset.width ?? 0, asset.height ?? 0);
+    if (size) context.resize(size);
     const rendered = await context.renderAsync();
     const out = await rendered.saveAsync({
       format: SaveFormat.JPEG,

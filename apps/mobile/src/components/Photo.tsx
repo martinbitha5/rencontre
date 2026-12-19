@@ -4,7 +4,7 @@ import { photoUrl } from '@/services/api';
 
 // Photo de profil, en miniature ou en grand.
 //
-// Une vignette ronde de 40 pixels n'a pas besoin d'une image de 1080 : la
+// Une vignette ronde de 40 pixels n'a pas besoin de la photo en grand : la
 // miniature (400 pixels, une vingtaine de Ko) est environ dix fois plus
 // légère. Chaque photo envoyée depuis l'app a sa miniature à côté d'elle
 // (services/api, uploadPhoto). Les photos plus anciennes n'en ont pas
