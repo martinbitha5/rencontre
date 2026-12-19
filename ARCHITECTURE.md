@@ -167,7 +167,8 @@ backoffice ne crée rien : il lit, décide, et laisse une trace.
 Points de conception importants :
 - **`matches (user_a < user_b)`** : la paire est stockée ordonnée + contrainte unique → impossible d'avoir un match en double, et une seule ligne à chercher.
 - **Le match est créé par la fonction `swipe()`**, atomiquement, dans la même transaction que le like. Pas de race condition possible.
-- **Limite de likes quotidienne** (25/jour non vérifié, 100/jour vérifié, migration 102) vérifiée côté serveur dans `swipe()`, `like_from_history()` et `event_swipe()` — impossible à contourner depuis le client.
+- **Limite de likes quotidienne** (25/jour non vérifié, 200/jour vérifié, migrations 102 et 108) vérifiée côté serveur dans `swipe()`, `like_from_history()` et `event_swipe()` — impossible à contourner depuis le client.
+- **Limite de likes en retour** (5/jour non vérifié, 10/jour vérifié, migration 115, `like_back_quota()`) : même contrôle serveur dans ces trois fonctions et dans `like_back()`. Refus : `limit_reached` avec `kind: 'like_back'`, sauf `like_back()` qui lève `like_back_limit` (le nombre dans `details`) pour que les anciennes versions de l'app n'affichent pas un faux match.
 - **Âge ≥ 18 ans** : contrainte SQL sur `birth_date`, en plus de la validation dans l'app.
 - **Modération** : `is_banned` sur le profil (exclu du feed instantanément), `reports` consultable depuis le dashboard Supabase au début.
 

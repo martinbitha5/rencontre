@@ -27,6 +27,8 @@ export interface LikeQuota {
   verified: boolean;
   // Limite d'un compte vérifié, à montrer à un non vérifié (null : illimité).
   verifiedLimit: number | null;
+  // Même chose pour les likes EN RETOUR (migration 115).
+  verifiedLikeBackLimit: number | null;
 }
 
 interface WalletState {
@@ -41,6 +43,10 @@ interface WalletState {
   // éviter un aller-retour réseau à chaque swipe.
   consumeLike: () => void;
 }
+
+// Likes en retour d'un compte vérifié (migration 115), en attendant la
+// réponse du serveur. Gardé ici : config/economy.ts reste inchangé.
+const DEFAULT_VERIFIED_DAILY_LIKE_BACKS = 10;
 
 const WalletContext = createContext<WalletState | undefined>(undefined);
 
@@ -108,6 +114,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       wallet?.verified_daily_like_limit === undefined
         ? DEFAULT_VERIFIED_DAILY_LIKES
         : wallet.verified_daily_like_limit,
+    verifiedLikeBackLimit:
+      wallet?.verified_daily_like_back_limit === undefined
+        ? DEFAULT_VERIFIED_DAILY_LIKE_BACKS
+        : wallet.verified_daily_like_back_limit,
   };
 
   return (

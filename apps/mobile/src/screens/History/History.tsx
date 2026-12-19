@@ -128,7 +128,7 @@ export default function History() {
         ? await likeFromEventHistory(eventId, profile.user_id)
         : await likeFromHistory(profile.user_id);
       if (result.status === 'limit_reached') {
-        const msg = likeLimitMessage(likeQuota, result.limit);
+        const msg = likeLimitMessage(likeQuota, result.limit, result.kind);
         Alert.alert(
           msg.title,
           msg.text,

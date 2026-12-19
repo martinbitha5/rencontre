@@ -407,6 +407,13 @@ Période de grâce Incognito (§18) :
   jour pour un compte non vérifié, 200 pour un compte vérifié (migration 108, 13/12/2026). Elle s'élargit
   par la vérification du profil, qui est gratuite, et aucun achat ne la lève.
   Ce n'est pas un mur de paiement, elle a donc été conservée volontairement.
+- Depuis le 19/12/2026 (migration 115), les likes EN RETOUR sont limités eux
+  aussi : 5 par jour pour un compte non vérifié, 10 pour un compte vérifié
+  (`economy_config.free_daily_like_backs` / `verified_daily_like_backs`, 0 =
+  illimité). Ils comptent où que la réponse se fasse (Activité, Rencontres,
+  historique, soirée) et restent hors du quota de likes classique. Voir qui
+  nous a liké reste libre (7 jours). Même logique : la vérification gratuite
+  élargit la limite, aucun achat ne la lève.
 - Les soirées dont `events.price_cdf > 0` restent tarifées en base : mettre ces
   prix à 0 au backoffice si l'entrée doit être libre pendant la période
   gratuite.

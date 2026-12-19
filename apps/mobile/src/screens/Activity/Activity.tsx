@@ -420,8 +420,8 @@ export default function Activity() {
   // Limite du jour atteinte : à un compte non vérifié, la vérification est la
   // sortie (gratuite) ; à un compte vérifié, c'est demain. Même message partout
   // (utils/likeLimit) pour que la règle s'apprenne d'un seul coup.
-  const promptVerification = (limit: number) => {
-    const msg = likeLimitMessage(likeQuota, limit);
+  const promptVerification = (limit: number, kind?: 'like_back') => {
+    const msg = likeLimitMessage(likeQuota, limit, kind);
     Alert.alert(
       msg.title,
       msg.text,
@@ -620,7 +620,23 @@ export default function Activity() {
         photoPath: liker.photos?.[0]?.path ?? null,
         delayMs: DETAIL_CLOSE_MS,
       });
-    } catch {
+    } catch (error) {
+      // Limite des likes en retour du jour (migration 115) : le serveur
+      // répond par une exception, le nombre est dans `details`.
+      const err = error as { message?: string; details?: string } | null;
+      if (err?.message === 'like_back_limit') {
+        setLikerDetail(null);
+        const limit = Number(err.details);
+        promptVerification(
+          Number.isFinite(limit) && limit > 0
+            ? limit
+            : likeQuota.verified
+              ? (likeQuota.verifiedLikeBackLimit ?? 10)
+              : 5,
+          'like_back',
+        );
+        return;
+      }
       Alert.alert('Erreur', "Impossible de liker ce profil pour l'instant.");
     } finally {
       setBusy(false);
@@ -635,7 +651,7 @@ export default function Activity() {
       const result = await sendSwipe(profile.user_id, true);
       setFavoriteDetail(null);
       if (result.status === 'limit_reached') {
-        promptVerification(result.limit);
+        promptVerification(result.limit, result.kind);
         return;
       }
       consumeLike();

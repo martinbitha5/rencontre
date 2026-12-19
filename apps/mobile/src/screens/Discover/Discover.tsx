@@ -93,8 +93,10 @@ export default function Discover() {
   // Porte la limite renvoyée par le serveur, pas un simple booléen : le message
   // affiché cite alors le quota réellement appliqué.
   const [limitReached, setLimitReached] = useState<number | null>(null);
+  // Limite des likes en retour (migration 115) plutôt que des likes.
+  const [limitKind, setLimitKind] = useState<'like_back' | undefined>(undefined);
   // Texte de la fenêtre « limite atteinte » : 25 likes non vérifié, 100 vérifié.
-  const limitMessage = likeLimitMessage(likeQuota, limitReached ?? likeQuota.limit);
+  const limitMessage = likeLimitMessage(likeQuota, limitReached ?? likeQuota.limit, limitKind);
   // Nom du profil qui t'avait liké et que tu viens de passer. Purement
   // informatif : aucune action proposée, le profil reste dans l'historique.
   const [missedLiker, setMissedLiker] = useState<string | null>(null);
@@ -413,6 +415,7 @@ export default function Discover() {
           ? await sendEventSwipe(eventId, profile.user_id, liked)
           : await sendSwipe(profile.user_id, liked);
         if (result.status === 'limit_reached') {
+          setLimitKind(result.kind);
           setLimitReached(result.limit);
           // le swipe n'a pas été compté : on remet le profil dans le paquet
           decided.current.delete(profile.user_id);

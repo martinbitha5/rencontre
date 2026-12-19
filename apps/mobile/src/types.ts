@@ -140,7 +140,8 @@ export type FavoriteResult = { status: 'ok' } | { status: 'limit_reached' };
 // message affiché ne puisse pas contredire la règle réellement en vigueur.
 export type SwipeResult =
   | { status: 'ok' }
-  | { status: 'limit_reached'; limit: number }
+  // kind 'like_back' : limite des likes EN RETOUR atteinte (migration 115).
+  | { status: 'limit_reached'; limit: number; kind?: 'like_back' }
   | { status: 'match'; match_id: string }
   // Profil déjà liké : rien n'est refait côté serveur, aucun like décompté.
   | { status: 'already_liked'; match_id: string | null };
@@ -175,6 +176,12 @@ export interface Wallet {
   // Limite d'un compte vérifié, pour dire à un non vérifié ce qu'il gagnerait.
   // Absente avant la migration 102, null si les vérifiés n'ont pas de limite.
   verified_daily_like_limit?: number | null;
+  // Likes EN RETOUR du jour (migration 115) : 5 pour un compte non vérifié,
+  // 10 pour un compte vérifié. Absents avant la migration 115.
+  like_backs_unlimited?: boolean;
+  daily_like_back_limit?: number | null;
+  like_backs_left?: number | null;
+  verified_daily_like_back_limit?: number | null;
 }
 
 export type SetIncognitoResult =
@@ -261,7 +268,7 @@ export type DirectMessageResult =
 
 export type HistoryLikeResult =
   | { status: 'ok' }
-  | { status: 'limit_reached'; limit: number }
+  | { status: 'limit_reached'; limit: number; kind?: 'like_back' }
   | { status: 'insufficient_coins'; cost: number; balance: number }
   | { status: 'match'; match_id: string };
 
