@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from '@/hooks/useRouter';
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, usePreventRemove } from 'expo-router';
 import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { FadeOutDown, SlideInDown } from 'react-native-reanimated';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { updateMyProfile, updateSearchFilters } from '@/services/api';
 import { CoinIcon, InsufficientCoinsModal } from '@/components/coins';
 import { RangeSlider } from './RangeSlider';
@@ -162,6 +163,7 @@ export default function SearchPreferences() {
   const router = useRouter();
   const { profile, refreshProfile } = useAuth();
   const { costs, apply } = useWallet();
+  const insets = useSafeAreaInsets();
   const [insufficientCost, setInsufficientCost] = useState<number | null>(null);
   // Le sexe recherché se choisit une fois, à l'inscription. Il ne se règle
   // plus dans les filtres (01/12/2026) et n'est pas réécrit ici.
@@ -182,6 +184,8 @@ export default function SearchPreferences() {
   const [smoking, setSmoking] = useState<TriState>(profile?.filter_smoking ?? null);
   const [onlineOnly, setOnlineOnly] = useState(profile?.filter_online_only ?? false);
   const [saving, setSaving] = useState(false);
+  // Départ confirmé sans appliquer : la retenue du retour est levée.
+  const [discarding, setDiscarding] = useState(false);
 
   // La ville du profil reste celle de l'inscription, validée par la
   // position. Ici on choisit seulement OÙ chercher : n'importe quelle ville
@@ -241,6 +245,25 @@ export default function SearchPreferences() {
     smoking !== (profile?.filter_smoking ?? null) ||
     onlineOnly !== (profile?.filter_online_only ?? false);
 
+  // Remet l'écran sur les filtres enregistrés (bouton « Annuler » de la
+  // barre du bas).
+  const reset = () => {
+    setAgeMin(profile?.age_min ?? 18);
+    setAgeMax(Math.min(profile?.age_max ?? AGE_MAX, AGE_MAX));
+    setWholeCountry(
+      profile?.search_scope ? profile.search_scope !== 'city' : (profile?.search_whole_country ?? false),
+    );
+    setSearchCityId(profile?.search_city_id ?? null);
+    setDmStrict(profile?.filter_dm_strict ?? false);
+    setVerifiedOnly(profile?.filter_verified_only ?? false);
+    setGoals(profile?.filter_goals ?? null);
+    setReligions(profile?.filter_religions ?? null);
+    setLanguages(profile?.filter_languages ?? null);
+    setHasChildren(profile?.filter_has_children ?? null);
+    setSmoking(profile?.filter_smoking ?? null);
+    setOnlineOnly(profile?.filter_online_only ?? false);
+  };
+
   const save = async () => {
     const min = Math.max(18, ageMin);
     const max = Math.min(AGE_MAX, ageMax);
@@ -296,13 +319,45 @@ export default function SearchPreferences() {
     }
   };
 
+  // Retour (flèche, geste, bouton Android) avec des filtres modifiés mais
+  // pas appliqués (19/12/2026) : beaucoup ne voyaient pas le bouton tout en
+  // bas et perdaient leurs réglages sans le savoir. On demande avant de
+  // quitter. Ouvrir la recherche de ville n'est pas un départ : rien ne
+  // s'affiche.
+  // Pendant l'enregistrement la retenue est levée : l'écran se referme de
+  // lui-même une fois les filtres appliqués.
+  usePreventRemove(dirty && !saving && !discarding, ({ repeat }) => {
+    if (pendingCost > 0) {
+      Alert.alert('Filtres non enregistrés', 'Tes modifications seront perdues.', [
+        { text: 'Rester', style: 'cancel' },
+        {
+          text: 'Quitter',
+          style: 'destructive',
+          onPress: () => {
+            setDiscarding(true);
+            repeat();
+          },
+        },
+      ]);
+      return;
+    }
+    const leave = () => {
+      setDiscarding(true);
+      repeat();
+    };
+    Alert.alert('Appliquer tes filtres ?', 'Tu as modifié tes filtres sans les appliquer.', [
+      { text: 'Ne pas appliquer', style: 'destructive', onPress: leave },
+      { text: 'Appliquer', onPress: () => void save() },
+    ]);
+  });
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Retour explicite : l'écran s'ouvre depuis Rencontres comme depuis
           Paramètres, on doit pouvoir en sortir sans passer par les onglets. */}
       <ScreenHeader title="Filtres" left={<HeaderBackButton />} />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, dirty && pendingCost === 0 && styles.contentWithBar]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -504,13 +559,26 @@ export default function SearchPreferences() {
         />
 
         <View style={styles.footerZone}>
-          {dirty && pendingCost === 0 ? (
-            <Button title="Enregistrer" onPress={save} loading={saving} />
-          ) : !dirty ? (
-            <Text style={styles.footerIdle}>Aucune modification effectuée.</Text>
-          ) : null}
+          {!dirty && <Text style={styles.footerIdle}>Aucune modification effectuée.</Text>}
         </View>
       </ScrollView>
+
+      {/* Dès qu'un filtre change, la barre « Appliquer » monte en bas de
+          l'écran (19/12/2026) : plus besoin de descendre jusqu'en bas. */}
+      {dirty && pendingCost === 0 && (
+        <Animated.View
+          entering={SlideInDown.duration(220)}
+          exiting={FadeOutDown.duration(160)}
+          style={[styles.applyBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
+        >
+          <View style={styles.applyBarSide}>
+            <Button title="Annuler" variant="outline" onPress={reset} disabled={saving} />
+          </View>
+          <View style={styles.applyBarMain}>
+            <Button title="Appliquer" onPress={save} loading={saving} />
+          </View>
+        </Animated.View>
+      )}
 
       {/* Une option payante vient d'être choisie : barre fixe en bas de
           l'écran, le montant est annoncé avant de débiter. */}

@@ -4,6 +4,8 @@ import { colors, radius, shadows, spacing } from '@/theme';
 export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.md, paddingTop: 0 },
+  // Place laissée sous le dernier filtre pour la barre « Appliquer ».
+  contentWithBar: { paddingBottom: 120 },
   intro: {
     fontSize: 13,
     color: colors.textMuted,
@@ -180,6 +182,19 @@ export const styles = StyleSheet.create({
     color: colors.textMuted,
     paddingVertical: spacing.md,
   },
+  applyBar: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    backgroundColor: colors.card,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    ...shadows.floating,
+    shadowOffset: { width: 0, height: -6 },
+  },
+  applyBarSide: { flex: 1 },
+  applyBarMain: { flex: 2 },
   payBar: {
     backgroundColor: colors.card,
     padding: spacing.md,
