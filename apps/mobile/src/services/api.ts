@@ -218,19 +218,64 @@ export async function uploadPhoto(
   if (uploadError) throw uploadError;
   await uploadThumb(path, thumbBase64);
 
-  const { data, error } = await supabase
-    .from('photos')
-    .insert({ user_id: userId, storage_path: path, position })
-    .select('id, user_id, storage_path, position')
-    .single();
-  if (error) throw error;
-  return data as MyPhoto;
+  // Le fichier est parti ; il faut maintenant le rattacher au profil. Sur un
+  // réseau qui coupe, cette seconde étape pouvait échouer et laisser un
+  // fichier sans photo sur le profil (constaté le 19/12/2026 sur 18 comptes).
+  // On réessaie donc, et si rien n'y fait le fichier est retiré : jamais de
+  // photo envoyée mais invisible.
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < PHOTO_ROW_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await sleep(PHOTO_ROW_RETRY_MS * attempt);
+    // Une tentative précédente a pu réussir côté serveur sans que la réponse
+    // arrive : on regarde avant de recréer la ligne, pour ne pas la doubler.
+    if (attempt > 0) {
+      const { data: existing } = await supabase
+        .from('photos')
+        .select('id, user_id, storage_path, position')
+        .eq('storage_path', path)
+        .maybeSingle();
+      if (existing) return existing as MyPhoto;
+    }
+    const { data, error } = await supabase
+      .from('photos')
+      .insert({ user_id: userId, storage_path: path, position })
+      .select('id, user_id, storage_path, position')
+      .single();
+    if (!error) return data as MyPhoto;
+    lastError = error;
+  }
+  await removePhotoFiles(path);
+  throw lastError;
+}
+
+const PHOTO_ROW_ATTEMPTS = 3;
+const PHOTO_ROW_RETRY_MS = 1200;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Retire une photo et sa miniature du stockage, avec une seconde tentative :
+// une erreur ici ne remonte plus en silence (la ligne est déjà partie, le
+// fichier resterait seul).
+async function removePhotoFiles(path: string): Promise<void> {
+  if (path.startsWith('http')) return;
+  const files = [path, thumbPathOf(path)];
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { error } = await supabase.storage.from('photos').remove(files);
+      if (!error) return;
+    } catch {
+      // réseau : on retente une fois
+    }
+    if (attempt === 0) await sleep(PHOTO_ROW_RETRY_MS);
+  }
 }
 
 export async function deletePhoto(photo: MyPhoto): Promise<void> {
   const { error } = await supabase.from('photos').delete().eq('id', photo.id);
   if (error) throw error;
-  await supabase.storage.from('photos').remove([photo.storage_path, thumbPathOf(photo.storage_path)]);
+  await removePhotoFiles(photo.storage_path);
 }
 
 // Remplace l'image d'une photo existante SANS toucher à sa ligne : même
@@ -259,12 +304,10 @@ export async function replacePhoto(
     .select('id, user_id, storage_path, position')
     .single();
   if (error) {
-    await supabase.storage.from('photos').remove([path, thumbPathOf(path)]);
+    await removePhotoFiles(path);
     throw error;
   }
-  await supabase.storage
-    .from('photos')
-    .remove([photo.storage_path, thumbPathOf(photo.storage_path)]);
+  await removePhotoFiles(photo.storage_path);
   return data as MyPhoto;
 }
 
