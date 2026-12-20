@@ -48,7 +48,26 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
   }
 }
 
+// Abonnés à une clé : prévenus à chaque écriture, avec la nouvelle valeur.
+// Sert aux affichages qui doivent suivre une donnée mise en cache ailleurs
+// (la photo de l'onglet Profil suit « my-photos »).
+const watchers = new Map<string, Set<(value: unknown) => void>>();
+
+export function watchCacheKey<T>(key: string, cb: (value: T) => void): () => void {
+  let set = watchers.get(key);
+  if (!set) {
+    set = new Set();
+    watchers.set(key, set);
+  }
+  const fn = cb as (value: unknown) => void;
+  set.add(fn);
+  return () => {
+    set.delete(fn);
+  };
+}
+
 export async function cacheSet(key: string, value: unknown): Promise<void> {
+  for (const cb of watchers.get(key) ?? []) cb(value);
   try {
     const raw = JSON.stringify(value);
     const db = await openDb();

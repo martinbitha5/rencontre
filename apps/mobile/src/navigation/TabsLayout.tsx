@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { Redirect, Tabs, usePathname } from 'expo-router';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileNudge } from '@/components/ProfileNudge';
@@ -14,7 +14,9 @@ import {
   getTeamInbox,
   touchLastActive,
 } from '@/services/api';
-import { cacheSet } from '@/utils/cache';
+import { cacheGet, cacheSet, watchCacheKey } from '@/utils/cache';
+import { Photo } from '@/components/Photo';
+import type { MyPhoto } from '@/types';
 import { onIntroDone } from '@/utils/introState';
 import { registerForPushNotifications } from '@/services/notifications';
 import { useAuth } from '@/providers/auth';
@@ -42,6 +44,44 @@ function tabIcon(active: keyof typeof Ionicons.glyphMap, inactive: keyof typeof 
   );
 }
 
+// Photo principale de l'utilisateur, pour l'onglet Profil : lue dans le
+// cache « my-photos » puis suivie à chaque mise à jour (ajout, ordre,
+// suppression d'une photo).
+function useMyMainPhoto(): string | null {
+  const [path, setPath] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const pick = (photos: MyPhoto[] | null) => {
+      if (!alive) return;
+      const sorted = [...(photos ?? [])].sort((a, b) => a.position - b.position);
+      setPath(sorted[0]?.storage_path ?? null);
+    };
+    cacheGet<MyPhoto[]>('my-photos').then(pick);
+    const stop = watchCacheKey<MyPhoto[]>('my-photos', pick);
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, []);
+  return path;
+}
+
+// Onglet Profil : la photo de l'utilisateur en rond, comme les applis de
+// rencontre qu'on connaît ; l'icône tant qu'il n'a pas de photo.
+function profileTabIcon(photoPath: string | null) {
+  // eslint-disable-next-line react/display-name
+  return ({ color, focused }: { color: ColorValue; focused: boolean }) =>
+    photoPath ? (
+      <Photo
+        path={photoPath}
+        style={[styles.avatar, focused && { borderColor: color as string }]}
+        contentFit="cover"
+      />
+    ) : (
+      <Ionicons name={focused ? 'person' : 'person-outline'} size={24} color={color as string} />
+    );
+}
+
 // Les onglets n'existent que pour un compte connecté et onboardé. Au
 // démarrage à froid, la route initiale est l'onglet Rencontres : sans ce
 // garde, les onglets se montaient avant que la navigation ne renvoie vers
@@ -65,6 +105,7 @@ const BADGES_POLL_MS = 60 * 1000;
 function SignedInTabs() {
   const insets = useSafeAreaInsets();
   const barSpace = tabBarSpace(insets.bottom);
+  const myPhoto = useMyMainPhoto();
   // Sur Rencontres, la pilule flotte sur la photo plein écran : verre sombre
   // et icônes blanches. Ailleurs, verre clair aux couleurs du thème.
   const pathname = usePathname();
@@ -250,7 +291,7 @@ function SignedInTabs() {
         name="profile"
         options={{
           title: 'Profil',
-          tabBarIcon: tabIcon('person', 'person-outline'),
+          tabBarIcon: profileTabIcon(myPhoto),
         }}
       />
     </Tabs>
@@ -264,6 +305,13 @@ function SignedInTabs() {
 const ACTIVE_FILL = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(16, 17, 19, 0.07)';
 
 const styles = StyleSheet.create({
+  avatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
   glassBar: {
     ...StyleSheet.absoluteFill,
     overflow: 'hidden',
