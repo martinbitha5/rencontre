@@ -83,15 +83,18 @@ const ACTION_RED = '#ee3a2f';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 // Carte de section (modèle Tinder) : petite icône et titre gris en tête,
-// le contenu dessous.
+// le contenu dessous, et un bouton « Répondre » en bas à droite pour
+// écrire à la personne à partir de ce qu'on vient de lire.
 function Card({
   icon,
   title,
   children,
+  onReply,
 }: {
   icon: IconName;
   title: string;
   children: React.ReactNode;
+  onReply?: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -100,6 +103,17 @@ function Card({
         <Text style={styles.cardTitle}>{title}</Text>
       </View>
       {children}
+      {onReply && (
+        <Pressable
+          style={({ pressed }) => [styles.replyBtn, pressed && { opacity: 0.6 }]}
+          onPress={onReply}
+          accessibilityRole="button"
+          accessibilityLabel={`Répondre à « ${title} »`}
+        >
+          <Ionicons name="paper-plane" size={18} color={ACTION_BLUE} />
+          <Text style={styles.replyText}>Répondre</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -367,6 +381,14 @@ export function ProfileDetailModal({
   // Bouton du milieu : le favori (étoile) quand l'écran appelant le gère,
   // sinon le message direct.
   const showStar = !!onToggleFavorite;
+  // « Répondre » sous chaque bloc : écrire en premier depuis Rencontres ou
+  // Activité, ou rouvrir la conversation si elle existe déjà. Rien dans
+  // l'aperçu de mon propre profil.
+  const onReply = isSelf
+    ? undefined
+    : matchId
+      ? openConversation
+      : onMessage;
 
   return (
     <Modal visible transparent={false} animationType="slide" onRequestClose={onClose}>
@@ -456,7 +478,7 @@ export function ProfileDetailModal({
 
                 {/* Je recherche : l'intention, en grand. */}
                 {!!goal && (
-                  <Card icon="search" title="Je recherche">
+                  <Card icon="search" title="Je recherche" onReply={onReply}>
                     <View style={styles.goalRow}>
                       <Ionicons
                         name={goalIcon(profile.relationship_goal)}
@@ -469,14 +491,14 @@ export function ProfileDetailModal({
                 )}
 
                 {!!profile.bio && (
-                  <Card icon="chatbubble-ellipses" title="À propos de moi">
+                  <Card icon="chatbubble-ellipses" title="À propos de moi" onReply={onReply}>
                     <Text style={styles.bio}>{profile.bio}</Text>
                   </Card>
                 )}
 
                 {/* L'essentiel : où, quand, qui. Une ligne par info. */}
                 {(hasEssentials || !!online || !!genderValue || !!heightValue) && (
-                  <Card icon="person-circle" title="L'essentiel">
+                  <Card icon="person-circle" title="L'essentiel" onReply={onReply}>
                     <ListRows
                       rows={[
                         { icon: 'location-outline', value: placeValue },
@@ -492,7 +514,7 @@ export function ProfileDetailModal({
 
                 {/* Les bases : libellé au-dessus, valeur avec son icône. */}
                 {(religionValue || languagesValue) && (
-                  <Card icon="pricetag" title="Les bases">
+                  <Card icon="pricetag" title="Les bases" onReply={onReply}>
                     <LabeledRows
                       rows={[
                         { icon: 'book-outline', label: 'Religion', value: religionValue },
@@ -503,7 +525,7 @@ export function ProfileDetailModal({
                 )}
 
                 {hasLifestyle && (
-                  <Card icon="pricetag" title="Mode de vie">
+                  <Card icon="pricetag" title="Mode de vie" onReply={onReply}>
                     <LabeledRows
                       rows={[
                         { icon: 'flame-outline', label: 'Tabac', value: smokingValue },
@@ -520,7 +542,7 @@ export function ProfileDetailModal({
                 )}
 
                 {(profile.interests ?? []).length > 0 && (
-                  <Card icon="shapes" title="Passions">
+                  <Card icon="shapes" title="Passions" onReply={onReply}>
                     <View style={styles.chips}>
                       {profile.interests.map((i) => (
                         <View key={i} style={styles.chip}>
@@ -777,6 +799,19 @@ const styles = StyleSheet.create({
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: spacing.md },
   cardTitle: { fontSize: 15, fontWeight: '600', color: colors.textMuted },
+  replyBtn: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: spacing.md,
+    height: 44,
+    paddingHorizontal: 18,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  replyText: { fontSize: 16, fontWeight: '800', color: colors.text },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   goalText: { flexShrink: 1, fontSize: 22, fontWeight: '600', color: colors.text },
   bio: { fontSize: 17, color: colors.text, lineHeight: 24 },
