@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -8,10 +7,12 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { KeyboardAvoidingView, KEYBOARD_PRESS_RETENTION } from '@/components/keyboard';
@@ -21,14 +22,15 @@ import { COIN_NAME_PLURAL, formatCoins } from '@/config/economy';
 import { PAYMENTS_ENABLED } from '@/config/features';
 import { haptic } from '@/utils/haptics';
 import { useWallet } from '@/providers/wallet';
-import { colors, flame, keyboardAppearance } from '@/theme';
+import { GOAL_OPTIONS, labelFor } from '@/profileOptions';
 import type { DirectMessageResult } from '@/types';
 import { Photo } from '@/components/Photo';
 
-// Écran d'envoi du premier message, plein écran et clair : en-tête avec retour
-// et titre centré, la carte du destinataire, un grand champ encadré qui
-// signale le minimum de caractères, le compteur, la règle de contenu, puis le
-// coût et le bouton d'envoi en bas.
+// Écran d'envoi du premier message (20/12/2026, modèle Tinder) : fond
+// sombre, croix en haut à gauche, une phrase d'accroche, puis un carrousel
+// horizontal des photos et des infos de la personne, et le champ de message
+// en pilule tout en bas. Clavier ouvert, l'accroche s'efface et le prénom
+// passe dans l'en-tête.
 //
 // La logique est inchangée : mêmes règles de contenu, même envoi, même
 // contrat (target / onClose / onResult) pour les écrans qui l'utilisent.
@@ -40,18 +42,31 @@ import { Photo } from '@/components/Photo';
 interface Target {
   user_id: string;
   display_name: string;
-  // Présent sur les profils du feed et des favoris : sert au fond et au
-  // portrait. Sans photo, l'écran retombe sur le dégradé de marque.
+  // Présent sur les profils du feed et des favoris : nourrit le carrousel.
   photos?: { path: string }[];
+  // Infos facultatives du profil, affichées en cartes après les photos.
+  birth_date?: string | null;
+  city_name?: string | null;
+  gender?: string | null;
+  height_cm?: number | null;
+  job_title?: string | null;
+  education?: string | null;
+  languages?: string[] | null;
+  relationship_goal?: string | null;
+  bio?: string | null;
 }
+
+// Couleurs fixes de l'écran, sombre quel que soit le thème.
+const DM_BG = '#12151c';
+const DM_FIELD = '#1c202a';
+const DM_LINE = 'rgba(255,255,255,0.16)';
+const DM_TEXT = '#ffffff';
+const DM_MUTED = 'rgba(255,255,255,0.6)';
+const DM_ACCENT = '#7aa2f7';
 
 const DM_MAX = 150;
 // Un « salut » d'une lettre ne lance pas une conversation : deux au minimum.
 const DM_MIN = 2;
-
-// Largeur maximale de la colonne de contenu : sur tablette ou en paysage,
-// le formulaire reste une colonne lisible au centre au lieu de s'étirer.
-const COLUMN_MAX = 480;
 
 // Un premier DM ne doit pas permettre de partager des coordonnées : pas de
 // chiffres (numéros de téléphone), pas de caractères spéciaux (@, handles,
@@ -111,7 +126,11 @@ export function DirectMessageModal({
     ];
     return () => subs.forEach((s) => s.remove());
   }, []);
-  const showHero = !keyboardOpen;
+  const { width: winW } = useWindowDimensions();
+  // Carte du carrousel : carrée, un peu moins large que l'écran pour laisser
+  // deviner la suivante.
+  const cardW = Math.min(Math.round(winW * 0.8), 380);
+  const [slide, setSlide] = useState(0);
 
   const [draft, setDraft] = useState('');
   const [focused, setFocused] = useState(false);
@@ -123,6 +142,7 @@ export function DirectMessageModal({
     setDraft('');
     setError(null);
     setSending(false);
+    setSlide(0);
   }, [target?.user_id]);
 
   const freeLeft = wallet
@@ -158,13 +178,104 @@ export function DirectMessageModal({
     onClose();
   };
 
-  const photoPath = target?.photos?.[0]?.path ?? null;
+  const photos = target?.photos ?? [];
+  // Cartes d'infos après les photos : l'essentiel, puis l'intention et la
+  // présentation. Une carte sans aucune valeur n'est pas montrée.
+  const essentials = [
+    { icon: 'location-outline' as const, value: target?.city_name ?? null },
+    {
+      icon: 'resize-outline' as const,
+      value: target?.height_cm ? `${(target.height_cm / 100).toFixed(2).replace('.', ',')} m` : null,
+    },
+    {
+      icon: 'person-outline' as const,
+      value: target?.gender ? (target.gender === 'homme' ? 'Homme' : 'Femme') : null,
+    },
+    { icon: 'briefcase-outline' as const, value: target?.job_title ?? null },
+    { icon: 'language-outline' as const, value: (target?.languages ?? []).join(', ') || null },
+  ].filter((r) => !!r.value);
+  const goal = labelFor(GOAL_OPTIONS, target?.relationship_goal ?? null);
+  const slides: ({ kind: 'photo'; path: string } | { kind: 'essentials' } | { kind: 'about' })[] = [
+    ...photos.map((p) => ({ kind: 'photo' as const, path: p.path })),
+    ...(essentials.length ? [{ kind: 'essentials' as const }] : []),
+    ...(goal || target?.bio ? [{ kind: 'about' as const }] : []),
+  ];
   const shownError = contentError ?? error;
 
   const trimmed = draft.trim();
   const tooShort = trimmed.length < DM_MIN;
   const canSend = !tooShort && contentError === null && !sending;
   const left = DM_MAX - draft.length;
+
+  const renderSlide = (item: (typeof slides)[number], index: number) => {
+    const active = index === slide;
+    if (item.kind === 'photo') {
+      return (
+        <View
+          key={`p${index}`}
+          style={[styles.slide, { width: cardW, height: cardW }, active && styles.slideActive]}
+        >
+          <Photo path={item.path} style={StyleSheet.absoluteFill} contentFit="cover" />
+          {photos.length > 1 && (
+            <View style={styles.counter}>
+              <Text style={styles.counterText}>{`${index + 1}/${photos.length}`}</Text>
+            </View>
+          )}
+        </View>
+      );
+    }
+    return (
+      <View
+        key={item.kind}
+        style={[
+          styles.slide,
+          styles.infoSlide,
+          { width: cardW, height: cardW },
+          active && styles.slideActive,
+        ]}
+      >
+        {item.kind === 'essentials' ? (
+          <>
+            <View style={styles.infoHead}>
+              <Ionicons name="person-circle" size={18} color="#5f6470" />
+              <Text style={styles.infoTitle}>{"L'essentiel"}</Text>
+            </View>
+            {essentials.map((r, i) => (
+              <View key={r.icon} style={[styles.infoRow, i > 0 && styles.infoDivider]}>
+                <Ionicons name={r.icon} size={20} color="#111111" />
+                <Text style={styles.infoValue} numberOfLines={2}>
+                  {r.value}
+                </Text>
+              </View>
+            ))}
+          </>
+        ) : (
+          <>
+            {!!goal && (
+              <>
+                <View style={styles.infoHead}>
+                  <Ionicons name="search" size={18} color="#5f6470" />
+                  <Text style={styles.infoTitle}>Je recherche</Text>
+                </View>
+                <Text style={styles.goalText}>{goal}</Text>
+              </>
+            )}
+            {!!target?.bio && (
+              <>
+                <View style={[styles.infoHead, !!goal && { marginTop: 18 }]}>
+                  <Ionicons name="chatbubble-ellipses" size={18} color="#5f6470" />
+                  <Text style={styles.infoTitle}>À propos</Text>
+                </View>
+                <Text style={styles.bioText} numberOfLines={goal ? 5 : 9}>
+                  {target.bio}
+                </Text>
+              </>
+            )}
+          </>
+        )}
+      </View>
+    );
+  };
 
   return (
     <Modal
@@ -186,12 +297,10 @@ export function DirectMessageModal({
           },
         ]}
       >
-        <KeyboardAvoidingView
-          // Le champ et le bouton Envoyer restent au-dessus du clavier, sur
-          // iOS comme sur Android (components/keyboard).
-          style={styles.flex}
-        >
-          {/* En-tête : retour à gauche, titre centré. */}
+        <StatusBar barStyle="light-content" />
+        <KeyboardAvoidingView style={styles.flex}>
+          {/* En-tête : la croix à gauche ; clavier ouvert, le prénom au
+              centre. */}
           <View style={styles.header}>
             <Pressable
               onPress={() => {
@@ -201,139 +310,103 @@ export function DirectMessageModal({
               hitSlop={12}
               disabled={sending}
               accessibilityRole="button"
-              accessibilityLabel="Retour"
-              style={({ pressed }) => [styles.headerBtn, pressed && { opacity: 0.5 }]}
+              accessibilityLabel="Fermer"
+              style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.6 }]}
             >
-              <Ionicons name="chevron-back" size={28} color={colors.text} />
+              <Ionicons name="close" size={28} color={DM_TEXT} />
             </Pressable>
             <Text style={styles.headerTitle} numberOfLines={1}>
-              Envoyer un DM
+              {keyboardOpen ? target?.display_name : ''}
             </Text>
-            <View style={styles.headerBtn} />
+            <View style={styles.closeSpacer} />
           </View>
 
-          <View style={[styles.body, styles.column]}>
-            {/* À qui l'on écrit. La carte s'efface quand le clavier monte :
-                le champ garde la place. */}
-            {showHero && (
-              <View style={styles.recipient}>
-                {photoPath ? (
-                  <Photo
-                    path={photoPath}
-                    style={styles.avatar}
-                    contentFit="cover"
-                  />
-                ) : (
-                  <View style={[styles.avatar, styles.avatarFallback]}>
-                    <Ionicons name="person" size={24} color={colors.primary} />
-                  </View>
-                )}
-                <View style={styles.recipientText}>
-                  <Text style={styles.recipientName} numberOfLines={1}>
-                    {target?.display_name}
-                  </Text>
-                  <Text style={styles.recipientHint} numberOfLines={1}>
-                    Ton message arrive dans ses DMs
-                  </Text>
+          {!keyboardOpen && (
+            <View style={styles.intro}>
+              <Text style={styles.kicker}>Augmente tes chances de matcher</Text>
+              <Text style={styles.lead}>
+                {`Écris à ${target?.display_name ?? ''} sans attendre le match. Un message sincère fait toute la différence.`}
+              </Text>
+            </View>
+          )}
+
+          {/* Carrousel : les photos, puis les infos. La carte regardée
+              porte un liseré clair. */}
+          <View style={styles.carouselWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={cardW + 12}
+              decelerationRate="fast"
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.carousel}
+              onScroll={(e) => {
+                const i = Math.round(e.nativeEvent.contentOffset.x / (cardW + 12));
+                if (i !== slide) setSlide(Math.max(0, Math.min(i, slides.length - 1)));
+              }}
+              scrollEventThrottle={32}
+            >
+              {slides.length > 0 ? (
+                slides.map(renderSlide)
+              ) : (
+                <View style={[styles.slide, styles.emptySlide, { width: cardW, height: cardW }]}>
+                  <Ionicons name="person" size={56} color={DM_MUTED} />
                 </View>
-                <View style={styles.recipientBadge}>
-                  <Ionicons name="chatbubble-ellipses" size={18} color={colors.primary} />
-                </View>
-              </View>
+              )}
+            </ScrollView>
+          </View>
+
+          <View style={styles.footer}>
+            {shownError ? (
+              <Text style={styles.error}>{shownError}</Text>
+            ) : (
+              <Text style={styles.rule}>
+                {PAYMENTS_ENABLED
+                  ? freeLeft !== null && freeLeft > 0
+                    ? `Message offert. Encore ${freeLeft} offert${freeLeft > 1 ? 's' : ''}.`
+                    : `Ce message coûte ${formatCoins(costs.dm_cost)} ${COIN_NAME_PLURAL}.`
+                  : 'Pas de numéro ni de réseaux sociaux, juste des mots.'}
+              </Text>
             )}
 
-            <Text style={styles.lead}>
-              Écris un message direct à {target?.display_name}. Parle avec ton cœur et surtout,
-              sois poli(e).
-            </Text>
-
-            <View
-              style={[
-                styles.field,
-                focused && styles.fieldFocused,
-                shownError ? styles.fieldError : null,
-              ]}
-            >
+            {/* Le champ en pilule, le bouton d'envoi rond à droite. */}
+            <View style={[styles.field, focused && styles.fieldFocused, shownError ? styles.fieldError : null]}>
               <TextInput
-                keyboardAppearance={keyboardAppearance}
+                keyboardAppearance="dark"
                 style={styles.input}
-                placeholder="Écris quelque chose de sympa"
-                placeholderTextColor={colors.textMuted}
+                placeholder="Ton message"
+                placeholderTextColor={DM_MUTED}
                 value={draft}
                 onChangeText={setDraft}
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 multiline
                 maxLength={DM_MAX}
-                autoFocus
-                scrollEnabled
+                accessibilityLabel={`Message à ${target?.display_name ?? ''}`}
               />
-              {tooShort && <Text style={styles.minHint}>Min. {DM_MIN}</Text>}
+              {draft.length > DM_MAX - 30 && <Text style={styles.left}>{left}</Text>}
+              <Pressable
+                onPress={() => {
+                  haptic.impact();
+                  send();
+                }}
+                pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
+                disabled={!canSend}
+                accessibilityRole="button"
+                accessibilityLabel="Envoyer le message"
+                style={({ pressed }) => [
+                  styles.sendBtn,
+                  canSend && styles.sendBtnOn,
+                  pressed && { transform: [{ scale: 0.94 }] },
+                ]}
+              >
+                {sending ? (
+                  <ActivityIndicator color="#111111" />
+                ) : (
+                  <Ionicons name="arrow-up" size={22} color={canSend ? '#111111' : DM_MUTED} />
+                )}
+              </Pressable>
             </View>
-
-            <Text style={[styles.meta, left <= 15 && styles.metaWarn]}>
-              {left} caractère{left > 1 ? 's' : ''} restant{left > 1 ? 's' : ''}
-            </Text>
-
-            {shownError ? (
-              <Text style={styles.error}>{shownError}</Text>
-            ) : (
-              <View style={styles.ruleRow}>
-                <Ionicons name="shield-checkmark-outline" size={15} color={colors.textMuted} />
-                <Text style={styles.ruleText}>
-                  Pas de numéro ni de réseaux sociaux, juste des mots.
-                </Text>
-              </View>
-            )}
-          </View>
-
-          <View style={[styles.footer, styles.column]}>
-            {/* Le coût, dit en une phrase. Rien à payer tant que l'app est
-                gratuite. */}
-            <Text style={styles.cost}>
-              {!PAYMENTS_ENABLED
-                ? 'Ce DM est gratuit.'
-                : freeLeft !== null && freeLeft > 0
-                  ? `Ce DM est offert. Encore ${freeLeft} message${freeLeft > 1 ? 's' : ''} offert${freeLeft > 1 ? 's' : ''}.`
-                  : `Ce DM te coûtera ${formatCoins(costs.dm_cost)} ${COIN_NAME_PLURAL}.`}
-            </Text>
-
-            <Pressable
-              onPress={() => {
-                haptic.impact();
-                send();
-              }}
-              pressRetentionOffset={KEYBOARD_PRESS_RETENTION}
-              disabled={!canSend}
-              accessibilityRole="button"
-              accessibilityLabel="Envoyer le message"
-              style={({ pressed }) => [
-                styles.sendBtn,
-                !canSend && !sending && styles.sendBtnOff,
-                pressed && { transform: [{ scale: 0.98 }] },
-              ]}
-            >
-              {(canSend || sending) && (
-                <LinearGradient
-                  colors={flame}
-                  start={{ x: 0, y: 1 }}
-                  end={{ x: 1, y: 0 }}
-                  style={StyleSheet.absoluteFill}
-                />
-              )}
-              {sending ? (
-                <ActivityIndicator color={colors.textOnPrimary} />
-              ) : (
-                <>
-                  <Text style={[styles.sendText, !canSend && styles.sendTextOff]}>Envoyer</Text>
-                  <Ionicons
-                    name="paper-plane"
-                    size={17}
-                    color={canSend ? colors.textOnPrimary : colors.textMuted}
-                  />
-                </>
-              )}
-            </Pressable>
           </View>
         </KeyboardAvoidingView>
       </View>
@@ -342,123 +415,98 @@ export function DirectMessageModal({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: DM_BG },
   flex: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  headerBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  closeBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: DM_LINE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeSpacer: { width: 48 },
   headerTitle: {
     flex: 1,
     textAlign: 'center',
     fontSize: 20,
     fontWeight: '800',
-    color: colors.primaryDeep,
-    letterSpacing: -0.2,
+    color: DM_TEXT,
   },
-  // Colonne bornée en largeur : tablette et paysage compris.
-  column: { width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center' },
-  body: { flex: 1, paddingHorizontal: 20, paddingTop: 8 },
-  recipient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.inputBg,
-    borderWidth: 1,
-    borderColor: colors.border,
+  intro: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, gap: 8 },
+  kicker: { fontSize: 16, fontWeight: '700', color: DM_ACCENT },
+  lead: { fontSize: 20, lineHeight: 26, fontWeight: '700', color: DM_TEXT },
+  carouselWrap: { flex: 1, paddingTop: 20 },
+  carousel: { paddingHorizontal: 18, gap: 12, alignItems: 'flex-start' },
+  slide: {
     borderRadius: 18,
-    padding: 12,
-    marginBottom: 16,
-  },
-  avatar: { width: 48, height: 48, borderRadius: 24 },
-  avatarFallback: {
-    backgroundColor: colors.selected,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recipientText: { flex: 1, minWidth: 0 },
-  recipientName: { fontSize: 16, fontWeight: '800', color: colors.text },
-  recipientHint: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
-  recipientBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.selected,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lead: { fontSize: 15, lineHeight: 22, color: colors.textMuted, marginBottom: 14 },
-  // Le champ prend la hauteur libre (bornée) ; il défile à l'intérieur
-  // seulement si le message dépasse encore.
-  field: {
-    flex: 1,
-    minHeight: 120,
-    maxHeight: 240,
+    overflow: 'hidden',
+    backgroundColor: DM_FIELD,
     borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 32,
-    backgroundColor: colors.background,
+    borderColor: 'transparent',
   },
-  fieldFocused: { borderColor: colors.primary },
-  fieldError: { borderColor: colors.danger },
+  slideActive: { borderColor: 'rgba(170,190,255,0.75)' },
+  emptySlide: { alignItems: 'center', justifyContent: 'center' },
+  counter: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  counterText: { color: '#ffffff', fontSize: 13, fontWeight: '600' },
+  infoSlide: { backgroundColor: '#f3f2f2', padding: 20, justifyContent: 'center' },
+  infoHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  infoTitle: { fontSize: 15, fontWeight: '600', color: '#5f6470' },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11 },
+  infoDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#d9d9de' },
+  infoValue: { flexShrink: 1, fontSize: 17, color: '#111111' },
+  goalText: { fontSize: 21, fontWeight: '600', color: '#111111' },
+  bioText: { fontSize: 16, lineHeight: 22, color: '#111111' },
+  footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, gap: 8 },
+  rule: { fontSize: 13, color: DM_MUTED, paddingHorizontal: 8 },
+  error: { fontSize: 13, color: '#ff8a80', paddingHorizontal: 8 },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    minHeight: 64,
+    paddingLeft: 20,
+    paddingRight: 8,
+    paddingVertical: 8,
+    borderRadius: 32,
+    backgroundColor: DM_FIELD,
+    borderWidth: 1,
+    borderColor: DM_LINE,
+  },
+  fieldFocused: { borderColor: 'rgba(255,255,255,0.35)' },
+  fieldError: { borderColor: '#ff8a80' },
   input: {
     flex: 1,
-    fontSize: 17,
+    maxHeight: 120,
+    fontSize: 18,
     lineHeight: 24,
-    color: colors.text,
-    textAlignVertical: 'top',
+    color: DM_TEXT,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
-  minHint: {
-    position: 'absolute',
-    right: 14,
-    bottom: 10,
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.danger,
-  },
-  meta: {
-    marginTop: 8,
-    paddingHorizontal: 4,
-    fontSize: 13,
-    color: colors.textMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  metaWarn: { color: colors.danger, fontWeight: '700' },
-  ruleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
-    paddingHorizontal: 4,
-    minHeight: 20,
-  },
-  ruleText: { color: colors.textMuted, fontSize: 13, flexShrink: 1 },
-  // L'erreur prend la place de la règle : même hauteur, rien ne saute.
-  error: {
-    color: colors.danger,
-    fontSize: 13,
-    marginTop: 10,
-    paddingHorizontal: 4,
-    minHeight: 20,
-  },
-  footer: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, gap: 12 },
-  cost: { textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.textMuted },
+  left: { color: DM_MUTED, fontSize: 13, marginRight: 8, marginBottom: 16 },
   sendBtn: {
-    height: 56,
-    borderRadius: 999,
-    overflow: 'hidden',
-    flexDirection: 'row',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
   },
-  sendBtnOff: { backgroundColor: colors.surface },
-  sendText: { fontSize: 16, fontWeight: '800', color: colors.textOnPrimary },
-  sendTextOff: { color: colors.textMuted },
+  sendBtnOn: { backgroundColor: '#ffffff' },
 });
