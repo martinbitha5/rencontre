@@ -860,7 +860,7 @@ export default function Discover() {
             {bannersBlock}
           </View>
           {/* Les trois décisions : Passer, DM, Like, uniquement par ces
-              boutons. Glisser la carte fait défiler les photos, la toucher
+              boutons. Glisser la carte fait défiler les photos, la flèche
               ouvre le profil. */}
           <Animated.View entering={FadeIn.duration(350)} style={[styles.actions, { bottom: actionsBottom }]}>
             <PressableScale

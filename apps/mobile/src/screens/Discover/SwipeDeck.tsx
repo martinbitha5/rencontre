@@ -47,7 +47,7 @@ export interface SwipeDeckHandle {
 // Le glissement horizontal fait défiler les photos du profil, comme un
 // carrousel : la bande de photos suit le doigt et se cale sur la suivante ou
 // la précédente au relâchement. Il ne décide jamais d'un like ou d'un non :
-// ces décisions passent par les boutons. Toucher la photo, n'importe où,
+// ces décisions passent par les boutons. La flèche de la carte, et elle seule,
 // ouvre le profil complet.
 const PAGE_RATIO = 0.18; // part de la largeur à franchir pour changer de photo
 const PAGE_VELOCITY = 450; // un geste vif change de photo même sur une courte course

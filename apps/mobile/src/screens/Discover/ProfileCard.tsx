@@ -2,8 +2,8 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewProps } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { photoUrl } from '@/services/api';
 import { VerifiedBadgeButton } from '@/components/ui';
@@ -70,24 +70,7 @@ export function ProfileCard({
   topInset?: number;
   bottomInset?: number;
 }) {
-  // Un vrai appui seulement : le doigt doit se relever presque là où il s'est
-  // posé. Sans ce garde-fou, un balayage vers le haut ou le bas, qui ne sort
-  // pas de la carte, se terminait comme un appui et ouvrait le profil.
-  const pressStart = useRef<{ x: number; y: number } | null>(null);
   const [cardH, setCardH] = useState(0);
-  const onPressIn = (e: GestureResponderEvent) => {
-    pressStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-  };
-  const onTap = (e: GestureResponderEvent) => {
-    const start = pressStart.current;
-    pressStart.current = null;
-    if (!onOpenDetail || !start) return;
-    const dx = e.nativeEvent.pageX - start.x;
-    const dy = e.nativeEvent.pageY - start.y;
-    if (dx * dx + dy * dy > TAP_SLOP * TAP_SLOP) return;
-    onOpenDetail();
-  };
-
   const photos = profile.photos ?? [];
   const carousel = !!photoPos && photos.length > 1 && pageWidth > 0;
   const index = Math.min(photoIndex, Math.max(photos.length - 1, 0));
@@ -156,18 +139,6 @@ export function ProfileCard({
       <LinearGradient colors={TOP_SCRIM} style={[styles.topScrim, { height: topInset + 60 }]} pointerEvents="none" />
       <LinearGradient colors={BOTTOM_SCRIM} style={styles.bottomScrim} pointerEvents="none" />
 
-      {/* Toucher la photo, n'importe où, ouvre le profil complet. Le
-          glissement horizontal, lui, fait défiler les photos. */}
-      {onOpenDetail && (
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPressIn={onPressIn}
-          onPress={onTap}
-          accessibilityRole="button"
-          accessibilityLabel={`Voir le profil de ${profile.display_name}`}
-        />
-      )}
-
       {/* Repères de photos, en traits horizontaux sous l'en-tête. */}
       {photos.length > 1 && (
         <View style={[styles.dashes, { top: topInset + 4 }]} pointerEvents="none">
@@ -196,7 +167,9 @@ export function ProfileCard({
 
       {/* Bas : la facette de la photo affichée, puis le bouton du profil. */}
       <View style={[styles.info, { bottom: bottomInset + 14 }]} pointerEvents="box-none">
-        <Pressable style={styles.infoText} onPressIn={onPressIn} onPress={onTap}>
+        {/* Seule la flèche ouvre le profil (20/12/2026) : toucher la photo
+            ne fait plus rien, un appui involontaire n'ouvre plus la fiche. */}
+        <View style={styles.infoText} pointerEvents="none">
           {facet.kind === 'main' && facet.badges.length > 0 && (
             <View style={styles.badges}>
               {facet.badges.map((b) => (
@@ -218,7 +191,7 @@ export function ProfileCard({
           <Animated.View key={`${profile.user_id}-${index}`} entering={FadeIn.duration(180)}>
             <FacetBody facet={facet} />
           </Animated.View>
-        </Pressable>
+        </View>
         {onOpenDetail && (
           <Pressable
             style={styles.openBtn}
@@ -441,10 +414,6 @@ function PhotoStrip({
     </Animated.View>
   );
 }
-
-// Distance maximale, en points, entre le doigt posé et le doigt levé pour
-// que le geste compte comme un appui.
-const TAP_SLOP = 12;
 
 // Verre dépoli : en bas, il monte sur 60 % de la carte, net en haut de
 // cette zone puis de plus en plus flou jusqu'au niveau des boutons ; en haut,

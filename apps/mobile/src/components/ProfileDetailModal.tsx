@@ -577,14 +577,17 @@ export function ProfileDetailModal({
             </ScrollView>
 
             <Pressable
-              style={[styles.closeBtn, { top: insets.top + spacing.sm }]}
+              style={[styles.closeBtn, { top: insets.top + spacing.sm + 14 }]}
               onPress={onClose}
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel="Fermer le profil"
             >
-              {/* Pastille blanche posée sur la photo : encre fixe. */}
-              <Ionicons name="chevron-back" size={24} color={onLight.ink} />
+              {/* Flèche vers le bas, en haut à droite (20/12/2026) : la fiche
+                  est montée depuis la flèche de la carte, elle redescend par
+                  celle-ci. Rond noir, flèche blanche : lisible sur toute
+                  photo. */}
+              <Ionicons name="arrow-down" size={24} color="#ffffff" />
             </Pressable>
 
             {/* Les mêmes trois ronds blancs que sur Rencontres : Passer, DM,
@@ -892,11 +895,11 @@ const styles = StyleSheet.create({
   // La position verticale (sous l'encoche) est posée en ligne.
   closeBtn: {
     position: 'absolute',
-    left: spacing.md,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,.92)',
+    right: spacing.md,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#101113',
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 3,
