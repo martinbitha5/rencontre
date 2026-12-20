@@ -25,8 +25,26 @@ import { ageFromBirthDate, timeAgo, type DirectMessageResult, type PassedProfile
 import { Ionicons } from '@expo/vector-icons';
 import { styles } from './History.styles';
 import { safeBack } from '@/utils/safeBack';
+
 import { Photo } from '@/components/Photo';
 import { showMatch } from '@/components/MatchCelebration';
+
+// Un profil passé reste 7 jours dans l'historique (migration 116, réglage
+// serveur economy_config.history_days). Le serveur fait foi ; le client
+// filtre aussi, pour qu'un profil échu disparaisse même sans recharger.
+const HISTORY_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function historyMsLeft(swipedAt: string): number {
+  return new Date(swipedAt).getTime() + HISTORY_DAYS * DAY_MS - Date.now();
+}
+
+// « Plus que 3 j », « Dernier jour » : le temps qu'il reste pour se raviser.
+function historyLeftLabel(swipedAt: string): string {
+  const days = Math.ceil(historyMsLeft(swipedAt) / DAY_MS);
+  if (days <= 1) return 'Dernier jour';
+  return `Plus que ${days} j`;
+}
 
 // Historique des profils passés : on peut se raviser et liker (le rewind,
 // payant en pièces depuis la migration 106, avec confirmation avant, et
@@ -168,6 +186,15 @@ export default function History() {
         eventOver();
         return;
       }
+      if (error instanceof Object && 'message' in error && String(error.message).includes('historique_expire')) {
+        setDetail(null);
+        setPassed((list) => list.filter((p) => p.user_id !== profile.user_id));
+        Alert.alert(
+          'Trop tard',
+          `Ce profil a quitté ton historique : on peut se raviser pendant ${HISTORY_DAYS} jours.`,
+        );
+        return;
+      }
       Alert.alert('Erreur', "Impossible de liker ce profil pour l'instant.");
     } finally {
       setBusy(false);
@@ -232,7 +259,7 @@ export default function History() {
       <Text style={styles.subtitle}>
         {eventId
           ? `Les profils que tu as passés à « ${eventName ?? 'la soirée'} ». Tu peux te raviser tant que la soirée dure : après, cette liste s’efface.`
-          : 'Voici les profils que tu as passés. Tu as une deuxième chance : like-les ou écris-leur directement.'}
+          : `Les profils que tu as passés ces ${HISTORY_DAYS} derniers jours. Tu as encore une chance de changer d’avis : like-les ou écris-leur. Après ${HISTORY_DAYS} jours, ils quittent la liste.`}
       </Text>
       {loading ? (
         <Centered>
@@ -243,12 +270,12 @@ export default function History() {
           <Text style={styles.emptyText}>
             {eventId
               ? 'Tu n’as encore passé personne ce soir. Ceux que tu passes dans le paquet de la soirée apparaîtront ici.'
-              : "Aucun profil passé pour l'instant. Ceux que tu passes dans Rencontres apparaîtront ici."}
+              : `Aucun profil passé ces ${HISTORY_DAYS} derniers jours. Ceux que tu passes dans Rencontres restent ici ${HISTORY_DAYS} jours.`}
           </Text>
         </Centered>
       ) : (
         <FlatList
-          data={passed}
+          data={eventId ? passed : passed.filter((p) => historyMsLeft(p.swiped_at) > 0)}
           numColumns={2}
           keyExtractor={(p) => p.user_id}
           columnWrapperStyle={{ gap: spacing.sm }}
@@ -274,7 +301,7 @@ export default function History() {
                   {item.display_name}, {ageFromBirthDate(item.birth_date)}
                 </Text>
                 <Text style={styles.cellTime} numberOfLines={1}>
-                  {timeAgo(item.swiped_at)}
+                  {eventId ? timeAgo(item.swiped_at) : historyLeftLabel(item.swiped_at)}
                 </Text>
               </View>
               {!eventId && (
