@@ -1,8 +1,20 @@
-import { isIOS } from '@/theme';
+// Barre d'onglets en pilule de verre flottante (20/12/2026), sur iOS comme
+// sur Android : elle flotte au-dessus du bas de l'écran, détachée des bords.
+// Rencontres fait passer sa photo plein écran dessous ; les autres écrans
+// réservent la place (TabsLayout, sceneStyle).
 
-// Hauteur utile de la barre d'onglets (hors zone de geste système). iOS :
-// barre de verre compacte qui flotte sur le contenu. Android : barre de
-// navigation M3, plus haute pour loger la pilule d'indicateur et le libellé.
-// Partagée avec Rencontres, dont la photo plein écran passe sous la barre
-// de verre sur iOS.
-export const TAB_BAR_HEIGHT = isIOS ? 56 : 68;
+// Hauteur de la pilule.
+export const TAB_PILL_HEIGHT = 64;
+// Marges latérales de la pilule.
+export const TAB_PILL_SIDE = 14;
+
+// Écart entre le bas de l'écran et la pilule : la zone de geste système
+// (barre d'accueil iPhone, navigation Android) plus un peu d'air.
+export function tabPillBottom(insetBottom: number): number {
+  return Math.max(insetBottom, 10) + 4;
+}
+
+// Place totale occupée en bas par la pilule, marge comprise.
+export function tabBarSpace(insetBottom: number): number {
+  return TAB_PILL_HEIGHT + tabPillBottom(insetBottom);
+}

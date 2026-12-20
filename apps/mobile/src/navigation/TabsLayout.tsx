@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, Tabs, usePathname } from 'expo-router';
 import React, { useEffect } from 'react';
 import { AppState, StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,8 +20,8 @@ import { registerForPushNotifications } from '@/services/notifications';
 import { useAuth } from '@/providers/auth';
 import { isSavingData } from '@/utils/dataSaver';
 import { prefetchPhotos } from '@/utils/preload';
-import { colors, glass, isDark, isIOS, m3, shadows } from '@/theme';
-import { TAB_BAR_HEIGHT } from './tabBar';
+import { colors, glass, isDark, shadows } from '@/theme';
+import { TAB_PILL_HEIGHT, TAB_PILL_SIDE, tabBarSpace, tabPillBottom } from './tabBar';
 
 // Battement de coeur de présence. Le badge « En ligne » repose sur
 // last_active_at avec un seuil de 15 minutes : un signal toutes les 4 minutes
@@ -32,38 +32,14 @@ const HEARTBEAT_MS = 4 * 60 * 1000;
 // Délai après l'intro avant les tâches secondaires du démarrage.
 const DEFERRED_STARTUP_MS = 1500;
 
-const BAR_HEIGHT = TAB_BAR_HEIGHT;
-
-// Icône d'onglet Android : la pilule Material derrière l'icône active. C'est
-// elle, et non un changement de couleur seul, qui dit « tu es ici » en M3.
-function M3TabIcon({
-  name,
-  focused,
-  color,
-}: {
-  name: keyof typeof Ionicons.glyphMap;
-  focused: boolean;
-  color: string;
-}) {
-  return (
-    <View style={[styles.m3Pill, focused && { backgroundColor: m3.secondaryContainer }]}>
-      <Ionicons name={name} size={22} color={color} />
-    </View>
-  );
-}
 
 function tabIcon(active: keyof typeof Ionicons.glyphMap, inactive: keyof typeof Ionicons.glyphMap) {
   // Fonction de rendu passée à tabBarIcon, pas un composant nommé.
   // color est un ColorValue depuis React Native 0.88 (plus forcément une chaîne).
   // eslint-disable-next-line react/display-name
-  return ({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) => {
-    const name = focused ? active : inactive;
-    // Les teintes de la barre (tabBarActiveTintColor / Inactive) sont des
-    // chaînes de la palette : la valeur reçue est donc toujours une chaîne.
-    const tint = color as string;
-    if (isIOS) return <Ionicons name={name} size={size} color={tint} />;
-    return <M3TabIcon name={name} focused={focused} color={tint} />;
-  };
+  return ({ color, focused }: { color: ColorValue; focused: boolean }) => (
+    <Ionicons name={focused ? active : inactive} size={24} color={color as string} />
+  );
 }
 
 // Les onglets n'existent que pour un compte connecté et onboardé. Au
@@ -88,7 +64,11 @@ const BADGES_POLL_MS = 60 * 1000;
 
 function SignedInTabs() {
   const insets = useSafeAreaInsets();
-  const barHeight = BAR_HEIGHT + insets.bottom;
+  const barSpace = tabBarSpace(insets.bottom);
+  // Sur Rencontres, la pilule flotte sur la photo plein écran : verre sombre
+  // et icônes blanches. Ailleurs, verre clair aux couleurs du thème.
+  const pathname = usePathname();
+  const onPhoto = pathname === '/';
   const badges = useBadges();
   const activityCount = badges.requests + badges.likes + badges.views;
 
@@ -178,63 +158,63 @@ function SignedInTabs() {
   return (
     <>
     <Tabs
+      // La pilule gère elle-même l'écart avec le bas de l'écran.
+      safeAreaInsets={{ bottom: 0 }}
       screenOptions={{
         headerShown: false,
-        // Actif en corail sur les deux plateformes, inactifs gris : la
-        // signature Velours de la barre.
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textMuted,
-        // iOS : barre de verre. Posée en absolu pour que le contenu défile
-        // dessous et se devine au travers du flou ; le fond est peint par
-        // tabBarBackground, la barre elle-même reste transparente.
-        // Android : barre de navigation M3, opaque sur surface tonique,
-        // détachée par l'élévation plutôt que par un trait.
-        tabBarStyle: isIOS
-          ? {
-              position: 'absolute',
-              height: barHeight,
-              backgroundColor: 'transparent',
-              borderTopWidth: 0,
-              ...shadows.floating,
-              shadowOffset: { width: 0, height: -6 },
-              // Après le spread : une barre transparente ne doit pas porter
-              // l'élévation de `floating`, sinon le verre traîne une ombre.
-              elevation: 0,
-            }
-          : {
-              height: barHeight,
-              paddingTop: 6,
-              paddingBottom: insets.bottom + 10,
-              backgroundColor: m3.surfaceContainer,
-              borderTopWidth: 0,
-              elevation: 3,
-            },
-        tabBarBackground: isIOS
-          ? () => (
-              <View style={styles.glassBar}>
-                <BlurView
-                  intensity={60}
-                  tint={isDark ? 'dark' : 'light'}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={styles.glassBarTint} />
-                {/* Reflet : fil de lumière sur l'arête du verre. */}
-                <View style={styles.glassBarHighlight} />
-              </View>
-            )
-          : undefined,
-        // La barre iOS flotte : chaque scène garde son fond et réserve la
-        // hauteur de la barre, aucun écran n'a à s'en préoccuper.
-        sceneStyle: isIOS
-          ? { backgroundColor: colors.background, paddingBottom: barHeight }
-          : { backgroundColor: colors.background },
-        tabBarLabelStyle: isIOS
-          ? { fontWeight: '700', fontSize: 11 }
-          : { fontWeight: '600', fontSize: 12 },
-        // Pastille à l'encre du thème, chiffre inversé, comme la cloche de Discussions.
+        tabBarActiveTintColor: onPhoto ? '#ffffff' : colors.text,
+        tabBarInactiveTintColor: onPhoto ? 'rgba(255,255,255,.88)' : colors.textMuted,
+        // Pilule de verre flottante, sur les deux plateformes : détachée des
+        // bords, arrondie, posée au-dessus du contenu. L'onglet actif est
+        // surligné d'une pilule plus marquée.
+        tabBarStyle: {
+          position: 'absolute',
+          left: TAB_PILL_SIDE,
+          right: TAB_PILL_SIDE,
+          bottom: tabPillBottom(insets.bottom),
+          height: TAB_PILL_HEIGHT,
+          borderRadius: TAB_PILL_HEIGHT / 2,
+          borderTopWidth: 0,
+          backgroundColor: 'transparent',
+          paddingTop: 0,
+          paddingBottom: 0,
+          ...shadows.floating,
+          // Une barre transparente ne doit pas porter l'élévation Android :
+          // le verre traînerait une ombre carrée.
+          elevation: 0,
+        },
+        tabBarItemStyle: {
+          marginVertical: 6,
+          marginHorizontal: 3,
+          borderRadius: (TAB_PILL_HEIGHT - 12) / 2,
+          overflow: 'hidden',
+        },
+        tabBarActiveBackgroundColor: onPhoto ? 'rgba(0,0,0,.28)' : ACTIVE_FILL,
+        tabBarBackground: () => (
+          <View style={styles.glassBar}>
+            <BlurView
+              intensity={onPhoto ? 40 : 60}
+              tint={onPhoto || isDark ? 'dark' : 'light'}
+              style={StyleSheet.absoluteFill}
+            />
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: onPhoto ? 'rgba(255,255,255,.10)' : glass.tint },
+              ]}
+            />
+          </View>
+        ),
+        // Chaque écran réserve la place de la pilule. Rencontres non : sa
+        // photo passe dessous, et l'écran place lui-même ses boutons.
+        sceneStyle: { backgroundColor: colors.background, paddingBottom: barSpace },
+        tabBarLabelStyle: { fontWeight: '700', fontSize: 11 },
+        tabBarIconStyle: { marginTop: 2 },
+        // Pastille rouge, chiffre blanc : lisible sur le verre clair comme
+        // sur la photo.
         tabBarBadgeStyle: {
-          backgroundColor: colors.primary,
-          color: colors.textOnPrimary,
+          backgroundColor: '#e8382f',
+          color: '#ffffff',
           fontSize: 11,
           fontWeight: '700',
         },
@@ -245,6 +225,7 @@ function SignedInTabs() {
         options={{
           title: 'Rencontres',
           tabBarIcon: tabIcon('grid', 'grid-outline'),
+          sceneStyle: { backgroundColor: colors.background, paddingBottom: 0 },
         }}
       />
       <Tabs.Screen
@@ -279,22 +260,15 @@ function SignedInTabs() {
   );
 }
 
+// Pilule de l'onglet actif, sur le verre clair (ou sombre en thème sombre).
+const ACTIVE_FILL = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(16, 17, 19, 0.07)';
+
 const styles = StyleSheet.create({
-  glassBar: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  glassBarTint: { ...StyleSheet.absoluteFill, backgroundColor: glass.tint },
-  glassBarHighlight: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: glass.highlight,
-  },
-  m3Pill: {
-    width: 60,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
+  glassBar: {
+    ...StyleSheet.absoluteFill,
+    overflow: 'hidden',
+    borderRadius: TAB_PILL_HEIGHT / 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: isDark ? glass.border : 'rgba(16, 17, 19, 0.08)',
   },
 });

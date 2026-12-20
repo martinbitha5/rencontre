@@ -2,8 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -40,8 +40,9 @@ import { Button, Centered } from '@/components/ui';
 import { Mascot } from '@/components/mascot';
 import { useWallet } from '@/providers/wallet';
 import { likeLimitMessage } from '@/utils/likeLimit';
-import { colors, isIOS, spacing } from '@/theme';
-import { TAB_BAR_HEIGHT } from '@/navigation/tabBar';
+import { colors, spacing } from '@/theme';
+import { tabBarSpace } from '@/navigation/tabBar';
+import { BlurTargetView, BlurView } from 'expo-blur';
 import type { DirectMessageResult, EventSummary, FeedProfile } from '@/types';
 import { styles } from './Discover.styles';
 
@@ -86,7 +87,37 @@ const SWIPE_GOAL_MIN = 5;
 const SWIPE_GOAL_KEY = 'zola:swipe-goal-day';
 
 // Hauteur de la rangée de boutons (le plus grand rond).
-const ACTIONS_HEIGHT = 66;
+const ACTIONS_HEIGHT = 72;
+
+// Couleurs des boutons, comme les applis de rencontre qu'on connaît : croix
+// blanche, avion bleu pour le message, coeur rouge.
+const ACTION_BLUE = '#8fb4f0';
+const ACTION_RED = '#ee3a2f';
+
+// Rond de verre : la photo floutée passe dessous et teinte le bouton.
+// iOS floute en direct ; Android floute la cible (Android 12 et plus), et
+// se contente d'un voile translucide sur les versions plus anciennes.
+function Glass({
+  target,
+  children,
+}: {
+  target: React.RefObject<React.ComponentRef<typeof View> | null>;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={styles.glass}>
+      <BlurView
+        intensity={30}
+        tint="light"
+        blurTarget={target}
+        blurMethod="dimezisBlurViewSdk31Plus"
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.glassTint} />
+      {children}
+    </View>
+  );
+}
 
 export default function Discover() {
   const router = useRouter();
@@ -145,6 +176,7 @@ export default function Discover() {
   // l'animation d'envol au lieu de retirer la carte sèchement.
   const deck = useRef<SwipeDeckHandle>(null);
   const insets = useSafeAreaInsets();
+  const blurTarget = useRef<React.ComponentRef<typeof View> | null>(null);
   // Hauteur de l'en-tête posé sur la photo, mesurée : la carte place ses
   // repères de photos juste dessous.
   const [overlayH, setOverlayH] = useState(0);
@@ -782,14 +814,17 @@ export default function Discover() {
       </View>
   );
 
-  // Place des boutons en bas : au-dessus de la barre d'onglets, que la photo
-  // traverse sur iOS. La carte garde son texte au-dessus des boutons.
-  const underBar = isIOS ? TAB_BAR_HEIGHT + insets.bottom : 0;
+  // Place des boutons en bas : au-dessus de la pilule d'onglets, que la
+  // photo traverse. La carte garde son texte au-dessus des boutons.
+  const underBar = tabBarSpace(insets.bottom);
   const actionsBottom = underBar + spacing.md;
   const cardBottomInset = actionsBottom + ACTIONS_HEIGHT + spacing.sm;
 
   return (
-    <SafeAreaView style={styles.safe} edges={fullBleed ? [] : ['top']}>
+    <SafeAreaView
+      style={[styles.safe, !fullBleed && { paddingBottom: underBar }]}
+      edges={fullBleed ? [] : ['top']}
+    >
       {!fullBleed && headerBlock}
       {!fullBleed && bannersBlock}
 
@@ -835,9 +870,12 @@ export default function Discover() {
           </View>
         </Centered>
       ) : (
-        <View style={[styles.stage, { bottom: -underBar }]}>
+        <View style={styles.stage}>
           {/* Le paquet arrive en fondu : transition fluide depuis l'animation
               du logo, pas d'apparition sèche. */}
+          {/* Cible du flou des boutons sur Android : le verre des ronds floute
+              le paquet qui passe dessous. Sur iOS, une simple vue. */}
+          <BlurTargetView ref={blurTarget} style={styles.deck}>
           <Animated.View entering={FadeIn.duration(350)} style={styles.deck}>
             <SwipeDeck
               ref={deck}
@@ -850,6 +888,7 @@ export default function Discover() {
               bottomInset={cardBottomInset}
             />
           </Animated.View>
+          </BlurTargetView>
           {/* En-tête et bandeaux, posés sur la photo. */}
           <View
             style={[styles.overlay, { paddingTop: insets.top }]}
@@ -875,9 +914,9 @@ export default function Discover() {
               accessibilityRole="button"
               accessibilityLabel="Passer ce profil"
             >
-              <View style={styles.actionInner}>
-                <Ionicons name="close" size={32} color="#ffffff" />
-              </View>
+              <Glass target={blurTarget}>
+                <Ionicons name="close" size={34} color="#ffffff" />
+              </Glass>
             </PressableScale>
             <PressableScale
               style={[styles.actionBtn, styles.msgBtn]}
@@ -886,15 +925,15 @@ export default function Discover() {
               accessibilityRole="button"
               accessibilityLabel="Envoyer un message direct"
             >
-              <View style={styles.actionInner}>
-                <Ionicons name="chatbubble-ellipses" size={22} color="#ffffff" />
+              <Glass target={blurTarget}>
+                <Ionicons name="paper-plane" size={22} color={ACTION_BLUE} />
                 {/* Pastille de coût : rien à signaler quand écrire est libre. */}
                 {PAYMENTS_ENABLED && (
                   <View style={styles.msgCostBadge}>
                     <CoinIcon size={12} />
                   </View>
                 )}
-              </View>
+              </Glass>
             </PressableScale>
             <PressableScale
               style={[styles.actionBtn, styles.likeBtn]}
@@ -908,9 +947,9 @@ export default function Discover() {
               accessibilityRole="button"
               accessibilityLabel="Liker ce profil"
             >
-              <View style={styles.actionInner}>
-                <Ionicons name="heart" size={30} color="#ffffff" />
-              </View>
+              <Glass target={blurTarget}>
+                <Ionicons name="heart" size={34} color={ACTION_RED} />
+              </Glass>
             </PressableScale>
           </Animated.View>
         </View>

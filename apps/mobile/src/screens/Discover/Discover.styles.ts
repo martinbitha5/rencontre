@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { brandRose, colors, radius, shadows, spacing } from '@/theme';
+import { brandRose, colors, radius, spacing } from '@/theme';
 
 export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
@@ -84,23 +84,27 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 22,
   },
-  // Ronds de verre : fond blanc translucent, liseré clair, icônes blanches.
-  // Ils se fondent dans le bas flouté de la photo, sans la masquer.
-  actionBtn: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.45)',
-  },
+  // Ronds de verre (20/12/2026) : la photo floutée dessous les teinte, un
+  // liseré clair dessine l'arête. Le coeur et la croix sont les plus grands.
+  actionBtn: { width: 64, height: 64, borderRadius: 32 },
   actionInner: {
     width: '100%',
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  msgBtn: { width: 52, height: 52, borderRadius: 26 },
+  glass: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 999,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+  },
+  glassTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255, 255, 255, 0.14)' },
+  msgBtn: { width: 54, height: 54, borderRadius: 27 },
   msgCostBadge: {
     position: 'absolute',
     top: -2,
@@ -112,7 +116,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  likeBtn: { width: 66, height: 66, borderRadius: 33 },
+  likeBtn: { width: 72, height: 72, borderRadius: 36 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
   emptyText: {
     fontSize: 15,
