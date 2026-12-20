@@ -962,6 +962,16 @@ export default function Discover() {
         // Blocage ou signalement : le profil quitte le deck tout de suite,
         // sans attendre le prochain chargement.
         onBlocked={(id) => setProfiles((p) => p.filter((x) => x.user_id !== id))}
+        // Étoile du milieu : le même favori que celui de la carte.
+        favorite={!!detailProfile && favoriteIds.has(detailProfile.user_id)}
+        onToggleFavorite={
+          detailProfile
+            ? () => {
+                haptic.tap();
+                toggleFavorite(detailProfile);
+              }
+            : undefined
+        }
         onLike={
           detailProfile
             ? () => {

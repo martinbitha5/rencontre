@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from '@/hooks/useRouter';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -45,7 +44,7 @@ import {
   WANTS_CHILDREN_OPTIONS,
   labelFor,
 } from '@/profileOptions';
-import { colors, noPhotoBg, onLight, photoScrim, radius, shadows, sigCorner, spacing } from '@/theme';
+import { colors, noPhotoBg, radius, shadows, spacing } from '@/theme';
 import { activeLabel, ageFromBirthDate, type ViewableProfile } from '@/types';
 
 interface Props {
@@ -58,6 +57,10 @@ interface Props {
   onLike?: () => void;
   onDislike?: () => void;
   onMessage?: () => void;
+  // Favori (étoile du milieu, 20/12/2026). Sans onToggleFavorite, le
+  // bouton du milieu reste celui du message direct.
+  favorite?: boolean;
+  onToggleFavorite?: () => void;
   // Coût affiché sur le bouton like (like retour payant depuis "J'aime").
   likeCost?: number;
   // Aperçu de MON propre profil : exactement la fiche publique que voient les
@@ -73,64 +76,77 @@ interface Props {
   knownHasMessages?: boolean;
 }
 
-// Rangée d'infos Velours : cercle à liseré corail avec icône corail,
-// libellé gris à gauche, valeur encre alignée à droite sur une seule ligne.
-function DetailLine({
+// Couleurs des boutons, les mêmes que sur Rencontres.
+const ACTION_BLUE = '#5b8def';
+const ACTION_RED = '#ee3a2f';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+// Carte de section (modèle Tinder) : petite icône et titre gris en tête,
+// le contenu dessous.
+function Card({
   icon,
-  label,
-  value,
+  title,
+  children,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  value: string | null;
+  icon: IconName;
+  title: string;
+  children: React.ReactNode;
 }) {
-  if (!value) return null;
   return (
-    <View style={styles.detailRow}>
-      <View style={styles.detailIcon}>
-        <Ionicons name={icon} size={16} color={colors.accent} />
+    <View style={styles.card}>
+      <View style={styles.cardHead}>
+        <Ionicons name={icon} size={18} color={colors.textMuted} />
+        <Text style={styles.cardTitle}>{title}</Text>
       </View>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue} numberOfLines={1} ellipsizeMode="tail">
-        {value}
-      </Text>
+      {children}
     </View>
   );
 }
 
-// Colonne de la bande de stats : grand cercle corail à icône blanche, libellé
-// encre puis valeur terracotta. Une valeur absente fait disparaître la colonne.
-function StatColumn({
-  icon,
-  label,
-  value,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  value: string | null;
-}) {
-  if (!value) return null;
+// Lignes icône + valeur, séparées par un filet. Une valeur absente
+// disparaît.
+function ListRows({ rows }: { rows: { icon: IconName; value: string | null }[] }) {
+  const shown = rows.filter((r) => !!r.value);
   return (
-    <View style={styles.stat}>
-      <View style={styles.statCircle}>
-        <Ionicons name={icon} size={26} color={colors.textOnAccent} />
-      </View>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue}>{value}</Text>
+    <View>
+      {shown.map((r, i) => (
+        <View key={r.icon} style={[styles.listRow, i > 0 && styles.rowDivider]}>
+          <Ionicons name={r.icon} size={20} color={colors.text} />
+          <Text style={styles.listValue}>{r.value}</Text>
+        </View>
+      ))}
     </View>
   );
 }
 
-// Espace laissé entre le haut de l'écran (sous l'encoche) et la feuille quand
-// elle est montée au maximum : une bande de photo reste visible, la fiche ne
-// « décolle » jamais tout à fait de la personne.
-const SHEET_TOP_GAP = 12;
+// Lignes à libellé : le libellé gris au-dessus, l'icône et la valeur
+// dessous.
+function LabeledRows({
+  rows,
+}: {
+  rows: { icon: IconName; label: string; value: string | null }[];
+}) {
+  const shown = rows.filter((r) => !!r.value);
+  return (
+    <View>
+      {shown.map((r, i) => (
+        <View key={r.label} style={[styles.labeledRow, i > 0 && styles.rowDivider]}>
+          <Text style={styles.rowLabel}>{r.label}</Text>
+          <View style={styles.listRowInner}>
+            <Ionicons name={r.icon} size={20} color={colors.text} />
+            <Text style={styles.listValue}>{r.value}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
 
-// Vue profil complète, structure fiche : la PHOTO EST FIXE en haut, elle ne
-// défile pas. La feuille arrondie (présence, intention, à propos, stats,
-// infos, sécurité) glisse par-dessus, jusqu'à un niveau haut où elle
-// s'arrête, puis son contenu continue de défiler sous cette ligne. La photo
-// reste donc toujours en fond, comme une couverture.
+// Vue profil complète (20/12/2026, modèle Tinder) : en-tête fixe avec le
+// prénom et la flèche de fermeture, puis la photo en carte, puis une carte
+// par section (je recherche, à propos, l'essentiel, les bases, mode de vie,
+// passions, pays, sécurité). Trois ronds flottants en bas : X, étoile, cœur.
 export function ProfileDetailModal({
   profile,
   onClose,
@@ -139,6 +155,8 @@ export function ProfileDetailModal({
   onDislike,
   onMessage,
   likeCost,
+  favorite,
+  onToggleFavorite,
   isSelf,
   inConversation,
   knownMatchId,
@@ -152,9 +170,10 @@ export function ProfileDetailModal({
   // visible à l'ouverture, même sur un téléphone très étroit.
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const coverH = Math.round(Math.min((winW * 4) / 3, winH * 0.66));
-  // Ligne d'arrêt de la feuille : sous l'encoche, plus un petit espace.
-  const sheetTop = insets.top + SHEET_TOP_GAP;
+  // Carte photo pleine largeur au format 3/4, bornée pour laisser voir le
+  // début de la fiche sous la photo.
+  const photoW = winW;
+  const photoH = Math.round(Math.min((winW * 4) / 3, winH * 0.62));
   // Pays de la personne, déduit de sa ville : RDC ou Congo-Brazzaville.
   const country = useCountryOfCity(profile?.city_name);
   const [reporting, setReporting] = useState(false);
@@ -296,13 +315,15 @@ export function ProfileDetailModal({
     ? profile.languages.join(', ')
     : null;
   const placeValue = place || null;
-  const hasEssentials = !!(
-    jobValue || educationValue || religionValue || languagesValue || placeValue
-  );
+  const hasEssentials = !!(jobValue || educationValue || placeValue);
   const smokingValue = labelFor(FREQUENCY_OPTIONS, profile.smoking);
   const drinkingValue = labelFor(FREQUENCY_OPTIONS, profile.drinking);
   const hasChildrenValue = labelFor(HAS_CHILDREN_OPTIONS, profile.has_children);
   const wantsChildrenValue = labelFor(WANTS_CHILDREN_OPTIONS, profile.wants_children);
+  const genderValue = profile.gender ? (profile.gender === 'homme' ? 'Homme' : 'Femme') : null;
+  const heightValue = profile.height_cm
+    ? `${(profile.height_cm / 100).toFixed(2).replace('.', ',')} m`
+    : null;
   const hasLifestyle = !!(
     smokingValue || drinkingValue || hasChildrenValue || wantsChildrenValue
   );
@@ -335,195 +356,171 @@ export function ProfileDetailModal({
       else if (e.translationX > 40) runOnJS(stepPhoto)(-1);
     });
 
+  // Toucher la photo : moitié gauche = précédente, moitié droite =
+  // suivante, comme sur la carte Rencontres. Un appui long ouvre le plein
+  // écran.
+  const onPhotoPress = (x: number) => {
+    if (photos.length < 2) return;
+    stepPhoto(x < photoW / 2 ? -1 : 1);
+  };
+
+  // Bouton du milieu : le favori (étoile) quand l'écran appelant le gère,
+  // sinon le message direct.
+  const showStar = !!onToggleFavorite;
+
   return (
     <Modal visible transparent={false} animationType="slide" onRequestClose={onClose}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <GestureDetector gesture={swipeToClose}>
           <View style={styles.safe}>
-            {/* Couverture FIXE : la photo ne bouge pas, la feuille glisse
-                dessus. Toutes les photos vivent ici (repères en tirets) ; les
-                gestes (balayer, toucher) sont portés par l'espace transparent
-                de la feuille qui la recouvre, voir plus bas. */}
-            <View style={[styles.coverWrap, { height: coverH }]} pointerEvents="none">
-              {cover ? (
-                <Image
-                  source={{ uri: photoUrl(cover.path) }}
-                  style={StyleSheet.absoluteFill}
-                  contentFit="cover"
-                  transition={120}
-                />
-              ) : (
-                <View style={[StyleSheet.absoluteFill, styles.noPhoto]}>
-                  <Text style={styles.noPhotoText}>
-                    {profile.display_name?.[0]?.toUpperCase() ?? '?'}
-                  </Text>
-                </View>
-              )}
-              {photos.length > 1 && (
-                <View style={[styles.coverDashes, { top: insets.top + spacing.sm }]}>
-                  {photos.map((p, i) => (
-                    <View
-                      key={p.id}
-                      style={[styles.coverDash, i === shownIndex && styles.coverDashActive]}
-                    />
-                  ))}
-                </View>
-              )}
-              {/* Identité posée sur la photo : prénom, âge, badge, ville.
-                  La fiche en dessous ne répète rien de tout ça. */}
-              <LinearGradient colors={photoScrim} style={styles.coverInfo}>
-                <View style={styles.nameRow}>
-                  <Text style={styles.name}>
-                    {profile.display_name}, {age}
+            <View style={styles.page}>
+              {/* En-tête fixe (20/12/2026, modèle Tinder) : prénom et âge à
+                  gauche, flèche de fermeture à droite. Il reste en place
+                  pendant que la fiche défile dessous. */}
+              <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
+                <View style={styles.headerName}>
+                  <Text style={styles.headerTitle} numberOfLines={1}>
+                    {profile.display_name}
+                    {age ? <Text style={styles.headerAge}>{`  ${age}`}</Text> : null}
                   </Text>
                   {profile.is_verified && <VerifiedBadge size={22} />}
                 </View>
-                {!!place && (
-                  <View style={styles.coverMetaRow}>
-                    <Ionicons name="location-outline" size={14} color="rgba(255,255,255,.9)" />
-                    <Text style={styles.coverMeta}>{place}</Text>
-                  </View>
-                )}
-              </LinearGradient>
-            </View>
-
-            {/* La feuille défile dans une fenêtre qui commence à `sheetTop` :
-                elle monte par-dessus la photo jusqu'à cette ligne, puis son
-                contenu continue de défiler dessous. Au-dessus de la ligne, la
-                photo reste visible. */}
-            <ScrollView
-              style={[styles.scroller, { top: sheetTop }]}
-              contentContainerStyle={{
-                paddingBottom:
-                  (showMatchBanner ? 190 : hasActions ? 104 : spacing.lg) + insets.bottom,
-              }}
-              showsVerticalScrollIndicator={false}
-              scrollEventThrottle={16}
-            >
-              {/* Espace transparent au-dessus de la feuille : c'est lui qui
-                  porte les gestes de la photo. Balayer à l'horizontale change
-                  de photo (le glissement vertical échoue le geste et rend la
-                  main au défilement), toucher ouvre le plein écran. */}
-              <GestureDetector gesture={photoSwipe}>
                 <Pressable
-                  // La feuille mord sur le bas de la photo de la valeur de
-                  // son arrondi, comme avant : l'identité posée sur la photo
-                  // garde sa marge basse pour ne pas passer dessous.
-                  style={{ height: coverH - sheetTop - radius.lg }}
-                  onPress={cover ? () => setViewerIndex(shownIndex) : undefined}
-                  accessibilityRole="imagebutton"
-                  accessibilityLabel={`Photo de ${profile.display_name}, ouvrir en plein écran`}
-                />
-              </GestureDetector>
+                  style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.8 }]}
+                  onPress={onClose}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel="Fermer le profil"
+                >
+                  <Ionicons name="arrow-down" size={24} color="#ffffff" />
+                </Pressable>
+              </View>
 
-              {/* Feuille arrondie. Ordre de lecture : présence, intention,
-                  à propos, stats, l'essentiel, mode de vie, centres
-                  d'intérêt, pays d'origine, sécurité. */}
-              <View style={[styles.sheet, { minHeight: winH - sheetTop }]}>
-                <View style={styles.sheetHandle} />
+              <ScrollView
+                style={styles.scroller}
+                contentContainerStyle={{
+                  paddingBottom:
+                    (showMatchBanner ? 190 : hasActions ? 120 : spacing.lg) + insets.bottom,
+                }}
+                showsVerticalScrollIndicator={false}
+                scrollEventThrottle={16}
+              >
+                {/* La photo, carte aux angles bas arrondis. Toucher à gauche
+                    ou à droite change de photo, balayer aussi. */}
+                <GestureDetector gesture={photoSwipe}>
+                  <Pressable
+                    style={[styles.photoCard, { height: photoH }]}
+                    onPress={(e) => onPhotoPress(e.nativeEvent.locationX)}
+                    onLongPress={cover ? () => setViewerIndex(shownIndex) : undefined}
+                    accessibilityRole="imagebutton"
+                    accessibilityLabel={`Photo ${shownIndex + 1} sur ${Math.max(photos.length, 1)} de ${profile.display_name}`}
+                  >
+                    {cover ? (
+                      <Image
+                        source={{ uri: photoUrl(cover.path) }}
+                        style={StyleSheet.absoluteFill}
+                        contentFit="cover"
+                        transition={120}
+                      />
+                    ) : (
+                      <View style={[StyleSheet.absoluteFill, styles.noPhoto]}>
+                        <Text style={styles.noPhotoText}>
+                          {profile.display_name?.[0]?.toUpperCase() ?? '?'}
+                        </Text>
+                      </View>
+                    )}
+                    {photos.length > 1 && (
+                      <View style={styles.coverDashes} pointerEvents="none">
+                        {photos.map((p, i) => (
+                          <View
+                            key={p.id}
+                            style={[styles.coverDash, i === shownIndex && styles.coverDashActive]}
+                          />
+                        ))}
+                      </View>
+                    )}
+                    {!!onMessage && !showMatchBanner && (
+                      <Pressable
+                        style={({ pressed }) => [styles.writePill, pressed && { opacity: 0.85 }]}
+                        onPress={onMessage}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Écrire à ${profile.display_name}`}
+                      >
+                        <Ionicons name="paper-plane" size={18} color={ACTION_BLUE} />
+                        <Text style={styles.writePillText}>Écrire</Text>
+                        {PAYMENTS_ENABLED && <CoinIcon size={12} />}
+                      </Pressable>
+                    )}
+                  </Pressable>
+                </GestureDetector>
 
-                {/* 1. Ce qui reste de l'identité : la présence. Le prénom,
-                    l'âge, le badge et la ville vivent déjà sur la photo. */}
-                {!!online && (
-                  <View style={styles.metaRow}>
-                    <View
-                      style={[
-                        styles.onlineDot,
-                        online !== 'En ligne' && { backgroundColor: colors.textMuted },
+                {/* Je recherche : l'intention, en grand. */}
+                {!!goal && (
+                  <Card icon="search" title="Je recherche">
+                    <View style={styles.goalRow}>
+                      <Ionicons
+                        name={goalIcon(profile.relationship_goal)}
+                        size={22}
+                        color={colors.text}
+                      />
+                      <Text style={styles.goalText}>{goal}</Text>
+                    </View>
+                  </Card>
+                )}
+
+                {!!profile.bio && (
+                  <Card icon="chatbubble-ellipses" title="À propos de moi">
+                    <Text style={styles.bio}>{profile.bio}</Text>
+                  </Card>
+                )}
+
+                {/* L'essentiel : où, quand, qui. Une ligne par info. */}
+                {(hasEssentials || !!online || !!genderValue || !!heightValue) && (
+                  <Card icon="person-circle" title="L'essentiel">
+                    <ListRows
+                      rows={[
+                        { icon: 'location-outline', value: placeValue },
+                        { icon: 'time-outline', value: online },
+                        { icon: 'briefcase-outline', value: jobValue },
+                        { icon: 'school-outline', value: educationValue },
+                        { icon: 'resize-outline', value: heightValue },
+                        { icon: 'person-outline', value: genderValue },
                       ]}
                     />
-                    <Text style={styles.metaText}>{online}</Text>
-                  </View>
+                  </Card>
                 )}
 
-                {/* 2. L'intention, affirmée d'entrée : pilule corail pleine,
-                    la promesse de la fiche avant tout le reste. */}
-                {!!goal && (
-                  <View style={styles.goalPill}>
-                    <Ionicons
-                      name={goalIcon(profile.relationship_goal)}
-                      size={14}
-                      color={colors.textOnAccent}
+                {/* Les bases : libellé au-dessus, valeur avec son icône. */}
+                {(religionValue || languagesValue) && (
+                  <Card icon="pricetag" title="Les bases">
+                    <LabeledRows
+                      rows={[
+                        { icon: 'book-outline', label: 'Religion', value: religionValue },
+                        { icon: 'globe-outline', label: 'Langues parlées', value: languagesValue },
+                      ]}
                     />
-                    <Text style={styles.goalPillText}>{goal}</Text>
-                  </View>
+                  </Card>
                 )}
 
-                {/* 3. À propos */}
-                {!!profile.bio && (
-                  <>
-                    <Text style={styles.sectionTitle}>{"À propos"}</Text>
-                    <Text style={styles.bio}>{profile.bio}</Text>
-                  </>
-                )}
-
-                {/* 4. Bande de stats pleine largeur : Sexe / Âge / Taille sur
-                    voile sable dégradé, la feuille compense son propre padding. */}
-                <LinearGradient
-                  colors={[colors.washFrom, colors.washTo]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.statsBand}
-                >
-                  <StatColumn
-                    icon="person"
-                    label="Sexe"
-                    value={
-                      profile.gender ? (profile.gender === 'homme' ? 'Homme' : 'Femme') : null
-                    }
-                  />
-                  <StatColumn icon="calendar" label="Âge" value={age ? `${age} ans` : null} />
-                  <StatColumn
-                    icon="shirt-outline"
-                    label="Taille"
-                    value={profile.height_cm ? `${(profile.height_cm / 100).toFixed(2)} m` : null}
-                  />
-                </LinearGradient>
-
-                {/* 5. L'essentiel : qui est cette personne dans la vie. Le bloc
-                    disparaît en entier si aucune rangée n'a de valeur. */}
-                {hasEssentials && (
-                  <>
-                    <Text style={styles.sectionTitle}>{"L'essentiel"}</Text>
-                    <View style={styles.detailCard}>
-                      <DetailLine icon="briefcase-outline" label="Profession" value={jobValue} />
-                      <DetailLine icon="school-outline" label="Études" value={educationValue} />
-                      <DetailLine icon="book-outline" label="Religion" value={religionValue} />
-                      <DetailLine
-                        icon="globe-outline"
-                        label="Langues parlées"
-                        value={languagesValue}
-                      />
-                      <DetailLine icon="location" label="Localisation" value={placeValue} />
-                    </View>
-                  </>
-                )}
-
-                {/* 6. Mode de vie : les habitudes, séparées de l'essentiel. */}
                 {hasLifestyle && (
-                  <>
-                    <Text style={styles.sectionTitle}>{"Mode de vie"}</Text>
-                    <View style={styles.detailCard}>
-                      <DetailLine icon="flame-outline" label="Tabac" value={smokingValue} />
-                      <DetailLine icon="wine-outline" label="Alcool" value={drinkingValue} />
-                      <DetailLine
-                        icon="people-outline"
-                        label="A des enfants"
-                        value={hasChildrenValue}
-                      />
-                      <DetailLine
-                        icon="heart-circle-outline"
-                        label="Veut des enfants"
-                        value={wantsChildrenValue}
-                      />
-                    </View>
-                  </>
+                  <Card icon="pricetag" title="Mode de vie">
+                    <LabeledRows
+                      rows={[
+                        { icon: 'flame-outline', label: 'Tabac', value: smokingValue },
+                        { icon: 'wine-outline', label: 'Alcool', value: drinkingValue },
+                        { icon: 'people-outline', label: 'A des enfants', value: hasChildrenValue },
+                        {
+                          icon: 'heart-circle-outline',
+                          label: 'Veut des enfants',
+                          value: wantsChildrenValue,
+                        },
+                      ]}
+                    />
+                  </Card>
                 )}
 
-                {/* 7. Centres d'intérêt */}
                 {(profile.interests ?? []).length > 0 && (
-                  <>
-                    <Text style={styles.sectionTitle}>{"Centres d'intérêt"}</Text>
+                  <Card icon="shapes" title="Passions">
                     <View style={styles.chips}>
                       {profile.interests.map((i) => (
                         <View key={i} style={styles.chip}>
@@ -531,72 +528,46 @@ export function ProfileDetailModal({
                         </View>
                       ))}
                     </View>
+                  </Card>
+                )}
+
+                <Card icon="flag" title="Pays d'origine">
+                  <Text style={styles.countryValue}>
+                    {`${COUNTRIES[country].name} ${COUNTRIES[country].flag}`}
+                  </Text>
+                </Card>
+
+                {/* Sécurité : deux cartes à texte centré en bas de fiche.
+                    Absentes de l'aperçu de mon propre profil. */}
+                {!isSelf && (
+                  <>
+                    <Pressable
+                      style={({ pressed }) => [styles.actionCard, pressed && { opacity: 0.6 }]}
+                      onPress={() => setReporting(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Signaler le profil de ${profile.display_name}`}
+                    >
+                      <Text style={styles.actionCardText}>{`Signaler ${profile.display_name}`}</Text>
+                      <Text style={styles.actionCardHint}>
+                        {"L'utilisateur ne verra jamais ce signalement."}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      style={({ pressed }) => [styles.actionCard, pressed && { opacity: 0.6 }]}
+                      onPress={confirmBlock}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Bloquer ${profile.display_name}`}
+                    >
+                      <Text style={styles.actionCardText}>{`Bloquer ${profile.display_name}`}</Text>
+                    </Pressable>
                   </>
                 )}
+              </ScrollView>
+            </View>
 
-                {/* 8. Pays d'origine */}
-                <Text style={styles.sectionTitle}>{"Pays d'origine"}</Text>
-                <Text style={styles.countryValue}>
-                  {`${COUNTRIES[country].name} ${COUNTRIES[country].flag}`}
-                </Text>
-
-                {/* Sécurité : accessible depuis n'importe quel profil, y compris
-                    sans match. Discret en bas de fiche — présent quand on en a
-                    besoin, jamais mis en avant. Absent de l'aperçu de mon
-                    propre profil : on ne se signale pas soi-même. */}
-                {!isSelf && (
-                <View style={styles.safety}>
-                  <Pressable
-                    style={({ pressed }) => [styles.safetyRow, pressed && { opacity: 0.55 }]}
-                    onPress={() => setReporting(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Signaler le profil de ${profile.display_name}`}
-                  >
-                    <Text style={styles.safetyAction}>SIGNALER CE PROFIL</Text>
-                    <Text style={styles.safetyHint}>
-                      {"L'utilisateur ne verra jamais ce message."}
-                    </Text>
-                  </Pressable>
-
-                  <View style={styles.safetyDivider} />
-
-                  <Pressable
-                    style={({ pressed }) => [styles.safetyRow, pressed && { opacity: 0.55 }]}
-                    onPress={confirmBlock}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Bloquer ${profile.display_name}`}
-                  >
-                    <Text style={styles.safetyAction}>BLOQUER</Text>
-                    <Text style={styles.safetyHint}>
-                      {"Tu ne verras plus son profil et il/elle ne verra plus le tien."}
-                    </Text>
-                  </Pressable>
-                </View>
-                )}
-              </View>
-            </ScrollView>
-
-            <Pressable
-              style={[styles.closeBtn, { top: insets.top + spacing.sm + 14 }]}
-              onPress={onClose}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="Fermer le profil"
-            >
-              {/* Flèche vers le bas, en haut à droite (20/12/2026) : la fiche
-                  est montée depuis la flèche de la carte, elle redescend par
-                  celle-ci. Rond noir, flèche blanche : lisible sur toute
-                  photo. */}
-              <Ionicons name="arrow-down" size={24} color="#ffffff" />
-            </Pressable>
-
-            {/* Les mêmes trois ronds blancs que sur Rencontres : Passer, DM,
-                Like, icônes à l'encre. Une seule façon de décider, où qu'on
-                soit dans l'app. */}
+            {/* Trois ronds blancs flottants : Passer (X noir), Favori (étoile
+                bleue) ou Écrire, Liker (cœur rouge). */}
             {hasActions && (
-              // Au-dessus de la barre de navigation Android (et de la barre
-              // d'accueil sur iPhone) : la fiche s'affiche bord à bord, les
-              // boutons ne doivent jamais passer dessous.
               <View
                 style={[styles.actions, { bottom: spacing.lg + insets.bottom }]}
                 pointerEvents="box-none"
@@ -610,28 +581,42 @@ export function ProfileDetailModal({
                     accessibilityLabel="Passer ce profil"
                   >
                     <View style={styles.actionInner}>
-                      <Ionicons name="close" size={30} color={onLight.ink} />
+                      <Ionicons name="close" size={40} color="#111111" />
                     </View>
                   </PressableScale>
                 )}
-                {onMessage && (
+                {showStar ? (
                   <PressableScale
-                    style={[styles.actionBtn, styles.msgBtn]}
+                    style={[styles.actionBtn, styles.midBtn]}
                     scaleTo={0.9}
-                    onPress={onMessage}
+                    onPress={onToggleFavorite}
                     accessibilityRole="button"
-                    accessibilityLabel="Envoyer un message direct"
+                    accessibilityState={{ selected: !!favorite }}
+                    accessibilityLabel={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                   >
                     <View style={styles.actionInner}>
-                      <Ionicons name="chatbubble-ellipses" size={24} color={onLight.ink} />
-                      {/* Pastille de coût : rien à signaler quand écrire est libre. */}
-                      {PAYMENTS_ENABLED && (
-                        <View style={styles.msgCoin}>
-                          <CoinIcon size={12} />
-                        </View>
-                      )}
+                      <Ionicons name={favorite ? 'star' : 'star-outline'} size={28} color={ACTION_BLUE} />
                     </View>
                   </PressableScale>
+                ) : (
+                  onMessage && (
+                    <PressableScale
+                      style={[styles.actionBtn, styles.midBtn]}
+                      scaleTo={0.9}
+                      onPress={onMessage}
+                      accessibilityRole="button"
+                      accessibilityLabel="Envoyer un message direct"
+                    >
+                      <View style={styles.actionInner}>
+                        <Ionicons name="paper-plane" size={24} color={ACTION_BLUE} />
+                        {PAYMENTS_ENABLED && (
+                          <View style={styles.msgCoin}>
+                            <CoinIcon size={12} />
+                          </View>
+                        )}
+                      </View>
+                    </PressableScale>
+                  )
                 )}
                 {onLike && (
                   <PressableScale
@@ -642,7 +627,7 @@ export function ProfileDetailModal({
                     accessibilityLabel="Liker ce profil"
                   >
                     <View style={styles.actionInner}>
-                      <Ionicons name="heart" size={28} color={onLight.ink} />
+                      <Ionicons name="heart" size={38} color={ACTION_RED} />
                       {PAYMENTS_ENABLED && !!likeCost && (
                         <View style={styles.costBadge}>
                           <CoinIcon size={10} color={COIN_ON_GOLD} />
@@ -719,22 +704,33 @@ export function ProfileDetailModal({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  // Couverture fixe : collée en haut, la hauteur est posée en ligne.
-  coverWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: colors.surface,
+  // Fond gris doux : les cartes blanches s'en détachent.
+  page: { flex: 1, backgroundColor: colors.surface },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md + 4,
+    paddingBottom: spacing.sm + 4,
+    backgroundColor: colors.background,
   },
-  // Fenêtre de défilement de la feuille : du niveau d'arrêt jusqu'en bas.
-  // Fond transparent, la photo se voit à travers l'espace du haut.
-  scroller: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'transparent',
+  headerName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  headerTitle: { flexShrink: 1, fontSize: 30, fontWeight: '800', color: colors.text },
+  headerAge: { fontWeight: '400' },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#101113',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scroller: { flex: 1 },
+  photoCard: {
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
   },
   noPhoto: {
     backgroundColor: noPhotoBg,
@@ -742,122 +738,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   noPhotoText: { fontSize: 96, color: 'rgba(255,255,255,.6)', fontWeight: '700' },
-  coverInfo: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: spacing.md,
-    paddingBottom: spacing.lg + spacing.sm,
-    paddingTop: spacing.xl,
-  },
-  // Pilule d'intention dans la feuille : corail plein, coin signature en bas
-  // à droite, assez généreuse pour se lire d'un coup d'oeil.
-  goalPill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.accent,
-    borderRadius: radius.full,
-    borderBottomRightRadius: sigCorner,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    marginTop: spacing.md,
-  },
-  goalPillText: { fontSize: 13, fontWeight: '800', color: colors.textOnAccent },
-  name: { fontSize: 28, fontWeight: '800', color: '#fff' },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  coverMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
-  coverMeta: { color: 'rgba(255,255,255,.9)', fontSize: 14 },
-  // La feuille : fond opaque, angles hauts arrondis, ombre vers le haut pour
-  // se détacher de la photo. Sa hauteur minimale (posée en ligne) lui permet
-  // d'atteindre la ligne d'arrêt même quand la fiche est courte.
-  sheet: {
-    backgroundColor: colors.background,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.md,
-    paddingTop: spacing.sm,
-    ...shadows.floating,
-    shadowOffset: { width: 0, height: -6 },
-  },
-  // Petite poignée grise centrée, langage bottom sheet.
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-    marginBottom: spacing.sm,
-  },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  metaText: { color: colors.textMuted, fontSize: 15 },
-  onlineDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.success,
-  },
-  // Titres de section en petites capitales éditoriales : discrets, espacés,
-  // la valeur porte le contraste.
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.textMuted,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  bio: { fontSize: 17, color: colors.text, lineHeight: 24 },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  // Chips crème à liseré fin : emoji + libellé encre, coin signature en bas
-  // à droite.
-  chip: {
-    backgroundColor: colors.cardSolid,
-    borderRadius: 16,
-    borderBottomRightRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  // Bande de stats pleine largeur : compense le padding horizontal de la
-  // feuille pour toucher les deux bords de l'écran.
-  statsBand: {
-    flexDirection: 'row',
-    marginHorizontal: -spacing.md,
-    marginTop: spacing.lg,
-    paddingVertical: 20,
-    paddingHorizontal: spacing.md,
-    borderBottomRightRadius: sigCorner,
-  },
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 6,
-  },
-  statCircle: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
-  statValue: { fontSize: 14, fontWeight: '600', color: colors.primary },
-  countryValue: { fontSize: 16, color: colors.text },
-  // Tirets de progression des photos, posés en haut de la grande photo,
-  // même langage que le deck Rencontres.
   coverDashes: {
     position: 'absolute',
+    top: spacing.sm + 4,
     left: spacing.md,
     right: spacing.md,
     flexDirection: 'row',
@@ -870,98 +753,87 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,.4)',
   },
   coverDashActive: { backgroundColor: '#ffffff' },
-  detailCard: { gap: spacing.sm + 2 },
-  detailRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4 },
-  // Cercle à liseré corail, fond transparent : l'icône corail respire dedans.
-  detailIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailLabel: { fontSize: 15, color: colors.textMuted, flex: 1 },
-  detailValue: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
-    flexShrink: 1,
-    textAlign: 'right',
-    maxWidth: '55%',
-  },
-  // La position verticale (sous l'encoche) est posée en ligne.
-  closeBtn: {
+  // Pastille « Écrire » en bas à droite de la photo.
+  writePill: {
     position: 'absolute',
     right: spacing.md,
-    width: 44,
+    bottom: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 18,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#101113',
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    ...shadows.floating,
+  },
+  writePillText: { fontSize: 16, fontWeight: '800', color: '#111111' },
+  card: {
+    marginTop: spacing.sm + 2,
+    marginHorizontal: spacing.sm,
+    padding: spacing.md + 4,
+    borderRadius: 18,
+    backgroundColor: colors.cardSolid,
+  },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: spacing.md },
+  cardTitle: { fontSize: 15, fontWeight: '600', color: colors.textMuted },
+  goalRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  goalText: { flexShrink: 1, fontSize: 22, fontWeight: '600', color: colors.text },
+  bio: { fontSize: 17, color: colors.text, lineHeight: 24 },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
+  listRowInner: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  labeledRow: { paddingVertical: 10, gap: 6 },
+  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  rowLabel: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+  listValue: { flexShrink: 1, fontSize: 17, color: colors.text },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.full,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  chipText: { fontSize: 15, fontWeight: '500', color: colors.text },
+  countryValue: { fontSize: 17, color: colors.text },
+  // Cartes d'action de bas de fiche, texte centré.
+  actionCard: {
+    marginTop: spacing.sm + 2,
+    marginHorizontal: spacing.sm,
+    minHeight: 64,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: 18,
+    backgroundColor: colors.cardSolid,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  safety: { marginTop: spacing.xl },
-  safetyRow: {
-    alignItems: 'center',
-    // Cible tactile largement au-dessus du minimum : ces deux actions doivent
-    // être atteignables sans hésitation.
-    minHeight: 56,
-    paddingVertical: spacing.sm,
     gap: 4,
   },
-  safetyAction: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-    color: colors.danger,
-    textAlign: 'center',
-  },
-  safetyHint: {
-    fontSize: 13,
-    color: colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  safetyDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginVertical: spacing.sm,
-    marginHorizontal: spacing.lg,
-  },
-  // Copie conforme des boutons de Rencontres (Discover.styles) : trois ronds
-  // blancs flottants, la bulle un peu plus petite au milieu.
+  actionCardText: { fontSize: 17, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  actionCardHint: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
+  // Trois ronds blancs flottants, celui du milieu plus petit.
   actions: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: spacing.lg,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 20,
+    gap: 22,
   },
   actionBtn: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#ffffff',
     ...shadows.floating,
   },
+  midBtn: { width: 56, height: 56, borderRadius: 28 },
   actionInner: {
     width: '100%',
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  msgBtn: { width: 50, height: 50, borderRadius: 25 },
   msgCoin: {
     position: 'absolute',
     top: -2,
