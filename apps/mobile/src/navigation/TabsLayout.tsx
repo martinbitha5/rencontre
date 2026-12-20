@@ -203,7 +203,7 @@ function SignedInTabs() {
       safeAreaInsets={{ bottom: 0 }}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: onPhoto ? '#ffffff' : colors.text,
+        tabBarActiveTintColor: onPhoto ? '#ffffff' : colors.primary,
         tabBarInactiveTintColor: onPhoto ? 'rgba(255,255,255,.88)' : colors.textMuted,
         // Pilule de verre flottante, sur les deux plateformes : détachée des
         // bords, arrondie, posée au-dessus du contenu. L'onglet actif est
@@ -302,7 +302,8 @@ function SignedInTabs() {
 }
 
 // Pilule de l'onglet actif, sur le verre clair (ou sombre en thème sombre).
-const ACTIVE_FILL = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(16, 17, 19, 0.07)';
+// Pastille de l'onglet actif : le rose pâle du thème.
+const ACTIVE_FILL = colors.selected;
 
 const styles = StyleSheet.create({
   avatar: {

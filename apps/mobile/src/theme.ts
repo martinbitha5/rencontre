@@ -5,12 +5,12 @@ import { readThemePrefSync, type ThemePref } from '@/utils/themeStore';
 // pour que l'app et le site se reconnaissent au premier coup d'oeil
 // (demande du 25/11/2026, qui remplace la palette « Velours » prune).
 //
-// NOIR ET BLANC (18/12/2026) : l'app passe en noir et blanc. Les jetons
-// `primary`, `accent`, `selected` et `flame` gardent leur nom (300 usages) mais
-// portent maintenant l'encre : noir en thème clair, blanc en thème sombre, avec
-// `textOnPrimary` / `textOnAccent` qui s'inversent en conséquence. Le rose ne
-// survit que dans `brandRose` / `brandFlame` : l'animation du logo au
-// démarrage, et le fond de l'écran de lancement natif (app.json).
+// THÈME « SITE » (20/12/2026) : l'app reprend les couleurs de zola-rdc.com
+// (theme.css) et remplace le noir et blanc du 18/12/2026. Fond blanc (noir
+// #101113 en sombre), texte encre, et le rose Zola réservé aux accents :
+// navigation active, boutons, onglets, anneaux, pastilles sélectionnées. Les
+// gros boutons portent le dégradé rose-orange du site (`flame`). En sombre, le
+// rose s'éclaircit (#ff4d8d) pour rester lisible sur le noir.
 //
 //   rose marque   #fd267a   réservé au logo animé (brandRose)
 //   flamme        #fd267a -> #ff6036   dégradé de l'intro (brandFlame)
@@ -36,36 +36,35 @@ const GRIS = '#656a78';
 const LIGNE = '#e7e9ee';
 const FOND_DOUX = '#f0f1f4';
 
-// Rose de la marque, réservé à l'animation du logo (IntroSplash) et à l'écran
-// de lancement natif. Aucun écran de l'app ne doit s'en servir.
+// Rose de la marque : l'animation du logo (IntroSplash), l'écran de lancement
+// natif, et désormais l'accent du thème (primary / accent).
 export const brandRose = ROSE;
 export const brandFlame = [ROSE, ORANGE] as const;
 
 
 const light = {
-  primary: NOIR, // boutons, navigation active, indicateurs
-  primaryDark: '#000000',
+  primary: ROSE, // boutons, navigation active, indicateurs
+  primaryDark: '#e6175f',
   primaryDeep: NOIR, // titres
-  accent: NOIR, // like, bouton d'action
-  accentPressed: '#000000',
-  // Voile des rares fonds d'en-tête dégradés : un gris à peine posé.
-  headerGradFrom: '#f6f6f8',
+  accent: ROSE, // like, bouton d'action
+  accentPressed: '#e6175f',
+  // Voile des rares fonds d'en-tête dégradés : le rose très pâle du site.
+  headerGradFrom: '#fff0f4',
   headerGradTo: '#ffffff',
   // Ambre : tout ce qui touche à l'économie de pièces (masquée tant que le
   // paiement est désactivé). Les clés gardent leur nom historique.
   purple: '#A8752A',
   purpleDark: '#8A5D1E',
-  // Or franc et lumineux, pas l'ocre terne d'avant (#D4AF37).
   gold: '#FFC21A',
   background: '#ffffff',
-  surface: FOND_DOUX, // champs, segments
+  surface: '#f6f6f8', // champs, segments
   card: 'rgba(255, 255, 255, 0.92)',
   cardSolid: '#ffffff',
-  // Dégradé des cartes mises en avant : gris doux vers presque blanc.
-  washFrom: FOND_DOUX,
-  washTo: '#f8f8fa',
-  selected: FOND_DOUX,
-  selectedInk: NOIR,
+  // Dégradé des cartes mises en avant : les sections rose pâle du site.
+  washFrom: '#ffe1ea', // --accent-soft
+  washTo: '#fff5f8',
+  selected: '#ffe1ea',
+  selectedInk: '#e6175f',
   text: ENCRE,
   textMuted: GRIS,
   textOnPrimary: '#ffffff',
@@ -73,17 +72,17 @@ const light = {
   danger: '#dc2626',
   success: '#16a34a',
   border: LIGNE,
-  inputBg: '#f9f9fb', // fond des cartes du site
+  inputBg: '#fafafb',
 };
 
-// Mode sombre : le fond sombre du pied de page du site (#101113). L'encre
-// s'inverse : blanc posé sur le fond, et aplats blancs qui portent du noir.
+// Mode sombre : le fond du pied de page du site (#101113), texte clair, et un
+// rose plus lumineux qui garde son contraste sur le noir.
 const dark: typeof light = {
-  primary: '#ffffff',
-  primaryDark: '#e5e5e7',
+  primary: '#ff4d8d',
+  primaryDark: ROSE,
   primaryDeep: '#ffffff', // titres
-  accent: '#ffffff',
-  accentPressed: '#e5e5e7',
+  accent: '#ff4d8d',
+  accentPressed: ROSE,
   headerGradFrom: '#1b1c20',
   headerGradTo: NOIR,
   purple: '#DFB362',
@@ -93,14 +92,14 @@ const dark: typeof light = {
   surface: 'rgba(255, 255, 255, 0.07)',
   card: 'rgba(255, 255, 255, 0.08)',
   cardSolid: '#1b1c20',
-  washFrom: '#1f2024',
-  washTo: '#17181b',
-  selected: 'rgba(255, 255, 255, 0.12)',
-  selectedInk: '#ffffff',
+  washFrom: '#2a1620',
+  washTo: '#18141a',
+  selected: 'rgba(253, 38, 122, 0.18)',
+  selectedInk: '#ff7aa8',
   text: '#f3f4f6',
   textMuted: '#9ca3af',
-  textOnPrimary: NOIR,
-  textOnAccent: NOIR,
+  textOnPrimary: '#ffffff',
+  textOnAccent: '#ffffff',
   danger: '#f87171',
   success: '#4ade80',
   border: 'rgba(255, 255, 255, 0.12)',
@@ -123,11 +122,9 @@ if (themePref !== 'system' && Platform.OS !== 'web') {
 }
 export const colors = isDark ? dark : light;
 
-// Ex-dégradé rose-orange des boutons forts, anneaux et cartes vedettes. Il
-// porte maintenant l'encre pleine (deux fois la même teinte) : les écrans qui
-// dessinent un LinearGradient avec lui affichent un aplat noir, blanc en
-// thème sombre.
-export const flame = (isDark ? ['#ffffff', '#ffffff'] : [NOIR, NOIR]) as readonly [
+// Dégradé rose-orange des boutons forts, anneaux et cartes vedettes : le
+// --flame du site, dans les deux thèmes.
+export const flame = [ROSE, ORANGE] as readonly [
   string,
   string,
 ];

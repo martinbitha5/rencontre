@@ -743,7 +743,8 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#101113',
+    // Rose du thème : lisible sur le fond clair comme sur le noir.
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
