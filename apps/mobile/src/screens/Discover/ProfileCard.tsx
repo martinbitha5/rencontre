@@ -139,7 +139,8 @@ export function ProfileCard({
       <LinearGradient colors={TOP_SCRIM} style={[styles.topScrim, { height: topInset + 60 }]} pointerEvents="none" />
       <LinearGradient colors={BOTTOM_SCRIM} style={styles.bottomScrim} pointerEvents="none" />
 
-      {/* Repères de photos, en traits horizontaux sous l'en-tête. */}
+      {/* Repères de photos : petits traits arrondis, centrés sous l'en-tête,
+          le trait de la photo affichée en blanc plein. */}
       {photos.length > 1 && (
         <View style={[styles.dashes, { top: topInset + 4 }]} pointerEvents="none">
           {photos.map((p, i) => (
@@ -453,12 +454,13 @@ const styles = StyleSheet.create({
   strip: { position: 'absolute', top: 0, bottom: 0, left: 0, flexDirection: 'row' },
   dashes: {
     position: 'absolute',
-    left: 12,
-    right: 12,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
-    gap: 4,
+    justifyContent: 'center',
+    gap: 6,
   },
-  dash: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.35)' },
+  dash: { width: 22, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.4)' },
   dashActive: { backgroundColor: '#ffffff' },
   favoriteBtn: {
     position: 'absolute',

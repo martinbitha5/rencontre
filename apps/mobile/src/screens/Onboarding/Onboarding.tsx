@@ -194,7 +194,7 @@ const STEP_META: Record<
   photos: {
     icon: 'camera',
     title: 'Choisis tes photos',
-    subtitle: "Ajoute au moins une photo pour commencer, jusqu'à six.",
+    subtitle: "Ajoute au moins trois photos, jusqu'à six. Les profils avec plusieurs photos reçoivent bien plus de likes.",
   },
   height: {
     icon: 'resize',
@@ -283,6 +283,10 @@ const HAS_CHILDREN_LABELS: Record<string, string> = {
 
 const BIO_MAX = 500;
 const MAX_PHOTOS = 6;
+// Au moins trois photos pour finir l'inscription (20/12/2026) : un profil
+// à une seule photo inspire peu confiance et reçoit peu de likes, et la
+// carte de Rencontres montre une facette du profil par photo.
+const MIN_PHOTOS = 3;
 const MIN_AGE = AGE_MIN;
 const MAX_AGE = AGE_MAX;
 const HEIGHT_MIN = 100;
@@ -503,7 +507,10 @@ export default function Onboarding() {
         }
         return placeMessage(place, country) ?? 'Tape le nom de ta ville et choisis-la.';
       case 'photos':
-        return photos.length >= 1 ? null : 'Ajoute au moins une photo.';
+        if (photos.length >= MIN_PHOTOS) return null;
+        return MIN_PHOTOS - photos.length === 1
+          ? 'Encore une photo pour continuer.'
+          : `Ajoute encore ${MIN_PHOTOS - photos.length} photos pour continuer.`;
       case 'height': {
         if (height === '') return null;
         const h = Number(height);
@@ -989,7 +996,7 @@ export default function Onboarding() {
               {step === 'photos' && (
                 <>
                   <View style={styles.photoGrid}>
-                    {Array.from({ length: Math.max(2, Math.min(MAX_PHOTOS, photos.length + 1)) }).map(
+                    {Array.from({ length: MAX_PHOTOS }).map(
                       (_, i) => {
                         const photo = photos[i];
                         if (photo) {
@@ -1053,7 +1060,9 @@ export default function Onboarding() {
                   <Text style={styles.note}>
                     {uploading
                       ? 'Envoi en cours…'
-                      : `${photos.length} photo${photos.length > 1 ? 's' : ''} sur ${MAX_PHOTOS}. La première est ta photo principale.`}
+                      : photos.length < MIN_PHOTOS
+                        ? `${photos.length} photo${photos.length > 1 ? 's' : ''} sur ${MIN_PHOTOS} minimum. La première est ta photo principale.`
+                        : `${photos.length} photos sur ${MAX_PHOTOS}. La première est ta photo principale.`}
                   </Text>
                 </>
               )}
@@ -1282,9 +1291,11 @@ export default function Onboarding() {
               }}
             />
           )}
-          {step === 'photos' && photos.length === 0 ? (
+          {/* Moins de trois photos : le bouton principal en ajoute une, on
+              ne peut pas continuer avant. */}
+          {step === 'photos' && photos.length < MIN_PHOTOS ? (
             <GradientButton
-              title="Ajouter des photos"
+              title={photos.length === 0 ? 'Ajouter des photos' : 'Ajouter une photo'}
               icon="images"
               onPress={openPhotoSource}
               loading={uploading}

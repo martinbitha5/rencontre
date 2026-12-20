@@ -136,10 +136,11 @@ export const styles = StyleSheet.create({
   changeCityText: { fontSize: 15, fontWeight: '700', color: colors.text, textDecorationLine: 'underline' },
 
   // Photos : grandes cases deux par ligne.
-  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: spacing.xs },
+  // Grille de trois colonnes, les six emplacements toujours visibles : on
+  // voit d'un coup d'oeil qu'il en faut au moins trois.
+  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: spacing.xs },
   photoCell: {
-    width: '47.5%',
-    flexGrow: 1,
+    width: '31%',
     aspectRatio: 3 / 4,
     borderRadius: 18,
     overflow: 'hidden',

@@ -49,6 +49,11 @@ export interface SwipeDeckHandle {
 // la précédente au relâchement. Il ne décide jamais d'un like ou d'un non :
 // ces décisions passent par les boutons. La flèche de la carte, et elle seule,
 // ouvre le profil complet.
+// Coins réservés aux boutons de la carte, en points : le toucher pour
+// changer de photo les ignore.
+const CORNER_W = 80;
+const CORNER_TOP_H = 64;
+const CORNER_BOTTOM_H = 76;
 const PAGE_RATIO = 0.18; // part de la largeur à franchir pour changer de photo
 const PAGE_VELOCITY = 450; // un geste vif change de photo même sur une courte course
 const EDGE_RESIST = 0.3; // résistance au-delà de la première ou dernière photo
@@ -79,6 +84,7 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
   // Largeur réelle de la carte, mesurée : une page du carrousel.
   const [cardWidth, setCardWidth] = useState(width);
   const pageW = useSharedValue(width);
+  const pageH = useSharedValue(0);
   // Vrai pendant l'envol d'une carte : ignore les commandes en rafale et fige
   // le geste. Shared value : lue depuis les worklets du geste (thread UI).
   const leaving = useSharedValue(false);
@@ -173,7 +179,7 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
 
   const pan = Gesture.Pan()
     // Le geste ne prend la main qu'au-delà de dix points à l'horizontale : en
-    // deçà, l'appui reste un appui (il ouvre le profil), et un geste vertical
+    // deçà, l'appui reste un appui (il change de photo), et un geste vertical
     // laisse défiler l'écran.
     .activeOffsetX([-10, 10])
     .failOffsetY([-24, 24])
@@ -202,6 +208,27 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
       photoPos.set(withSpring(target, { damping: 26, stiffness: 260, mass: 0.8 }));
       runOnJS(settlePhoto)(target);
     });
+
+  // Toucher la photo à gauche ou à droite change de photo (20/12/2026),
+  // comme glisser. Le favori (en haut à droite) et la flèche du profil (en
+  // bas à droite) gardent leurs appuis : ces deux coins sont exclus.
+  const tap = Gesture.Tap()
+    .maxDistance(12)
+    .enabled(photoCount > 1)
+    .onEnd((e, success) => {
+      if (!success || leaving.value) return;
+      const w = pageW.value || 1;
+      const h = pageH.value;
+      const rightCorner = e.x > w - CORNER_W;
+      if (rightCorner && e.y < topInset + CORNER_TOP_H) return;
+      if (rightCorner && h > 0 && e.y > h - bottomInset - CORNER_BOTTOM_H) return;
+      const from = Math.round(photoPos.value);
+      const target = Math.max(0, Math.min(photoCount - 1, from + (e.x < w / 2 ? -1 : 1)));
+      if (target === from) return;
+      photoPos.set(withSpring(target, { damping: 26, stiffness: 260, mass: 0.8 }));
+      runOnJS(settlePhoto)(target);
+    });
+  const photoGesture = Gesture.Race(pan, tap);
 
   const topStyle = useAnimatedStyle(() => ({
     transform: [
@@ -274,6 +301,7 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
         const w = e.nativeEvent.layout.width;
         setCardWidth(w);
         pageW.set(w);
+        pageH.set(e.nativeEvent.layout.height);
       }}
     >
       {third && (
@@ -286,7 +314,7 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
           <ProfileCard profile={next} topInset={topInset} bottomInset={bottomInset} />
         </Animated.View>
       )}
-      <GestureDetector gesture={pan}>
+      <GestureDetector gesture={photoGesture}>
         <Animated.View style={[styles.cardWrapper, topStyle]}>
           <ProfileCard
             profile={top}
