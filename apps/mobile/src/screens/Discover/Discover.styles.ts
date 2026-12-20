@@ -13,6 +13,14 @@ export const styles = StyleSheet.create({
   },
   headerText: { flex: 1, gap: 4 },
   brand: { fontSize: 28, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
+  // Titre posé sur la photo plein écran : blanc, plus compact, ombré.
+  brandOnPhoto: {
+    color: '#ffffff',
+    fontSize: 24,
+    textShadowColor: 'rgba(0,0,0,.35)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
   tagline: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
   headerGroup: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 6 },
   balance: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -61,27 +69,30 @@ export const styles = StyleSheet.create({
   },
   quotaText: { flex: 1, color: colors.text, fontSize: 13, fontWeight: '600' },
   quotaAction: { color: colors.primary, fontSize: 12, fontWeight: '800' },
-  // Scène : le paquet occupe tout, les boutons flottent sur le bas de la
-  // photo, comme posés dessus.
-  stage: { flex: 1, marginHorizontal: spacing.md, marginBottom: spacing.sm },
+  // Scène plein écran (20/12/2026) : la photo couvre tout, de la barre
+  // d'état jusqu'au bas (sous la barre d'onglets de verre sur iOS). En-tête
+  // et boutons flottent dessus.
+  stage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   deck: { flex: 1 },
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0 },
   actions: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: spacing.lg,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 20,
+    gap: 22,
   },
-  // Trois ronds blancs, icônes à l'encre : la photo reste la vedette.
+  // Ronds de verre : fond blanc translucent, liseré clair, icônes blanches.
+  // Ils se fondent dans le bas flouté de la photo, sans la masquer.
   actionBtn: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    ...shadows.floating,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
   },
   actionInner: {
     width: '100%',
@@ -89,7 +100,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  msgBtn: { width: 50, height: 50, borderRadius: 25 },
+  msgBtn: { width: 52, height: 52, borderRadius: 26 },
   msgCostBadge: {
     position: 'absolute',
     top: -2,
@@ -101,7 +112,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  likeBtn: {},
+  likeBtn: { width: 66, height: 66, borderRadius: 33 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
   emptyText: {
     fontSize: 15,

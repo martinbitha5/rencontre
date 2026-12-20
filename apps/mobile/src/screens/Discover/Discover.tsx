@@ -5,7 +5,7 @@ import { useRouter } from '@/hooks/useRouter';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   addFavorite,
   getDiscoveryFeed,
@@ -40,7 +40,8 @@ import { Button, Centered } from '@/components/ui';
 import { Mascot } from '@/components/mascot';
 import { useWallet } from '@/providers/wallet';
 import { likeLimitMessage } from '@/utils/likeLimit';
-import { colors, onLight, spacing } from '@/theme';
+import { colors, isIOS, spacing } from '@/theme';
+import { TAB_BAR_HEIGHT } from '@/navigation/tabBar';
 import type { DirectMessageResult, EventSummary, FeedProfile } from '@/types';
 import { styles } from './Discover.styles';
 
@@ -83,6 +84,9 @@ const PREFETCH_CARDS = 5;
 const SWIPE_GOAL = 20;
 const SWIPE_GOAL_MIN = 5;
 const SWIPE_GOAL_KEY = 'zola:swipe-goal-day';
+
+// Hauteur de la rangée de boutons (le plus grand rond).
+const ACTIONS_HEIGHT = 66;
 
 export default function Discover() {
   const router = useRouter();
@@ -140,6 +144,10 @@ export default function Discover() {
   // Poignée du paquet de cartes : les boutons Like / Passer déclenchent
   // l'animation d'envol au lieu de retirer la carte sèchement.
   const deck = useRef<SwipeDeckHandle>(null);
+  const insets = useSafeAreaInsets();
+  // Hauteur de l'en-tête posé sur la photo, mesurée : la carte place ses
+  // repères de photos juste dessous.
+  const [overlayH, setOverlayH] = useState(0);
 
   // Détecte la soirée en cours. Appelé au premier lancement, au retour au
   // premier plan après une longue absence, sur rafraîchissement manuel et sur
@@ -656,55 +664,8 @@ export default function Discover() {
     );
   };
 
-  return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* En-tête : titre et accroche à gauche, raccourcis à droite. */}
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={styles.brand}>{activeEvent ? 'Ce soir' : 'Rencontres'}</Text>
-          <Text style={styles.tagline} numberOfLines={2}>
-            Like, matche et commence à discuter. Qui sait où ça peut mener ?
-          </Text>
-        </View>
-        <View style={styles.headerGroup}>
-          {/* Solde et recharge : masqués tant que l'app est gratuite. */}
-          {PAYMENTS_ENABLED && (
-            <Pressable
-              onPress={() => router.push('/recharge')}
-              hitSlop={8}
-              style={styles.balance}
-              accessibilityRole="button"
-              accessibilityLabel="Recharger mes pièces"
-            >
-              <Text style={styles.balanceText}>
-                {wallet ? formatCoins(wallet.balance) : '–'}
-              </Text>
-              <CoinIcon size={16} />
-            </Pressable>
-          )}
-          <Pressable
-            onPress={() => router.push(historyRoute)}
-            hitSlop={8}
-            style={({ pressed }) => [styles.headerBtn, pressed && { opacity: 0.6 }]}
-            accessibilityRole="button"
-            accessibilityLabel={
-              eventId ? 'Profils passés pendant la soirée' : 'Historique des profils vus'
-            }
-          >
-            <Ionicons name="arrow-undo" size={22} color={colors.text} />
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/preferences')}
-            hitSlop={8}
-            style={({ pressed }) => [styles.headerBtn, pressed && { opacity: 0.6 }]}
-            accessibilityRole="button"
-            accessibilityLabel="Préférences de recherche"
-          >
-            <Ionicons name="options-outline" size={24} color={colors.text} />
-          </Pressable>
-        </View>
-      </View>
-
+  const bannersBlock = (
+    <>
       {/* Bandeau de soirée : le paquet ne montre que les personnes présentes,
           et ce qu'on y décide reste dans la soirée. Le bandeau dit où l'on
           est, et mène à l'historique du soir. */}
@@ -760,6 +721,78 @@ export default function Discover() {
         </Pressable>
       )}
 
+    </>
+  );
+
+  // Paquet affiché : la photo prend tout l'écran (20/12/2026). L'en-tête et
+  // les bandeaux flottent sur elle, en blanc ; la barre d'état aussi. Sur
+  // iOS, la photo passe sous la barre d'onglets de verre.
+  const fullBleed = !loading && profiles.length > 0;
+  const fg = fullBleed ? '#ffffff' : colors.text;
+
+  const headerBlock = (
+      <View style={styles.header}>
+        <View style={styles.headerText}>
+          <Text style={[styles.brand, fullBleed && styles.brandOnPhoto]}>
+            {activeEvent ? 'Ce soir' : 'Rencontres'}
+          </Text>
+          {!fullBleed && (
+            <Text style={styles.tagline} numberOfLines={2}>
+              Like, matche et commence à discuter. Qui sait où ça peut mener ?
+            </Text>
+          )}
+        </View>
+        <View style={styles.headerGroup}>
+          {/* Solde et recharge : masqués tant que l'app est gratuite. */}
+          {PAYMENTS_ENABLED && (
+            <Pressable
+              onPress={() => router.push('/recharge')}
+              hitSlop={8}
+              style={styles.balance}
+              accessibilityRole="button"
+              accessibilityLabel="Recharger mes pièces"
+            >
+              <Text style={[styles.balanceText, { color: fg }]}>
+                {wallet ? formatCoins(wallet.balance) : '–'}
+              </Text>
+              <CoinIcon size={16} />
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => router.push(historyRoute)}
+            hitSlop={8}
+            style={({ pressed }) => [styles.headerBtn, pressed && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel={
+              eventId ? 'Profils passés pendant la soirée' : 'Historique des profils vus'
+            }
+          >
+            <Ionicons name="arrow-undo" size={22} color={fg} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/preferences')}
+            hitSlop={8}
+            style={({ pressed }) => [styles.headerBtn, pressed && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Préférences de recherche"
+          >
+            <Ionicons name="options-outline" size={24} color={fg} />
+          </Pressable>
+        </View>
+      </View>
+  );
+
+  // Place des boutons en bas : au-dessus de la barre d'onglets, que la photo
+  // traverse sur iOS. La carte garde son texte au-dessus des boutons.
+  const underBar = isIOS ? TAB_BAR_HEIGHT + insets.bottom : 0;
+  const actionsBottom = underBar + spacing.md;
+  const cardBottomInset = actionsBottom + ACTIONS_HEIGHT + spacing.sm;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={fullBleed ? [] : ['top']}>
+      {!fullBleed && headerBlock}
+      {!fullBleed && bannersBlock}
+
       {loading ? (
         // Pas de spinner : le logo empreinte se dessine, puis respire tant que
         // le paquet de profils n'est pas arrivé. Signature de marque plutôt
@@ -802,7 +835,7 @@ export default function Discover() {
           </View>
         </Centered>
       ) : (
-        <View style={styles.stage}>
+        <View style={[styles.stage, { bottom: -underBar }]}>
           {/* Le paquet arrive en fondu : transition fluide depuis l'animation
               du logo, pas d'apparition sèche. */}
           <Animated.View entering={FadeIn.duration(350)} style={styles.deck}>
@@ -813,12 +846,23 @@ export default function Discover() {
               onOpenProfile={setDetailProfile}
               isFavorite={(p) => favoriteIds.has(p.user_id)}
               onToggleFavorite={toggleFavorite}
+              topInset={overlayH || insets.top + 56}
+              bottomInset={cardBottomInset}
             />
           </Animated.View>
+          {/* En-tête et bandeaux, posés sur la photo. */}
+          <View
+            style={[styles.overlay, { paddingTop: insets.top }]}
+            pointerEvents="box-none"
+            onLayout={(e) => setOverlayH(e.nativeEvent.layout.height)}
+          >
+            {headerBlock}
+            {bannersBlock}
+          </View>
           {/* Les trois décisions : Passer, DM, Like, uniquement par ces
               boutons. Glisser la carte fait défiler les photos, la toucher
               ouvre le profil. */}
-          <Animated.View entering={FadeIn.duration(350)} style={styles.actions}>
+          <Animated.View entering={FadeIn.duration(350)} style={[styles.actions, { bottom: actionsBottom }]}>
             <PressableScale
               style={styles.actionBtn}
               scaleTo={0.9}
@@ -832,7 +876,7 @@ export default function Discover() {
               accessibilityLabel="Passer ce profil"
             >
               <View style={styles.actionInner}>
-                <Ionicons name="close" size={30} color={onLight.ink} />
+                <Ionicons name="close" size={32} color="#ffffff" />
               </View>
             </PressableScale>
             <PressableScale
@@ -843,7 +887,7 @@ export default function Discover() {
               accessibilityLabel="Envoyer un message direct"
             >
               <View style={styles.actionInner}>
-                <Ionicons name="chatbubble-ellipses" size={24} color={onLight.ink} />
+                <Ionicons name="chatbubble-ellipses" size={22} color="#ffffff" />
                 {/* Pastille de coût : rien à signaler quand écrire est libre. */}
                 {PAYMENTS_ENABLED && (
                   <View style={styles.msgCostBadge}>
@@ -865,7 +909,7 @@ export default function Discover() {
               accessibilityLabel="Liker ce profil"
             >
               <View style={styles.actionInner}>
-                <Ionicons name="heart" size={28} color={onLight.ink} />
+                <Ionicons name="heart" size={30} color="#ffffff" />
               </View>
             </PressableScale>
           </Animated.View>

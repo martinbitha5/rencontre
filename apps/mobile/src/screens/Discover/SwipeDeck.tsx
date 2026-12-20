@@ -32,6 +32,10 @@ interface SwipeDeckProps {
   onOpenProfile?: (profile: FeedProfile) => void;
   isFavorite?: (profile: FeedProfile) => boolean;
   onToggleFavorite?: (profile: FeedProfile) => void;
+  // Carte plein écran : place prise en haut (barre d'état, en-tête) et en
+  // bas (boutons, barre d'onglets), transmise aux cartes.
+  topInset?: number;
+  bottomInset?: number;
 }
 
 // Commandes exposées à l'écran : Like et Passer partent des boutons, et c'est
@@ -63,7 +67,7 @@ const STACK = {
 };
 
 export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function SwipeDeck(
-  { profiles, onSwipe, onOpenProfile, isFavorite, onToggleFavorite },
+  { profiles, onSwipe, onOpenProfile, isFavorite, onToggleFavorite, topInset = 0, bottomInset = 0 },
   ref,
 ) {
   const { width } = useWindowDimensions();
@@ -274,12 +278,12 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
     >
       {third && (
         <Animated.View style={[styles.cardWrapper, thirdStyle]} pointerEvents="none">
-          <ProfileCard profile={third} />
+          <ProfileCard profile={third} topInset={topInset} bottomInset={bottomInset} />
         </Animated.View>
       )}
       {next && (
         <Animated.View style={[styles.cardWrapper, nextStyle]} pointerEvents="none">
-          <ProfileCard profile={next} />
+          <ProfileCard profile={next} topInset={topInset} bottomInset={bottomInset} />
         </Animated.View>
       )}
       <GestureDetector gesture={pan}>
@@ -292,6 +296,8 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
             onToggleFavorite={onToggleFavorite ? () => onToggleFavorite(top) : undefined}
             photoPos={photoPos}
             pageWidth={cardWidth}
+            topInset={topInset}
+            bottomInset={bottomInset}
           />
           <Animated.View
             pointerEvents="none"
@@ -303,10 +309,10 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
           />
           {/* Tampons posés sur une pastille blanche : couleurs fixes, les
               variantes claires du thème sombre s'y délavaient. */}
-          <Animated.View style={[styles.stamp, styles.likeStamp, likeStyle]}>
+          <Animated.View style={[styles.stamp, styles.likeStamp, { top: topInset + 60 }, likeStyle]}>
             <Text style={[styles.stampText, { color: onLight.success }]}>{"J'AIME"}</Text>
           </Animated.View>
-          <Animated.View style={[styles.stamp, styles.nopeStamp, nopeStyle]}>
+          <Animated.View style={[styles.stamp, styles.nopeStamp, { top: topInset + 60 }, nopeStyle]}>
             <Text style={[styles.stampText, { color: onLight.danger }]}>NON</Text>
           </Animated.View>
         </Animated.View>
@@ -320,7 +326,6 @@ const styles = StyleSheet.create({
   cardWrapper: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   stamp: {
     position: 'absolute',
-    top: 96, // sous le prénom et les pastilles, jamais dessus
     borderWidth: 4,
     borderRadius: radius.sm,
     paddingHorizontal: 12,
@@ -331,6 +336,6 @@ const styles = StyleSheet.create({
   // La rotation des tampons est posée par leur style animé (avec l'échelle).
   likeStamp: { left: 20, borderColor: onLight.success },
   nopeStamp: { right: 20, borderColor: onLight.danger },
-  tint: { ...StyleSheet.absoluteFill, borderRadius: 20 }, // même arrondi que ProfileCard
+  tint: { ...StyleSheet.absoluteFill }, // carte plein écran, sans arrondi
   stampText: { fontSize: 26, fontWeight: '800', letterSpacing: 2 },
 });

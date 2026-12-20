@@ -1,15 +1,46 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import RNMaskedView from '@react-native-masked-view/masked-view';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useRef } from 'react';
-import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewProps } from 'react-native';
+import Animated, { FadeIn, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { photoUrl } from '@/services/api';
 import { VerifiedBadgeButton } from '@/components/ui';
-import { GOAL_OPTIONS, goalIcon, labelFor } from '@/profileOptions';
-import { colors, noPhotoBg, onDark, onLight, radius, spacing } from '@/theme';
+import {
+  EDUCATION_OPTIONS,
+  FREQUENCY_OPTIONS,
+  GOAL_OPTIONS,
+  HAS_CHILDREN_OPTIONS,
+  WANTS_CHILDREN_OPTIONS,
+  goalIcon,
+  interestIcon,
+  labelFor,
+} from '@/profileOptions';
+import { colors, noPhotoBg, radius } from '@/theme';
 import { ageFromBirthDate, isNewMember, presenceOf, type FeedProfile } from '@/types';
 import { COUNTRIES, useMyCountry } from '@/utils/countries';
+
+// Les types du paquet décrivent un composant de classe que les types de
+// React 19 refusent en JSX : même composant, type réécrit.
+const MaskedView = RNMaskedView as unknown as React.ComponentType<
+  ViewProps & { maskElement: React.ReactElement }
+>;
+
+// Carte du fil Rencontres, plein écran (20/12/2026).
+//
+// La photo occupe tout l'écran, sous la barre d'état et sous l'en-tête.
+// Le bas de la photo est flouté et assombri en dégradé (verre dépoli) : le
+// texte et les boutons s'y lisent sur n'importe quelle photo, sans bandeau
+// opaque. Le flou est une copie floutée de la même photo, révélée par un
+// masque en dégradé : rien n'est calculé en direct, la copie glisse avec la
+// photo pendant le feuilletage.
+//
+// Chaque photo montre une facette du profil, dans cet ordre, en sautant ce
+// qui n'est pas renseigné : l'essentiel (prénom, âge, ville, statut), la
+// bio, les passions, les infos (intention, religion, enfants, tabac…),
+// puis taille, métier et études. Le prénom et l'âge restent sur toutes.
+// Au-delà, les photos suivantes reviennent à l'essentiel.
 
 export function ProfileCard({
   profile,
@@ -19,19 +50,25 @@ export function ProfileCard({
   photoIndex = 0,
   photoPos,
   pageWidth = 0,
+  topInset = 0,
+  bottomInset = 0,
 }: {
   profile: FeedProfile;
   // Ouvre la vue profil complète (photos, bio, infos) avant de liker.
   onOpenDetail?: () => void;
   favorite?: boolean;
   onToggleFavorite?: () => void;
-  // Photo affichée (repères et compteur), mise à jour au calage.
+  // Photo affichée (repères et facette), mise à jour au calage.
   photoIndex?: number;
   // Carte du dessus : position continue du carrousel, pilotée par le doigt
   // dans le paquet, et largeur d'une page. Les cartes en attente n'en ont pas
   // et montrent simplement leur première photo.
   photoPos?: SharedValue<number>;
   pageWidth?: number;
+  // Hauteur occupée en haut par la barre d'état et l'en-tête posé sur la
+  // photo, et en bas par les boutons (et la barre d'onglets sur iOS).
+  topInset?: number;
+  bottomInset?: number;
 }) {
   // Un vrai appui seulement : le doigt doit se relever presque là où il s'est
   // posé. Sans ce garde-fou, un balayage vers le haut ou le bas, qui ne sort
@@ -52,14 +89,9 @@ export function ProfileCard({
 
   const photos = profile.photos ?? [];
   const carousel = !!photoPos && photos.length > 1 && pageWidth > 0;
-  const current = photos[Math.min(photoIndex, Math.max(photos.length - 1, 0))];
+  const index = Math.min(photoIndex, Math.max(photos.length - 1, 0));
+  const current = photos[index];
 
-  const goal = labelFor(GOAL_OPTIONS, profile.relationship_goal);
-  const presence = presenceOf(profile.last_active_at);
-  // La ville seule : la commune a été retirée du produit (déclaratif peu
-  // fiable), la ville est vérifiée par la localisation à l'onboarding.
-  // Un profil de l'autre Congo (zone « les deux Congo ») : on précise le
-  // pays, « Brazzaville, Congo-Brazzaville » vu de Kinshasa et inversement.
   const myCountry = useMyCountry();
   const otherCountry = profile.country && myCountry && profile.country !== myCountry;
   const place = profile.city_name
@@ -68,15 +100,8 @@ export function ProfileCard({
       : profile.city_name
     : '';
 
-  // La carte montre la MÊME chose sur toutes ses photos : intention centrée,
-  // nom et âge suivis du badge bleu s'il y a lieu, ville, étoile de favori.
-  // Les strates par photo (à propos sur la deuxième, centres d'intérêt sur la
-  // troisième) ont été retirées : elles recouvraient la photo et changeaient
-  // la carte sous le doigt en cours de feuilletage. Bio, métier et intérêts
-  // se lisent dans le profil détaillé, ouvert d'un appui sur la photo.
-  //
-  // Le badge certifié est posé après l'âge, sans libellé : le pictogramme
-  // bleu se lit seul, et une pastille « Profil certifié » masquait la photo.
+  const facets = buildFacets(profile, place);
+  const facet = facets[index] ?? facets[0];
 
   return (
     <View style={styles.card}>
@@ -97,9 +122,35 @@ export function ProfileCard({
         </View>
       )}
 
-      {/* Voiles haut et bas : le texte du haut et les boutons du bas restent
-          lisibles sur n'importe quelle photo. */}
-      <LinearGradient colors={TOP_SCRIM} style={styles.topScrim} pointerEvents="none" />
+      {/* Verre dépoli du bas : copie floutée de la photo, fondue en dégradé,
+          puis un voile sombre pour la lecture. */}
+      {current && (
+        <MaskedView
+          pointerEvents="none"
+          style={[styles.frost, { height: `${FROST_SHARE * 100}%` }]}
+          maskElement={<LinearGradient colors={FROST_MASK} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />}
+        >
+          <View style={styles.frostInner}>
+            {carousel ? (
+              <PhotoStrip
+                photos={photos}
+                pos={photoPos}
+                width={pageWidth}
+                index={photoIndex}
+                blur
+              />
+            ) : (
+              <Image
+                source={{ uri: photoUrl(current.path) }}
+                style={styles.photo}
+                contentFit="cover"
+                blurRadius={FROST_BLUR}
+              />
+            )}
+          </View>
+        </MaskedView>
+      )}
+      <LinearGradient colors={TOP_SCRIM} style={[styles.topScrim, { height: topInset + 60 }]} pointerEvents="none" />
       <LinearGradient colors={BOTTOM_SCRIM} style={styles.bottomScrim} pointerEvents="none" />
 
       {/* Toucher la photo, n'importe où, ouvre le profil complet. Le
@@ -114,107 +165,206 @@ export function ProfileCard({
         />
       )}
 
-      {/* En haut à gauche : prénom, âge, présence, puis les pastilles. */}
-      <Pressable style={styles.info} onPressIn={onPressIn} onPress={onTap}>
-        {/* Ligne 1 : certification, prénom et âge, puis le statut en ligne. */}
-        <View style={styles.nameRow}>
-          {profile.is_verified && <VerifiedBadgeButton size={20} />}
-          <Text style={styles.name} numberOfLines={1}>
-            {profile.display_name}, {ageFromBirthDate(profile.birth_date)}
-          </Text>
-          {!!presence && (
-            <View style={styles.presence}>
-              <View
-                style={[styles.presenceDot, presence !== 'En ligne' && styles.presenceDotRecent]}
-              />
-              <Text style={styles.presenceText}>{presence}</Text>
-            </View>
-          )}
-        </View>
-        {/* Ligne 2 : « Vient de s'inscrire » la première semaine, puis
-            l'intention. */}
-        <View style={styles.pills}>
-          {isNewMember(profile.created_at) && (
-            <View style={styles.newPill}>
-              <Ionicons name="sparkles" size={11} color={onDark.onFill} />
-              <Text style={styles.newPillText}>Vient de s’inscrire</Text>
-            </View>
-          )}
-          {!!goal && (
-            <View style={styles.pill}>
-              <Ionicons name={goalIcon(profile.relationship_goal)} size={11} color={onLight.ink} />
-              <Text style={styles.pillText} numberOfLines={1}>
-                {goal}
-              </Text>
-            </View>
-          )}
-        </View>
-        {!!place && (
-          <View style={styles.placeRow}>
-            <Ionicons name="location" size={12} color="#ffffff" />
-            <Text style={styles.place} numberOfLines={1}>
-              {place}
-            </Text>
-          </View>
-        )}
-      </Pressable>
-
-      {/* En haut à droite : repères de photos et favori. */}
-      <View style={styles.topRight}>
-        {photos.length > 1 && (
-          <Text style={styles.counter}>
-            {Math.min(photoIndex, photos.length - 1) + 1} sur {photos.length}
-          </Text>
-        )}
-        {onToggleFavorite && (
-          <Pressable
-            style={styles.favoriteBtn}
-            onPress={onToggleFavorite}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-          >
-            <Ionicons
-              name={favorite ? 'star' : 'star-outline'}
-              size={20}
-              color={favorite ? colors.gold : '#ffffff'}
-            />
-          </Pressable>
-        )}
-      </View>
-
-      {/* Repères de photos, en traits verticaux sur le bord droit. */}
+      {/* Repères de photos, en traits horizontaux sous l'en-tête. */}
       {photos.length > 1 && (
-        <View style={styles.dashes} pointerEvents="none">
+        <View style={[styles.dashes, { top: topInset + 4 }]} pointerEvents="none">
           {photos.map((p, i) => (
-            <View key={p.id} style={[styles.dash, i === photoIndex && styles.dashActive]} />
+            <View key={p.id} style={[styles.dash, i === index && styles.dashActive]} />
           ))}
         </View>
       )}
+
+      {/* Favori, en haut à droite sous les repères. */}
+      {onToggleFavorite && (
+        <Pressable
+          style={[styles.favoriteBtn, { top: topInset + 18 }]}
+          onPress={onToggleFavorite}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+        >
+          <Ionicons
+            name={favorite ? 'star' : 'star-outline'}
+            size={20}
+            color={favorite ? colors.gold : '#ffffff'}
+          />
+        </Pressable>
+      )}
+
+      {/* Bas : la facette de la photo affichée, puis le bouton du profil. */}
+      <View style={[styles.info, { bottom: bottomInset + 14 }]} pointerEvents="box-none">
+        <Pressable style={styles.infoText} onPressIn={onPressIn} onPress={onTap}>
+          {facet.kind === 'main' && facet.badges.length > 0 && (
+            <View style={styles.badges}>
+              {facet.badges.map((b) => (
+                <View key={b.label} style={styles.badge}>
+                  {b.dot && <View style={[styles.dot, { backgroundColor: b.dot }]} />}
+                  <Text style={styles.badgeText}>{b.label}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          <View style={styles.nameRow}>
+            <Text style={styles.name} numberOfLines={1}>
+              {profile.display_name}
+            </Text>
+            <Text style={styles.age}>{ageFromBirthDate(profile.birth_date)}</Text>
+            {profile.is_verified && <VerifiedBadgeButton size={22} />}
+          </View>
+          {/* La facette change avec la photo : un fondu court, pas de saut. */}
+          <Animated.View key={`${profile.user_id}-${index}`} entering={FadeIn.duration(180)}>
+            <FacetBody facet={facet} />
+          </Animated.View>
+        </Pressable>
+        {onOpenDetail && (
+          <Pressable
+            style={styles.openBtn}
+            onPress={onOpenDetail}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Voir tout le profil de ${profile.display_name}`}
+          >
+            <Ionicons name="arrow-up" size={22} color="#101113" />
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+// ---------- Facettes ----------
+
+type Chip = {
+  label: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  // Les passions ont leurs pictogrammes dans un autre jeu d'icônes.
+  mci?: keyof typeof MaterialCommunityIcons.glyphMap;
+};
+type Facet =
+  | { kind: 'main'; badges: { label: string; dot?: string }[]; lines: Chip[] }
+  | { kind: 'bio'; text: string }
+  | { kind: 'chips'; title: string; icon: keyof typeof Ionicons.glyphMap; chips: Chip[] };
+
+function buildFacets(profile: FeedProfile, place: string): Facet[] {
+  const presence = presenceOf(profile.last_active_at);
+  const badges: { label: string; dot?: string }[] = [];
+  if (presence) badges.push({ label: presence, dot: presence === 'En ligne' ? '#3DD67C' : '#ffb020' });
+  if (isNewMember(profile.created_at)) badges.push({ label: 'Vient de s’inscrire' });
+
+  const goal = labelFor(GOAL_OPTIONS, profile.relationship_goal);
+  const mainLines: Chip[] = [];
+  if (place) mainLines.push({ label: place, icon: 'location-outline' });
+  if (goal) mainLines.push({ label: goal, icon: goalIcon(profile.relationship_goal) });
+
+  const facets: Facet[] = [{ kind: 'main', badges, lines: mainLines }];
+
+  const bio = profile.bio?.trim();
+  if (bio) facets.push({ kind: 'bio', text: bio });
+
+  const interests = profile.interests ?? [];
+  if (interests.length) {
+    facets.push({
+      kind: 'chips',
+      title: 'Passions',
+      icon: 'sparkles-outline',
+      chips: interests.slice(0, 8).map((i) => ({ label: i, mci: interestIcon(i) })),
+    });
+  }
+
+  const lifestyle: Chip[] = [];
+  if (goal) lifestyle.push({ label: goal, icon: goalIcon(profile.relationship_goal) });
+  if (profile.religion) lifestyle.push({ label: profile.religion, icon: 'book-outline' });
+  const hasKids = labelFor(HAS_CHILDREN_OPTIONS, profile.has_children);
+  if (hasKids) lifestyle.push({ label: hasKids === 'Oui' ? 'A des enfants' : 'Pas d’enfant', icon: 'people-outline' });
+  const wantsKids = labelFor(WANTS_CHILDREN_OPTIONS, profile.wants_children);
+  if (wantsKids) lifestyle.push({ label: `Veut des enfants : ${wantsKids.toLowerCase()}`, icon: 'heart-outline' });
+  const smoking = labelFor(FREQUENCY_OPTIONS, profile.smoking);
+  if (smoking) lifestyle.push({ label: `Tabac : ${smoking.toLowerCase()}`, icon: 'flame-outline' });
+  const drinking = labelFor(FREQUENCY_OPTIONS, profile.drinking);
+  if (drinking) lifestyle.push({ label: `Alcool : ${drinking.toLowerCase()}`, icon: 'wine-outline' });
+  if (lifestyle.length) {
+    facets.push({ kind: 'chips', title: 'Habitudes et infos', icon: 'pricetag-outline', chips: lifestyle });
+  }
+
+  const basics: Chip[] = [];
+  if (profile.height_cm) basics.push({ label: `${profile.height_cm} cm`, icon: 'resize-outline' });
+  if (profile.job_title) basics.push({ label: profile.job_title, icon: 'briefcase-outline' });
+  const education = labelFor(EDUCATION_OPTIONS, profile.education);
+  if (education) basics.push({ label: education, icon: 'school-outline' });
+  const languages = profile.languages ?? [];
+  if (languages.length) basics.push({ label: languages.slice(0, 3).join(', '), icon: 'chatbubbles-outline' });
+  if (basics.length) {
+    facets.push({ kind: 'chips', title: 'En bref', icon: 'person-outline', chips: basics });
+  }
+
+  return facets;
+}
+
+function FacetBody({ facet }: { facet: Facet }) {
+  if (facet.kind === 'main') {
+    return (
+      <View style={styles.lines}>
+        {facet.lines.map((l) => (
+          <View key={l.label} style={styles.line}>
+            {l.icon && <Ionicons name={l.icon} size={16} color="#ffffff" />}
+            <Text style={styles.lineText} numberOfLines={1}>
+              {l.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+    );
+  }
+  if (facet.kind === 'bio') {
+    return (
+      <Text style={styles.bio} numberOfLines={3}>
+        {facet.text}
+      </Text>
+    );
+  }
+  return (
+    <View style={styles.lines}>
+      <View style={styles.line}>
+        <Ionicons name={facet.icon} size={16} color="#ffffff" />
+        <Text style={styles.facetTitle}>{facet.title}</Text>
+      </View>
+      <View style={styles.chips}>
+        {facet.chips.map((c) => (
+          <View key={c.label} style={styles.chip}>
+            {c.icon && <Ionicons name={c.icon} size={14} color="#ffffff" />}
+            {c.mci && <MaterialCommunityIcons name={c.mci} size={14} color="#ffffff" />}
+            <Text style={styles.chipText} numberOfLines={1}>
+              {c.label}
+            </Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 // Bande de photos côte à côte, décalée selon la position du carrousel : la
-// photo glisse sous le doigt et la suivante arrive déjà visible.
+// photo glisse sous le doigt et la suivante arrive déjà visible. La variante
+// floutée sert au verre dépoli du bas, elle suit exactement la nette.
 function PhotoStrip({
   photos,
   pos,
   width,
   index,
+  blur,
 }: {
   photos: { id: string; path: string }[];
   pos: SharedValue<number>;
   width: number;
   index: number;
+  blur?: boolean;
 }) {
   const stripStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -pos.value * width }],
   }));
   // Économie de données : on ne télécharge que la photo affichée et la
-  // suivante, prête pour le glissement. Avant, les six photos d'une carte
-  // partaient d'un coup, même si la personne passait sans les regarder.
-  // Les photos précédentes restent montées : elles sont déjà en cache.
+  // suivante, prête pour le glissement. Les précédentes restent montées :
+  // elles sont déjà en cache.
   const reach = index + 1;
   return (
     <Animated.View style={[styles.strip, { width: width * photos.length }, stripStyle]}>
@@ -225,7 +375,8 @@ function PhotoStrip({
             source={{ uri: photoUrl(p.path) }}
             style={{ width, height: '100%' }}
             contentFit="cover"
-            transition={150}
+            transition={blur ? 0 : 150}
+            blurRadius={blur ? FROST_BLUR : undefined}
           />
         ) : (
           <View key={p.id} style={{ width, height: '100%' }} />
@@ -239,15 +390,27 @@ function PhotoStrip({
 // que le geste compte comme un appui.
 const TAP_SLOP = 12;
 
-const TOP_SCRIM =['rgba(16, 17, 19, 0.6)', 'rgba(16, 17, 19, 0)'] as const;
-const BOTTOM_SCRIM = ['rgba(16, 17, 19, 0)', 'rgba(16, 17, 19, 0.45)'] as const;
+// Part de la hauteur de la carte couverte par le verre dépoli, et force du
+// flou. Le masque laisse la photo nette en haut de cette zone, puis le flou
+// monte progressivement jusqu'à être plein au niveau des boutons.
+const FROST_SHARE = 0.5;
+const FROST_BLUR = 28;
+const FROST_MASK = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.85)', 'rgba(0,0,0,1)'] as const;
+
+const TOP_SCRIM = ['rgba(0, 0, 0, 0.45)', 'rgba(0, 0, 0, 0)'] as const;
+const BOTTOM_SCRIM = ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.22)', 'rgba(0, 0, 0, 0.55)'] as const;
+
+const TEXT_SHADOW = {
+  textShadowColor: 'rgba(0,0,0,.35)',
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 4,
+};
 
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
+    backgroundColor: '#101113',
   },
   photo: { ...StyleSheet.absoluteFill },
   noPhoto: {
@@ -256,95 +419,80 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   noPhotoText: { fontSize: 96, color: 'rgba(255,255,255,.6)', fontWeight: '700' },
-  topScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 170 },
-  bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 140 },
+  frost: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // La copie floutée occupe la carte entière, calée en bas : elle se
+  // superpose pixel pour pixel à la photo nette.
+  frostInner: { position: 'absolute', left: 0, right: 0, bottom: 0, height: `${100 / FROST_SHARE}%` },
+  topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
+  bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '55%' },
   strip: { position: 'absolute', top: 0, bottom: 0, left: 0, flexDirection: 'row' },
-  info: {
+  dashes: {
     position: 'absolute',
-    top: spacing.md,
-    left: spacing.md,
-    right: 96,
-    gap: 6,
-  },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: {
-    color: '#ffffff',
-    fontSize: 22,
-    fontWeight: '800',
-    flexShrink: 1,
-    textShadowColor: 'rgba(0,0,0,.3)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-  // Statut en ligne : pastille sombre translucide, point vert (en ligne) ou
-  // orange (actif il y a peu). Lisible sur n'importe quelle photo.
-  presence: {
+    left: 12,
+    right: 12,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(16, 17, 19, 0.45)',
-    borderRadius: radius.full,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  presenceDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#3DD67C',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.9)',
-  },
-  presenceDotRecent: { backgroundColor: '#ffb020' },
-  presenceText: { color: '#ffffff', fontSize: 11, fontWeight: '700' },
-  newPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 4,
-    borderRadius: radius.full,
-    overflow: 'hidden',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    backgroundColor: onDark.fill,
   },
-  newPillText: { color: onDark.onFill, fontSize: 11, fontWeight: '800' },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    borderRadius: radius.full,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    maxWidth: '100%',
-  },
-  pillText: { color: onLight.ink, fontSize: 11, fontWeight: '700', flexShrink: 1 },
-  placeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  place: { color: '#ffffff', fontSize: 13, fontWeight: '600' },
-  topRight: {
-    position: 'absolute',
-    top: spacing.md,
-    right: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  counter: { color: 'rgba(255,255,255,.9)', fontSize: 12, fontWeight: '700' },
+  dash: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.35)' },
+  dashActive: { backgroundColor: '#ffffff' },
   favoriteBtn: {
+    position: 'absolute',
+    right: 14,
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,.22)',
+    backgroundColor: 'rgba(0,0,0,.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dashes: {
+  info: {
     position: 'absolute',
-    right: 6,
-    top: '35%',
-    gap: 4,
+    left: 18,
+    right: 18,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 12,
   },
-  dash: { width: 3, height: 18, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.4)' },
-  dashActive: { backgroundColor: '#ffffff' },
+  infoText: { flex: 1, gap: 6 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 2 },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#ffffff',
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  badgeText: { color: '#101113', fontSize: 12, fontWeight: '800' },
+  nameRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  name: { color: '#ffffff', fontSize: 32, fontWeight: '800', flexShrink: 1, ...TEXT_SHADOW },
+  age: { color: '#ffffff', fontSize: 28, fontWeight: '400', ...TEXT_SHADOW },
+  lines: { gap: 6 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  lineText: { color: '#ffffff', fontSize: 15, fontWeight: '500', flexShrink: 1, ...TEXT_SHADOW },
+  bio: { color: '#ffffff', fontSize: 15, lineHeight: 21, fontWeight: '500', ...TEXT_SHADOW },
+  facetTitle: { color: '#ffffff', fontSize: 15, fontWeight: '700', ...TEXT_SHADOW },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(16,17,19,.72)',
+    borderRadius: radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    maxWidth: '100%',
+  },
+  chipText: { color: '#ffffff', fontSize: 14, fontWeight: '700', flexShrink: 1 },
+  openBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
 });

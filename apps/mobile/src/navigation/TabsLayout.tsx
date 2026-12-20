@@ -21,6 +21,7 @@ import { useAuth } from '@/providers/auth';
 import { isSavingData } from '@/utils/dataSaver';
 import { prefetchPhotos } from '@/utils/preload';
 import { colors, glass, isDark, isIOS, m3, shadows } from '@/theme';
+import { TAB_BAR_HEIGHT } from './tabBar';
 
 // Battement de coeur de présence. Le badge « En ligne » repose sur
 // last_active_at avec un seuil de 15 minutes : un signal toutes les 4 minutes
@@ -31,10 +32,7 @@ const HEARTBEAT_MS = 4 * 60 * 1000;
 // Délai après l'intro avant les tâches secondaires du démarrage.
 const DEFERRED_STARTUP_MS = 1500;
 
-// Hauteur utile de la barre (hors zone de geste système). iOS : barre de verre
-// compacte qui flotte sur le contenu. Android : barre de navigation M3, plus
-// haute pour loger la pilule d'indicateur et le libellé.
-const BAR_HEIGHT = isIOS ? 56 : 68;
+const BAR_HEIGHT = TAB_BAR_HEIGHT;
 
 // Icône d'onglet Android : la pilule Material derrière l'icône active. C'est
 // elle, et non un changement de couleur seul, qui dit « tu es ici » en M3.
