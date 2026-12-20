@@ -2,7 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewProps } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { photoUrl } from '@/services/api';
@@ -74,6 +74,7 @@ export function ProfileCard({
   // posé. Sans ce garde-fou, un balayage vers le haut ou le bas, qui ne sort
   // pas de la carte, se terminait comme un appui et ouvrait le profil.
   const pressStart = useRef<{ x: number; y: number } | null>(null);
+  const [cardH, setCardH] = useState(0);
   const onPressIn = (e: GestureResponderEvent) => {
     pressStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
   };
@@ -104,7 +105,7 @@ export function ProfileCard({
   const facet = facets[index] ?? facets[0];
 
   return (
-    <View style={styles.card}>
+    <View style={styles.card} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>
       {carousel ? (
         <PhotoStrip photos={photos} pos={photoPos} width={pageWidth} index={photoIndex} />
       ) : current ? (
@@ -122,33 +123,35 @@ export function ProfileCard({
         </View>
       )}
 
-      {/* Verre dépoli du bas : copie floutée de la photo, fondue en dégradé,
-          puis un voile sombre pour la lecture. */}
-      {current && (
-        <MaskedView
-          pointerEvents="none"
-          style={[styles.frost, { height: `${FROST_SHARE * 100}%` }]}
-          maskElement={<LinearGradient colors={FROST_MASK} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />}
-        >
-          <View style={styles.frostInner}>
-            {carousel ? (
-              <PhotoStrip
-                photos={photos}
-                pos={photoPos}
-                width={pageWidth}
-                index={photoIndex}
-                blur
-              />
-            ) : (
-              <Image
-                source={{ uri: photoUrl(current.path) }}
-                style={styles.photo}
-                contentFit="cover"
-                blurRadius={FROST_BLUR}
-              />
-            )}
-          </View>
-        </MaskedView>
+      {/* Verre dépoli, en haut (sous la barre d'état et l'en-tête) et en
+          bas (sous le texte et les boutons) : copie floutée de la photo,
+          fondue en dégradé vers le centre, qui reste net. Puis un voile
+          sombre pour la lecture. */}
+      {current && cardH > 0 && (
+        <>
+          <Frost
+            edge="top"
+            height={topInset + TOP_FROST_EXTRA}
+            cardH={cardH}
+            carousel={carousel}
+            photos={photos}
+            pos={photoPos}
+            width={pageWidth}
+            index={photoIndex}
+            path={current.path}
+          />
+          <Frost
+            edge="bottom"
+            height={cardH * BOTTOM_FROST_SHARE}
+            cardH={cardH}
+            carousel={carousel}
+            photos={photos}
+            pos={photoPos}
+            width={pageWidth}
+            index={photoIndex}
+            path={current.path}
+          />
+        </>
       )}
       <LinearGradient colors={TOP_SCRIM} style={[styles.topScrim, { height: topInset + 60 }]} pointerEvents="none" />
       <LinearGradient colors={BOTTOM_SCRIM} style={styles.bottomScrim} pointerEvents="none" />
@@ -343,6 +346,59 @@ function FacetBody({ facet }: { facet: Facet }) {
   );
 }
 
+// Bande de verre dépoli collée à un bord. La copie floutée a la taille de
+// la carte et reste calée sur ce bord : elle se superpose pixel pour pixel à
+// la photo nette, et le masque la fond vers le centre.
+function Frost({
+  edge,
+  height,
+  cardH,
+  carousel,
+  photos,
+  pos,
+  width,
+  index,
+  path,
+}: {
+  edge: 'top' | 'bottom';
+  height: number;
+  cardH: number;
+  carousel: boolean;
+  photos: { id: string; path: string }[];
+  pos?: SharedValue<number>;
+  width: number;
+  index: number;
+  path: string;
+}) {
+  const top = edge === 'top';
+  return (
+    <MaskedView
+      pointerEvents="none"
+      style={[styles.frost, top ? { top: 0 } : { bottom: 0 }, { height }]}
+      maskElement={
+        <LinearGradient
+          colors={top ? TOP_FROST_MASK : BOTTOM_FROST_MASK}
+          locations={top ? [0, 0.55, 1] : [0, 0.35, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      }
+    >
+      <View style={[styles.frostInner, top ? { top: 0 } : { bottom: 0 }, { height: cardH }]}>
+        {carousel && pos ? (
+          <PhotoStrip photos={photos} pos={pos} width={width} index={index} blur />
+        ) : (
+          <Image
+            source={{ uri: photoUrl(path) }}
+            style={styles.photo}
+            contentFit="cover"
+            blurRadius={FROST_BLUR}
+          />
+        )}
+      </View>
+    </MaskedView>
+  );
+}
+
 // Bande de photos côte à côte, décalée selon la position du carrousel : la
 // photo glisse sous le doigt et la suivante arrive déjà visible. La variante
 // floutée sert au verre dépoli du bas, elle suit exactement la nette.
@@ -390,12 +446,14 @@ function PhotoStrip({
 // que le geste compte comme un appui.
 const TAP_SLOP = 12;
 
-// Part de la hauteur de la carte couverte par le verre dépoli, et force du
-// flou. Le masque laisse la photo nette en haut de cette zone, puis le flou
-// monte progressivement jusqu'à être plein au niveau des boutons.
-const FROST_SHARE = 0.5;
-const FROST_BLUR = 28;
-const FROST_MASK = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.85)', 'rgba(0,0,0,1)'] as const;
+// Verre dépoli : en bas, il monte sur 60 % de la carte, net en haut de
+// cette zone puis de plus en plus flou jusqu'au niveau des boutons ; en haut,
+// il couvre la barre d'état et l'en-tête, puis s'efface vers la photo.
+const BOTTOM_FROST_SHARE = 0.6;
+const TOP_FROST_EXTRA = 50;
+const FROST_BLUR = 30;
+const BOTTOM_FROST_MASK = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.8)', 'rgba(0,0,0,1)'] as const;
+const TOP_FROST_MASK = ['rgba(0,0,0,1)', 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'] as const;
 
 const TOP_SCRIM = ['rgba(0, 0, 0, 0.45)', 'rgba(0, 0, 0, 0)'] as const;
 const BOTTOM_SCRIM = ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.22)', 'rgba(0, 0, 0, 0.55)'] as const;
@@ -419,10 +477,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   noPhotoText: { fontSize: 96, color: 'rgba(255,255,255,.6)', fontWeight: '700' },
-  frost: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  // La copie floutée occupe la carte entière, calée en bas : elle se
-  // superpose pixel pour pixel à la photo nette.
-  frostInner: { position: 'absolute', left: 0, right: 0, bottom: 0, height: `${100 / FROST_SHARE}%` },
+  frost: { position: 'absolute', left: 0, right: 0 },
+  frostInner: { position: 'absolute', left: 0, right: 0 },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
   bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '55%' },
   strip: { position: 'absolute', top: 0, bottom: 0, left: 0, flexDirection: 'row' },
