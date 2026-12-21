@@ -52,9 +52,6 @@ interface PushMessage {
   priority: 'high';
   channelId?: 'default';
   data: Record<string, string>;
-  // Durée de vie côté Expo/APNs/FCM, en secondes : une sonnerie d'appel qui
-  // arriverait après la fin de l'appel n'a plus de sens.
-  ttl?: number;
 }
 
 function push(
