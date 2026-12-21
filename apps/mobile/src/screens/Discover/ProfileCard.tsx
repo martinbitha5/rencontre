@@ -92,66 +92,85 @@ export function ProfileCard({
   const facets = buildFacets(profile, place);
   const facet = facets[index] ?? facets[0];
 
+  // Le fondu de la photo nette commence juste sous le texte.
+  const textBottom = cardH - (bottomInset + FROST_BELOW_TEXT);
+  const fadeFrom = frameH > 0 ? Math.min(Math.max(textBottom / frameH, 0), 0.98) : 0.9;
+
+  const sharpPhoto = carousel ? (
+    <PhotoStrip photos={photos} pos={photoPos!} width={pageWidth} index={photoIndex} />
+  ) : current ? (
+    <Image
+      source={{ uri: photoUrl(current.path) }}
+      style={styles.photo}
+      contentFit="cover"
+      transition={150}
+    />
+  ) : (
+    <View style={[styles.photo, styles.noPhoto]}>
+      <Text style={styles.noPhotoText}>{profile.display_name?.[0]?.toUpperCase() ?? '?'}</Text>
+    </View>
+  );
+
   return (
     <View style={styles.card} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>
-      {/* Cadre de la photo (21/12/2026) : il s'arrête à mi-hauteur des
-          boutons au lieu de descendre sous la barre d'onglets. Une photo de
-          téléphone (3:4) est montrée sur toute sa hauteur : un cadre moins
-          haut la remonte d'autant, le visage n'est plus au niveau du prénom.
-          Sous le cadre, le fond sombre de la carte prolonge le voile. */}
-      <View style={[styles.photoFrame, { bottom: photoGap }]}>
-        {carousel ? (
-          <PhotoStrip photos={photos} pos={photoPos} width={pageWidth} index={photoIndex} />
-        ) : current ? (
-          <Image
-            source={{ uri: photoUrl(current.path) }}
-            style={styles.photo}
-            contentFit="cover"
-            transition={150}
-          />
-        ) : (
-          <View style={[styles.photo, styles.noPhoto]}>
-            <Text style={styles.noPhotoText}>
-              {profile.display_name?.[0]?.toUpperCase() ?? '?'}
-            </Text>
-          </View>
-        )}
+      {/* Fond : la même photo floutée sur toute la carte, un peu agrandie
+          pour que ses bords (que le flou assombrit) restent hors champ.
+          Derrière les boutons et la barre d'onglets, on voit ainsi la photo
+          en verre dépoli, comme sur Tinder, et non un aplat noir. */}
+      {current && (
+        <View style={styles.backdrop} pointerEvents="none">
+          {carousel && photoPos ? (
+            <PhotoStrip photos={photos} pos={photoPos} width={pageWidth} index={photoIndex} blur />
+          ) : (
+            <Image
+              source={{ uri: photoUrl(current.path) }}
+              style={styles.photo}
+              contentFit="cover"
+              blurRadius={FROST_BLUR}
+            />
+          )}
+        </View>
+      )}
 
-        {/* Verre dépoli, en haut (sous la barre d'état et l'en-tête) et en
-            bas (sous le texte et les boutons) : copie floutée de la photo,
-            fondue en dégradé vers le centre, qui reste net. Puis un voile
-            sombre pour la lecture. */}
-        {current && cardH > 0 && (
-          <>
-            <Frost
-              edge="top"
-              height={topInset + TOP_FROST_EXTRA}
-              cardH={frameH}
-              carousel={carousel}
-              photos={photos}
-              pos={photoPos}
-              width={pageWidth}
-              index={photoIndex}
-              path={current.path}
+      {/* Cadre de la photo nette (21/12/2026). Il s'arrête à mi-hauteur
+          des boutons : une photo de téléphone (3:4) est montrée sur toute sa
+          hauteur, un cadre moins haut la remonte d'autant et le visage n'est
+          plus au niveau du prénom. Sous la dernière ligne d'infos, la photo
+          nette s'efface en fondu et laisse voir le fond flouté. */}
+      {current && cardH > 0 ? (
+        <MaskedView
+          pointerEvents="none"
+          style={[styles.photoFrame, { bottom: photoGap }]}
+          maskElement={
+            <LinearGradient
+              colors={['#000', '#000', 'rgba(0,0,0,0)']}
+              locations={[0, fadeFrom, 1]}
+              style={StyleSheet.absoluteFill}
             />
-            <Frost
-              edge="bottom"
-              height={Math.max(bottomInset + FROST_BELOW_TEXT - photoGap, 0)}
-              cardH={frameH}
-              carousel={carousel}
-              photos={photos}
-              pos={photoPos}
-              width={pageWidth}
-              index={photoIndex}
-              path={current.path}
-            />
-          </>
-        )}
-      </View>
+          }
+        >
+          {sharpPhoto}
+          {/* Verre dépoli du haut, sous la barre d'état et l'en-tête. */}
+          <Frost
+            edge="top"
+            height={topInset + TOP_FROST_EXTRA}
+            cardH={frameH}
+            carousel={carousel}
+            photos={photos}
+            pos={photoPos}
+            width={pageWidth}
+            index={photoIndex}
+            path={current.path}
+          />
+        </MaskedView>
+      ) : (
+        <View style={[styles.photoFrame, { bottom: 0 }]}>{sharpPhoto}</View>
+      )}
       <LinearGradient colors={TOP_SCRIM} style={[styles.topScrim, { height: topInset + 60 }]} pointerEvents="none" />
-      {/* Voile sombre du bas, façon Tinder : la photo reste claire jusqu'au
-          prénom, s'assombrit derrière le texte puis devient presque noire
-          sous la dernière ligne, derrière les boutons. */}
+      {/* Voile léger du bas, façon Tinder : la photo reste claire jusqu'au
+          prénom et s'assombrit juste assez derrière le texte pour le lire ;
+          sous la dernière ligne, c'est le flou de la photo qui prend le
+          relais, pas du noir. */}
       <LinearGradient
         colors={BOTTOM_SCRIM}
         locations={[0, 0.55, 1]}
@@ -459,7 +478,7 @@ const BOTTOM_FROST_MASK = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.85)', 'rgba(0,0,0,1)']
 const TOP_FROST_MASK = ['rgba(0,0,0,1)', 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'] as const;
 
 const TOP_SCRIM = ['rgba(0, 0, 0, 0.45)', 'rgba(0, 0, 0, 0)'] as const;
-const BOTTOM_SCRIM = ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.5)', 'rgba(0, 0, 0, 0.92)'] as const;
+const BOTTOM_SCRIM = ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.32)', 'rgba(0, 0, 0, 0.38)'] as const;
 
 const TEXT_SHADOW = {
   textShadowColor: 'rgba(0,0,0,.35)',
@@ -481,6 +500,7 @@ const styles = StyleSheet.create({
   },
   noPhotoText: { fontSize: 96, color: 'rgba(255,255,255,.6)', fontWeight: '700' },
   photoFrame: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
+  backdrop: { ...StyleSheet.absoluteFill, transform: [{ scale: 1.15 }] },
   frost: { position: 'absolute', left: 0, right: 0 },
   frostInner: { position: 'absolute', left: 0, right: 0 },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
