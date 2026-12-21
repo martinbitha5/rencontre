@@ -94,7 +94,9 @@ const ACTIONS_HEIGHT = 72;
 const ACTION_BLUE = '#8fb4f0';
 const ACTION_RED = '#ee3a2f';
 
-// Rond de verre : la photo floutée passe dessous et teinte le bouton.
+// Rond de verre sombre (21/12/2026, comme Tinder) : posé sur le bas noirci
+// de la carte, un verre clair virait au gris laiteux.
+// La photo floutée passe dessous et teinte le bouton.
 // iOS floute en direct ; Android floute la cible (Android 12 et plus), et
 // se contente d'un voile translucide sur les versions plus anciennes.
 function Glass({
@@ -108,7 +110,7 @@ function Glass({
     <View style={styles.glass}>
       <BlurView
         intensity={30}
-        tint="light"
+        tint="dark"
         blurTarget={target}
         blurMethod="dimezisBlurViewSdk31Plus"
         style={StyleSheet.absoluteFill}

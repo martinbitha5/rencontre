@@ -101,9 +101,9 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.45)',
+    borderColor: 'rgba(255, 255, 255, 0.18)',
   },
-  glassTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255, 255, 255, 0.14)' },
+  glassTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(28, 29, 33, 0.55)' },
   msgBtn: { width: 54, height: 54, borderRadius: 27 },
   msgCostBadge: {
     position: 'absolute',

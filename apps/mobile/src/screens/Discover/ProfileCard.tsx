@@ -71,6 +71,9 @@ export function ProfileCard({
   bottomInset?: number;
 }) {
   const [cardH, setCardH] = useState(0);
+  // Hauteur du bloc d'infos (badges, prénom, facette) : le flou et le voile
+  // du bas se calent dessus pour commencer juste sous la dernière ligne.
+  const [infoH, setInfoH] = useState(0);
   const photos = profile.photos ?? [];
   const carousel = !!photoPos && photos.length > 1 && pageWidth > 0;
   const index = Math.min(photoIndex, Math.max(photos.length - 1, 0));
@@ -125,7 +128,7 @@ export function ProfileCard({
           />
           <Frost
             edge="bottom"
-            height={cardH * BOTTOM_FROST_SHARE}
+            height={bottomInset + FROST_BELOW_TEXT}
             cardH={cardH}
             carousel={carousel}
             photos={photos}
@@ -137,7 +140,18 @@ export function ProfileCard({
         </>
       )}
       <LinearGradient colors={TOP_SCRIM} style={[styles.topScrim, { height: topInset + 60 }]} pointerEvents="none" />
-      <LinearGradient colors={BOTTOM_SCRIM} style={styles.bottomScrim} pointerEvents="none" />
+      {/* Voile sombre du bas, façon Tinder : la photo reste claire jusqu'au
+          prénom, s'assombrit derrière le texte puis devient presque noire
+          sous la dernière ligne, derrière les boutons. */}
+      <LinearGradient
+        colors={BOTTOM_SCRIM}
+        locations={[0, 0.55, 1]}
+        style={[
+          styles.bottomScrim,
+          { height: infoH > 0 ? bottomInset + 14 + infoH + SCRIM_ABOVE_TEXT : '45%' },
+        ]}
+        pointerEvents="none"
+      />
 
       {/* Repères de photos : petits traits arrondis, centrés sous l'en-tête,
           le trait de la photo affichée en blanc plein. */}
@@ -167,7 +181,11 @@ export function ProfileCard({
       )}
 
       {/* Bas : la facette de la photo affichée, puis le bouton du profil. */}
-      <View style={[styles.info, { bottom: bottomInset + 14 }]} pointerEvents="box-none">
+      <View
+        style={[styles.info, { bottom: bottomInset + 14 }]}
+        pointerEvents="box-none"
+        onLayout={(e) => setInfoH(e.nativeEvent.layout.height)}
+      >
         {/* Seule la flèche ouvre le profil (20/12/2026) : toucher la photo
             ne fait plus rien, un appui involontaire n'ouvre plus la fiche. */}
         <View style={styles.infoText} pointerEvents="none">
@@ -352,7 +370,7 @@ function Frost({
       maskElement={
         <LinearGradient
           colors={top ? TOP_FROST_MASK : BOTTOM_FROST_MASK}
-          locations={top ? [0, 0.55, 1] : [0, 0.35, 1]}
+          locations={top ? [0, 0.55, 1] : [0, 0.25, 1]}
           style={StyleSheet.absoluteFill}
         />
       }
@@ -416,17 +434,21 @@ function PhotoStrip({
   );
 }
 
-// Verre dépoli : en bas, il monte sur 60 % de la carte, net en haut de
-// cette zone puis de plus en plus flou jusqu'au niveau des boutons ; en haut,
-// il couvre la barre d'état et l'en-tête, puis s'efface vers la photo.
-const BOTTOM_FROST_SHARE = 0.6;
+// Verre dépoli (21/12/2026, calé sur Tinder) : en bas, le flou ne commence
+// qu'à la dernière ligne d'infos (la distance, la ville) et ne couvre que
+// la zone des boutons et de la barre d'onglets ; avant, il montait sur 60 %
+// de la carte et noyait le visage. En haut, il couvre la barre d'état et
+// l'en-tête, puis s'efface vers la photo.
+const FROST_BELOW_TEXT = 14;
 const TOP_FROST_EXTRA = 50;
+// Le voile sombre démarre un peu au-dessus du bloc d'infos.
+const SCRIM_ABOVE_TEXT = 70;
 const FROST_BLUR = 30;
-const BOTTOM_FROST_MASK = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.8)', 'rgba(0,0,0,1)'] as const;
+const BOTTOM_FROST_MASK = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.85)', 'rgba(0,0,0,1)'] as const;
 const TOP_FROST_MASK = ['rgba(0,0,0,1)', 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'] as const;
 
 const TOP_SCRIM = ['rgba(0, 0, 0, 0.45)', 'rgba(0, 0, 0, 0)'] as const;
-const BOTTOM_SCRIM = ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.22)', 'rgba(0, 0, 0, 0.55)'] as const;
+const BOTTOM_SCRIM = ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.5)', 'rgba(0, 0, 0, 0.92)'] as const;
 
 const TEXT_SHADOW = {
   textShadowColor: 'rgba(0,0,0,.35)',
@@ -450,7 +472,7 @@ const styles = StyleSheet.create({
   frost: { position: 'absolute', left: 0, right: 0 },
   frostInner: { position: 'absolute', left: 0, right: 0 },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
-  bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '55%' },
+  bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0 },
   strip: { position: 'absolute', top: 0, bottom: 0, left: 0, flexDirection: 'row' },
   dashes: {
     position: 'absolute',
