@@ -92,6 +92,14 @@ export function ProfileCard({
   const facets = buildFacets(profile, place);
   const facet = facets[index] ?? facets[0];
 
+  // Voile du bas : il monte jusqu'au texte, reste sombre derrière lui, puis
+  // s'éclaircit sous la dernière ligne pour laisser voir le reflet flouté.
+  const scrimH = bottomInset + 14 + infoH + SCRIM_ABOVE_TEXT;
+  const scrimLocs: [number, number, number, number] =
+    infoH > 0
+      ? [0, SCRIM_ABOVE_TEXT / scrimH, (SCRIM_ABOVE_TEXT + infoH) / scrimH, 1]
+      : [0, 0.4, 0.6, 1];
+
   // Le fondu de la photo nette commence juste sous le texte.
   const textBottom = cardH - (bottomInset + FROST_BELOW_TEXT);
   const fadeFrom = frameH > 0 ? Math.min(Math.max(textBottom / frameH, 0), 0.98) : 0.9;
@@ -113,23 +121,33 @@ export function ProfileCard({
 
   return (
     <View style={styles.card} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>
-      {/* Fond : la même photo floutée sur toute la carte, un peu agrandie
-          pour que ses bords (que le flou assombrit) restent hors champ.
-          Derrière les boutons et la barre d'onglets, on voit ainsi la photo
-          en verre dépoli, comme sur Tinder, et non un aplat noir. */}
-      {current && (
-        <View style={styles.backdrop} pointerEvents="none">
-          {carousel && photoPos ? (
-            <PhotoStrip photos={photos} pos={photoPos} width={pageWidth} index={photoIndex} blur />
-          ) : (
-            <Image
-              source={{ uri: photoUrl(current.path) }}
-              style={styles.photo}
-              contentFit="cover"
-              blurRadius={FROST_BLUR}
-            />
-          )}
-        </View>
+      {/* Fond façon Tinder (21/12/2026) : sous le cadre, la photo se
+          prolonge par son propre reflet, retourné comme dans un miroir et
+          flouté. Sous le prénom, on voit ainsi la suite floue de ce qui est
+          juste au-dessus (le haut du corps, le décor), pas une autre partie
+          de la photo. Deux copies floutées : l'une derrière le cadre (le
+          fondu de la photo nette passe dessus), l'autre retournée, collée
+          au bas du cadre. Chacune déborde de BLUR_PAD dans une boîte qui la
+          coupe : les bords de l'image floutée, plus sombres, restent hors
+          champ et la jointure du miroir est nette. */}
+      {current && frameH > 0 && (
+        <>
+          <View style={[styles.blurClip, { top: 0, height: frameH }]} pointerEvents="none">
+            <View style={[styles.blurCopy, { top: -BLUR_PAD, height: frameH + 2 * BLUR_PAD }]}>
+              {blurredPhoto(carousel, photos, photoPos, pageWidth, photoIndex, current.path)}
+            </View>
+          </View>
+          <View style={[styles.blurClip, { top: frameH, bottom: 0 }]} pointerEvents="none">
+            <View
+              style={[
+                styles.blurCopy,
+                { top: -BLUR_PAD, height: frameH + 2 * BLUR_PAD, transform: [{ scaleY: -1 }] },
+              ]}
+            >
+              {blurredPhoto(carousel, photos, photoPos, pageWidth, photoIndex, current.path)}
+            </View>
+          </View>
+        </>
       )}
 
       {/* Cadre de la photo nette (21/12/2026). Il s'arrête à mi-hauteur
@@ -173,10 +191,10 @@ export function ProfileCard({
           relais, pas du noir. */}
       <LinearGradient
         colors={BOTTOM_SCRIM}
-        locations={[0, 0.55, 1]}
+        locations={scrimLocs}
         style={[
           styles.bottomScrim,
-          { height: infoH > 0 ? bottomInset + 14 + infoH + SCRIM_ABOVE_TEXT : '45%' },
+          { height: infoH > 0 ? scrimH : '45%' },
         ]}
         pointerEvents="none"
       />
@@ -419,6 +437,23 @@ function Frost({
   );
 }
 
+// Copie floutée de la photo affichée (ou de la bande en carrousel), qui
+// remplit la boîte où on la pose.
+function blurredPhoto(
+  carousel: boolean,
+  photos: { id: string; path: string }[],
+  pos: SharedValue<number> | undefined,
+  width: number,
+  index: number,
+  path: string,
+) {
+  return carousel && pos ? (
+    <PhotoStrip photos={photos} pos={pos} width={width} index={index} blur />
+  ) : (
+    <Image source={{ uri: photoUrl(path) }} style={styles.photo} contentFit="cover" blurRadius={FROST_BLUR} />
+  );
+}
+
 // Bande de photos côte à côte, décalée selon la position du carrousel : la
 // photo glisse sous le doigt et la suivante arrive déjà visible. La variante
 // floutée sert au verre dépoli du bas, elle suit exactement la nette.
@@ -474,11 +509,18 @@ const TOP_FROST_EXTRA = 50;
 // Le voile sombre démarre un peu au-dessus du bloc d'infos.
 const SCRIM_ABOVE_TEXT = 70;
 const FROST_BLUR = 30;
+// Débord des copies floutées du fond, coupé par leur boîte.
+const BLUR_PAD = 24;
 const BOTTOM_FROST_MASK = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.85)', 'rgba(0,0,0,1)'] as const;
 const TOP_FROST_MASK = ['rgba(0,0,0,1)', 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'] as const;
 
 const TOP_SCRIM = ['rgba(0, 0, 0, 0.45)', 'rgba(0, 0, 0, 0)'] as const;
-const BOTTOM_SCRIM = ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.32)', 'rgba(0, 0, 0, 0.38)'] as const;
+const BOTTOM_SCRIM = [
+  'rgba(0, 0, 0, 0)',
+  'rgba(0, 0, 0, 0.32)',
+  'rgba(0, 0, 0, 0.3)',
+  'rgba(0, 0, 0, 0.12)',
+] as const;
 
 const TEXT_SHADOW = {
   textShadowColor: 'rgba(0,0,0,.35)',
@@ -500,7 +542,8 @@ const styles = StyleSheet.create({
   },
   noPhotoText: { fontSize: 96, color: 'rgba(255,255,255,.6)', fontWeight: '700' },
   photoFrame: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
-  backdrop: { ...StyleSheet.absoluteFill, transform: [{ scale: 1.15 }] },
+  blurClip: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
+  blurCopy: { position: 'absolute', left: 0, right: 0 },
   frost: { position: 'absolute', left: 0, right: 0 },
   frostInner: { position: 'absolute', left: 0, right: 0 },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
