@@ -11,7 +11,13 @@
       "bundleIdentifier": "com.zola.app",
       "supportsTablet": false,
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "Zola a besoin d'accéder à vos photos pour créer votre profil."
+        "NSPhotoLibraryUsageDescription": "Zola a besoin d'accéder à vos photos pour créer votre profil.",
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      },
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {
