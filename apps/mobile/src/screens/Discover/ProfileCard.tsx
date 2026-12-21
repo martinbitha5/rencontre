@@ -74,6 +74,8 @@ export function ProfileCard({
   // Hauteur du bloc d'infos (badges, prénom, facette) : le flou et le voile
   // du bas se calent dessus pour commencer juste sous la dernière ligne.
   const [infoH, setInfoH] = useState(0);
+  const photoGap = Math.round(bottomInset * PHOTO_GAP_SHARE);
+  const frameH = Math.max(cardH - photoGap, 0);
   const photos = profile.photos ?? [];
   const carousel = !!photoPos && photos.length > 1 && pageWidth > 0;
   const index = Math.min(photoIndex, Math.max(photos.length - 1, 0));
@@ -92,53 +94,60 @@ export function ProfileCard({
 
   return (
     <View style={styles.card} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>
-      {carousel ? (
-        <PhotoStrip photos={photos} pos={photoPos} width={pageWidth} index={photoIndex} />
-      ) : current ? (
-        <Image
-          source={{ uri: photoUrl(current.path) }}
-          style={styles.photo}
-          contentFit="cover"
-          transition={150}
-        />
-      ) : (
-        <View style={[styles.photo, styles.noPhoto]}>
-          <Text style={styles.noPhotoText}>
-            {profile.display_name?.[0]?.toUpperCase() ?? '?'}
-          </Text>
-        </View>
-      )}
+      {/* Cadre de la photo (21/12/2026) : il s'arrête à mi-hauteur des
+          boutons au lieu de descendre sous la barre d'onglets. Une photo de
+          téléphone (3:4) est montrée sur toute sa hauteur : un cadre moins
+          haut la remonte d'autant, le visage n'est plus au niveau du prénom.
+          Sous le cadre, le fond sombre de la carte prolonge le voile. */}
+      <View style={[styles.photoFrame, { bottom: photoGap }]}>
+        {carousel ? (
+          <PhotoStrip photos={photos} pos={photoPos} width={pageWidth} index={photoIndex} />
+        ) : current ? (
+          <Image
+            source={{ uri: photoUrl(current.path) }}
+            style={styles.photo}
+            contentFit="cover"
+            transition={150}
+          />
+        ) : (
+          <View style={[styles.photo, styles.noPhoto]}>
+            <Text style={styles.noPhotoText}>
+              {profile.display_name?.[0]?.toUpperCase() ?? '?'}
+            </Text>
+          </View>
+        )}
 
-      {/* Verre dépoli, en haut (sous la barre d'état et l'en-tête) et en
-          bas (sous le texte et les boutons) : copie floutée de la photo,
-          fondue en dégradé vers le centre, qui reste net. Puis un voile
-          sombre pour la lecture. */}
-      {current && cardH > 0 && (
-        <>
-          <Frost
-            edge="top"
-            height={topInset + TOP_FROST_EXTRA}
-            cardH={cardH}
-            carousel={carousel}
-            photos={photos}
-            pos={photoPos}
-            width={pageWidth}
-            index={photoIndex}
-            path={current.path}
-          />
-          <Frost
-            edge="bottom"
-            height={bottomInset + FROST_BELOW_TEXT}
-            cardH={cardH}
-            carousel={carousel}
-            photos={photos}
-            pos={photoPos}
-            width={pageWidth}
-            index={photoIndex}
-            path={current.path}
-          />
-        </>
-      )}
+        {/* Verre dépoli, en haut (sous la barre d'état et l'en-tête) et en
+            bas (sous le texte et les boutons) : copie floutée de la photo,
+            fondue en dégradé vers le centre, qui reste net. Puis un voile
+            sombre pour la lecture. */}
+        {current && cardH > 0 && (
+          <>
+            <Frost
+              edge="top"
+              height={topInset + TOP_FROST_EXTRA}
+              cardH={frameH}
+              carousel={carousel}
+              photos={photos}
+              pos={photoPos}
+              width={pageWidth}
+              index={photoIndex}
+              path={current.path}
+            />
+            <Frost
+              edge="bottom"
+              height={Math.max(bottomInset + FROST_BELOW_TEXT - photoGap, 0)}
+              cardH={frameH}
+              carousel={carousel}
+              photos={photos}
+              pos={photoPos}
+              width={pageWidth}
+              index={photoIndex}
+              path={current.path}
+            />
+          </>
+        )}
+      </View>
       <LinearGradient colors={TOP_SCRIM} style={[styles.topScrim, { height: topInset + 60 }]} pointerEvents="none" />
       {/* Voile sombre du bas, façon Tinder : la photo reste claire jusqu'au
           prénom, s'assombrit derrière le texte puis devient presque noire
@@ -440,6 +449,8 @@ function PhotoStrip({
 // de la carte et noyait le visage. En haut, il couvre la barre d'état et
 // l'en-tête, puis s'efface vers la photo.
 const FROST_BELOW_TEXT = 14;
+// Part de la zone du bas (boutons, barre d'onglets) laissée sous la photo.
+const PHOTO_GAP_SHARE = 0.55;
 const TOP_FROST_EXTRA = 50;
 // Le voile sombre démarre un peu au-dessus du bloc d'infos.
 const SCRIM_ABOVE_TEXT = 70;
@@ -469,6 +480,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   noPhotoText: { fontSize: 96, color: 'rgba(255,255,255,.6)', fontWeight: '700' },
+  photoFrame: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   frost: { position: 'absolute', left: 0, right: 0 },
   frostInner: { position: 'absolute', left: 0, right: 0 },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
