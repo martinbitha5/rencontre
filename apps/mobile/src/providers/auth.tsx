@@ -351,6 +351,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (status === 'too_soon') return 'Un code vient de partir. Attends une minute avant d’en demander un autre.';
     if (status === 'too_many') return 'Trop de demandes. Réessaie dans une heure.';
     if (status === 'invalid_email') return 'Cette adresse e-mail n’est pas valide.';
+    // Boîte temporaire refusée par le serveur (migration 117).
+    if (status === 'disposable_email')
+      return 'Les adresses e-mail temporaires ne sont pas acceptées. Utilise ton adresse habituelle (Gmail, Yahoo, Outlook, iCloud…).';
     return 'Le code n’a pas pu être envoyé. Réessaie dans un instant.';
   }, []);
 

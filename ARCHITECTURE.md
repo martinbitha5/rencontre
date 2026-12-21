@@ -219,6 +219,27 @@ discussions, en carte d'historique sans bouton pour rappeler. Pour couper les
 anciennes versions de l'app (build 21 et avant), mettre
 `call_settings.calls_enabled` à `false`.
 
+### Adresses e-mail jetables refusées (migrations 117 à 119, 21/12/2026)
+
+À la création d'un compte, `auth-email-code` refuse les boîtes temporaires
+(statut `disposable_email`, message clair dans l'app) :
+
+- `blocked_email_domains` : 37 872 domaines jetables connus (listes publiques
+  disposable-email-domains, burner-email-providers, fakefilter, migration
+  118) et ceux bloqués par la modération (fiche membre > Sanctions >
+  « Bloquer @domaine », RPC `admin_block_email_domain`). Les sous-domaines
+  suivent. Les grands fournisseurs (Gmail, Yahoo, Outlook, iCloud, relais
+  Apple…) ne peuvent pas être bloqués.
+- `email_domain_mx` : serveurs de mail et leurs IP (`ip:…`), relevés par la
+  fonction. Un domaine neuf qui partage un serveur ou une IP avec un domaine
+  bloqué par la modération est bloqué à son tour (source `mx`). Les MX des
+  grands hébergeurs ne servent jamais de signature.
+- Un domaine sans serveur de mail est refusé (`invalid_email`).
+- Trigger `auth_users_block_disposable` sur `auth.users` : dernier rempart,
+  quel que soit le chemin de création du compte.
+
+Les comptes déjà inscrits ne sont pas touchés.
+
 ### Relances et objectif du jour (migration 113, 17/12/2026)
 
 **Relances push.** `pg_cron` (activé par 113, c'est la seule tâche planifiée

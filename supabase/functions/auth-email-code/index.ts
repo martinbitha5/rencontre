@@ -80,7 +80,14 @@ async function mxHosts(domain: string): Promise<string[] | null> {
       Deno.resolveDns(domain, 'MX'),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500)),
     ]);
-    return records.map((r) => r.exchange.toLowerCase().replace(/\.$/, '')).filter(Boolean).slice(0, 10);
+    const hosts = records.map((r) => r.exchange.toLowerCase().replace(/\.$/, '')).filter(Boolean).slice(0, 6);
+    // Adresses IP des deux premiers serveurs (migration 119) : un service
+    // jetable garde la même machine sous ses différents noms de domaine.
+    const ips = await Promise.all(hosts.slice(0, 2).map((h) => Promise.race([
+      Deno.resolveDns(h, 'A').catch(() => [] as string[]),
+      new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 1500)),
+    ])));
+    return [...hosts, ...[...new Set(ips.flat())].slice(0, 4).map((ip) => `ip:${ip}`)];
   } catch (e) {
     return e instanceof Deno.errors.NotFound ? [] : null;
   }

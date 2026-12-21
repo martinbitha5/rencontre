@@ -63,6 +63,33 @@ export async function actWarn(userId, reportId, after) {
   } catch (e) { toast(errText(e), true); }
 }
 
+// Grands fournisseurs : pas de bouton (le serveur refuse aussi).
+const MAJOR_EMAIL_DOMAINS = new Set(['gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.fr', 'ymail.com',
+  'hotmail.com', 'hotmail.fr', 'outlook.com', 'outlook.fr', 'live.com', 'live.fr', 'msn.com', 'icloud.com',
+  'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'privaterelay.appleid.com']);
+
+// Bloque le domaine de l'adresse d'un membre (migration 117) : plus aucune
+// inscription possible avec ce domaine, ni avec un domaine neuf qui partage
+// son serveur de mail. Les comptes déjà inscrits ne sont pas touchés.
+export async function actBlockEmailDomain(email, after) {
+  const domain = String(email || '').split('@')[1]?.toLowerCase();
+  if (!domain) return;
+  const v = await ask({
+    title: `Bloquer @${domain}`,
+    text: "Plus personne ne pourra s'inscrire avec une adresse de ce domaine, ni avec un autre domaine qui utilise le même serveur de mail (boîtes jetables). Les comptes déjà inscrits restent : sanctionne-les à part si besoin.",
+    confirmLabel: 'Bloquer le domaine',
+    fields: [{ name: 'note', label: 'Motif', type: 'text', required: false, placeholder: 'Boîte jetable, faux profils…' }],
+  });
+  if (!v) return;
+  try {
+    const r = await rpc('admin_block_email_domain', { p_value: domain, p_note: v.note || null });
+    toast(`@${r.domain} bloqué. ${r.accounts} compte${r.accounts > 1 ? 's' : ''} déjà inscrit${r.accounts > 1 ? 's' : ''} avec ce domaine.`);
+    if (after) after();
+  } catch (e) {
+    toast(/major_provider/.test(String(e?.message)) ? 'Impossible : c’est un grand fournisseur (Gmail, Yahoo…).' : errText(e), true);
+  }
+}
+
 export async function actShadowban(userId, on, after) {
   const v = await ask({
     title: on ? 'Masquer ce compte' : 'Ne plus masquer ce compte',
@@ -365,6 +392,9 @@ export async function openUser(userId, fromReportId) {
         : h('button', { class: 'btn ghost sm', onclick: () => actGrantIncognito(userId, reload) }, "Offrir l'incognito")) : null,
     actionGroup('Sanctions',
       h('button', { class: 'btn ghost sm', onclick: () => actWarn(userId, fromReportId, reload) }, 'Avertir'),
+      p.email && !MAJOR_EMAIL_DOMAINS.has(p.email.split('@')[1]?.toLowerCase())
+        ? h('button', { class: 'btn ghost sm', onclick: () => actBlockEmailDomain(p.email, reload) }, `Bloquer @${p.email.split('@')[1]}`)
+        : null,
       p.shadowbanned
         ? h('button', { class: 'btn ghost sm', onclick: () => actShadowban(userId, false, reload) }, 'Ne plus masquer')
         : h('button', { class: 'btn ghost sm', onclick: () => actShadowban(userId, true, reload) }, 'Masquer le compte'),
