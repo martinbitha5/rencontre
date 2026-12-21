@@ -14,6 +14,9 @@
 //   - l'adresse IP est celle que pose la passerelle Supabase (x-forwarded-for
 //     réécrit par la plateforme : un client ne peut pas la falsifier) ;
 //   - corps limité à 2 Ko, JSON strict, champs inconnus ignorés ;
+//   - à la création d'un compte, adresses jetables refusées (migration 117,
+//     statut disposable_email) et domaines sans serveur de mail refusés
+//     (invalid_email) ;
 //   - aucune erreur interne renvoyée à l'app.
 //
 // Le code est créé par Supabase Auth (admin.generateLink) et se vérifie comme
@@ -65,6 +68,21 @@ async function locate(ip: string | null, req: Request): Promise<Place> {
     return { city: d.city, region: d.region, country: d.country, countryCode: d.country_code };
   } catch {
     return { countryCode: fallbackCountry };
+  }
+}
+
+// Serveurs de mail (MX) du domaine. Tableau vide : le domaine n'a pas de MX
+// (aucun mail ne peut y arriver). null : DNS indisponible ou trop lent, on ne
+// conclut rien.
+async function mxHosts(domain: string): Promise<string[] | null> {
+  try {
+    const records = await Promise.race([
+      Deno.resolveDns(domain, 'MX'),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500)),
+    ]);
+    return records.map((r) => r.exchange.toLowerCase().replace(/\.$/, '')).filter(Boolean).slice(0, 10);
+  } catch (e) {
+    return e instanceof Deno.errors.NotFound ? [] : null;
   }
 }
 
@@ -156,7 +174,16 @@ Deno.serve(async (req: Request) => {
   let fresh = false;
   if (!user) {
     if (!create) return json({ status: 'not_found' });
+    // Adresses jetables refusées (migration 117) : liste des domaines connus,
+    // et serveurs de mail relevés ici, qui trahissent un service jetable
+    // même sous un nom de domaine tout neuf.
+    const mx = await mxHosts(email.split('@')[1]);
+    const { data: verdict, error: checkErr } = await admin.rpc('signup_email_check', { p_email: email, p_mx: mx });
+    if (checkErr) console.error('signup_email_check', checkErr.message);
+    if (verdict === 'blocked') return json({ status: 'disposable_email' }, 400);
+    if (verdict === 'no_mx') return json({ status: 'invalid_email' }, 400);
     const { error } = await admin.auth.admin.createUser({ email, email_confirm: false });
+    if (error && /disposable_email/i.test(error.message)) return json({ status: 'disposable_email' }, 400);
     if (error && !/already/i.test(error.message)) { console.error('createUser', error.message); return json({ status: 'error' }, 500); }
     fresh = true;
   }
