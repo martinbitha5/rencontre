@@ -65,6 +65,12 @@ import type { InputHandle } from '@/utils/useFocusWhenShown';
 import { Photo } from '@/components/Photo';
 import { CityAutocomplete } from '@/components/CityAutocomplete';
 import { track } from '@/services/analytics';
+import {
+  clearOnboardingDraft,
+  loadOnboardingDraft,
+  saveOnboardingDraft,
+  type OnboardingDraft,
+} from '@/utils/onboardingDraft';
 
 // Ce qu'on dit quand la position ne permet pas (encore) de choisir sa ville.
 function placeMessage(place: DetectedPlace, chosen: CountryCode | null): string | null {
@@ -319,7 +325,8 @@ function profileSaveError(e: unknown): string {
 }
 
 export default function Onboarding() {
-  const { refreshProfile, signOut } = useAuth();
+  const { refreshProfile, signOut, session } = useAuth();
+  const userId = session?.user.id ?? null;
   const [stepIndex, setStepIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   // Prénom : le clavier s'ouvre une fois l'écran posé et l'intro terminée,
@@ -387,9 +394,108 @@ export default function Onboarding() {
   }, [step]);
   const meta = STEP_META[step];
 
+  // Reprise de l'inscription (21/12/2026) : le brouillon gardé sur le
+  // téléphone remet les réponses et l'étape atteinte. On ne reprend jamais
+  // au-delà de la première étape obligatoire restée incomplète (photos
+  // supprimées entre-temps, brouillon d'une version plus ancienne…).
+  // Tant que le brouillon n'est pas relu, rien n'est réécrit par-dessus.
+  const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
-    getMyPhotos().then(setPhotos).catch(() => {});
-  }, []);
+    let alive = true;
+    (async () => {
+      const [draft, mine] = await Promise.all([
+        userId ? loadOnboardingDraft(userId) : Promise.resolve(null),
+        getMyPhotos().catch(() => null),
+      ]);
+      if (!alive) return;
+      if (mine) setPhotos(mine);
+      if (draft) {
+        setName(draft.name);
+        setBDay(draft.bDay);
+        setBMonth(draft.bMonth);
+        setBYear(draft.bYear);
+        setGender(draft.gender as Gender | null);
+        setLookingFor(draft.lookingFor as Gender | null);
+        setGoal(draft.goal);
+        const savedCountry =
+          draft.country && (COUNTRY_CODES as readonly string[]).includes(draft.country)
+            ? (draft.country as CountryCode)
+            : null;
+        setCountry(savedCountry);
+        setCityId(savedCountry ? draft.cityId : null);
+        setBio(draft.bio);
+        setReferralCode(draft.referralCode);
+        setHeight(draft.height);
+        setJob(draft.job);
+        setEducation(draft.education);
+        setSmoking(draft.smoking);
+        setDrinking(draft.drinking);
+        setHasChildren(draft.hasChildren);
+        setWantsChildren(draft.wantsChildren);
+        setReligion(draft.religion);
+        setLanguages(draft.languages ?? []);
+        setInterests(draft.interests ?? []);
+        const required: [Step, boolean][] = [
+          ['name', draft.name.trim().length >= 2],
+          ['birthdate', !!draft.bDay && !!draft.bMonth && draft.bYear.length === 4],
+          ['gender', !!draft.gender],
+          ['lookingFor', !!draft.lookingFor],
+          ['goal', !!draft.goal],
+          ['country', !!savedCountry],
+          ['city', !!savedCountry && draft.cityId != null],
+          ['photos', (mine?.length ?? 0) >= MIN_PHOTOS],
+        ];
+        const missing = required.find(([, ok]) => !ok)?.[0];
+        const saved = STEPS.indexOf(draft.step as Step);
+        const limit = missing ? STEPS.indexOf(missing) : STEPS.length - 1;
+        const resume = Math.max(0, Math.min(saved < 0 ? 0 : saved, limit));
+        if (resume > 0) {
+          setStepIndex(resume);
+          track('onboarding_resumed', { step: STEPS[resume] });
+        }
+      }
+      setHydrated(true);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  // Chaque réponse est gardée aussitôt (à 400 ms près) avec l'étape en cours.
+  useEffect(() => {
+    if (!hydrated || !userId || phase !== 'form') return;
+    const draft: OnboardingDraft = {
+      v: 1,
+      step,
+      name,
+      bDay,
+      bMonth,
+      bYear,
+      gender,
+      lookingFor,
+      goal,
+      country,
+      cityId,
+      bio,
+      referralCode,
+      height,
+      job,
+      education,
+      smoking,
+      drinking,
+      hasChildren,
+      wantsChildren,
+      religion,
+      languages,
+      interests,
+    };
+    const t = setTimeout(() => saveOnboardingDraft(userId, draft), 400);
+    return () => clearTimeout(t);
+  }, [
+    hydrated, userId, phase, step, name, bDay, bMonth, bYear, gender, lookingFor, goal,
+    country, cityId, bio, referralCode, height, job, education, smoking, drinking,
+    hasChildren, wantsChildren, religion, languages, interests,
+  ]);
 
   // Changer de pays repart de zéro côté ville : nouvelle liste, nouvelle
   // vérification par la position. Les villes de l'autre pays ne sont jamais
@@ -597,6 +703,7 @@ export default function Onboarding() {
         is_onboarded: true,
       });
       track('onboarding_completed', { photos: photos.length, has_bio: bio.trim().length > 0 });
+      if (userId) clearOnboardingDraft(userId);
       // Le profil est enregistré : place à la célébration. refreshProfile ne
       // part qu'au « Découvrir » de la page de bienvenue, sinon la garde de
       // navigation nous arracherait l'écran des mains.
@@ -619,7 +726,7 @@ export default function Onboarding() {
     // compte (mauvaise adresse, compte d'un proche...).
     Alert.alert(
       'Changer de compte ?',
-      'Ton inscription est gardée : en te reconnectant avec cette adresse, tu la reprendras ici.',
+      'Ton inscription est gardée : en te reconnectant avec cette adresse, tu la reprendras là où tu l’as laissée.',
       [
         { text: 'Continuer mon inscription', style: 'cancel' },
         { text: 'Changer de compte', style: 'destructive', onPress: () => signOut() },
