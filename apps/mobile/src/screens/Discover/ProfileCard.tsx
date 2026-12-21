@@ -29,7 +29,9 @@ const MaskedView = RNMaskedView as unknown as React.ComponentType<
 
 // Carte du fil Rencontres, plein écran (20/12/2026).
 //
-// La photo occupe tout l'écran, sous la barre d'état et sous l'en-tête.
+// La photo nette commence sous l'en-tête (21/12/2026) : les têtes sont
+// souvent tout en haut des photos, l'en-tête et son flou les cachaient. Son
+// reflet flouté remplit le haut de l'écran.
 // Le bas de la photo est flouté et assombri en dégradé (verre dépoli) : le
 // texte et les boutons s'y lisent sur n'importe quelle photo, sans bandeau
 // opaque. Le flou est une copie floutée de la même photo, révélée par un
@@ -75,7 +77,8 @@ export function ProfileCard({
   // du bas se calent dessus pour commencer juste sous la dernière ligne.
   const [infoH, setInfoH] = useState(0);
   const photoGap = Math.round(bottomInset * PHOTO_GAP_SHARE);
-  const frameH = Math.max(cardH - photoGap, 0);
+  const frameTop = topInset;
+  const frameH = Math.max(cardH - photoGap - frameTop, 0);
   const photos = profile.photos ?? [];
   const carousel = !!photoPos && photos.length > 1 && pageWidth > 0;
   const index = Math.min(photoIndex, Math.max(photos.length - 1, 0));
@@ -101,8 +104,10 @@ export function ProfileCard({
       : [0, 0.4, 0.6, 1];
 
   // Le fondu de la photo nette commence juste sous le texte.
-  const textBottom = cardH - (bottomInset + FROST_BELOW_TEXT);
-  const fadeFrom = frameH > 0 ? Math.min(Math.max(textBottom / frameH, 0), 0.98) : 0.9;
+  const textBottom = cardH - (bottomInset + FROST_BELOW_TEXT) - frameTop;
+  const fadeFrom = frameH > 0 ? Math.min(Math.max(textBottom / frameH, 0.1), 0.98) : 0.9;
+  // Fondu très court en haut : il efface la jointure sans toucher aux têtes.
+  const fadeTop = frameH > 0 ? Math.min(TOP_FADE / frameH, 0.05) : 0;
 
   const sharpPhoto = carousel ? (
     <PhotoStrip photos={photos} pos={photoPos!} width={pageWidth} index={photoIndex} />
@@ -111,6 +116,7 @@ export function ProfileCard({
       source={{ uri: photoUrl(current.path) }}
       style={styles.photo}
       contentFit="cover"
+      contentPosition="top"
       transition={150}
     />
   ) : (
@@ -125,19 +131,29 @@ export function ProfileCard({
           prolonge par son propre reflet, retourné comme dans un miroir et
           flouté. Sous le prénom, on voit ainsi la suite floue de ce qui est
           juste au-dessus (le haut du corps, le décor), pas une autre partie
-          de la photo. Deux copies floutées : l'une derrière le cadre (le
-          fondu de la photo nette passe dessus), l'autre retournée, collée
-          au bas du cadre. Chacune déborde de BLUR_PAD dans une boîte qui la
+          de la photo. Trois copies floutées : l'une derrière le cadre (le
+          fondu de la photo nette passe dessus), les deux autres retournées,
+          collées au haut du cadre (sous l'en-tête) et à son bas. Chacune déborde de BLUR_PAD dans une boîte qui la
           coupe : les bords de l'image floutée, plus sombres, restent hors
           champ et la jointure du miroir est nette. */}
       {current && frameH > 0 && (
         <>
-          <View style={[styles.blurClip, { top: 0, height: frameH }]} pointerEvents="none">
+          <View style={[styles.blurClip, { top: 0, height: frameTop }]} pointerEvents="none">
+            <View
+              style={[
+                styles.blurCopy,
+                { bottom: -BLUR_PAD, height: frameH + 2 * BLUR_PAD, transform: [{ scaleY: -1 }] },
+              ]}
+            >
+              {blurredPhoto(carousel, photos, photoPos, pageWidth, photoIndex, current.path)}
+            </View>
+          </View>
+          <View style={[styles.blurClip, { top: frameTop, height: frameH }]} pointerEvents="none">
             <View style={[styles.blurCopy, { top: -BLUR_PAD, height: frameH + 2 * BLUR_PAD }]}>
               {blurredPhoto(carousel, photos, photoPos, pageWidth, photoIndex, current.path)}
             </View>
           </View>
-          <View style={[styles.blurClip, { top: frameH, bottom: 0 }]} pointerEvents="none">
+          <View style={[styles.blurClip, { top: frameTop + frameH, bottom: 0 }]} pointerEvents="none">
             <View
               style={[
                 styles.blurCopy,
@@ -158,28 +174,16 @@ export function ProfileCard({
       {current && cardH > 0 ? (
         <MaskedView
           pointerEvents="none"
-          style={[styles.photoFrame, { bottom: photoGap }]}
+          style={[styles.photoFrame, { top: frameTop, bottom: photoGap }]}
           maskElement={
             <LinearGradient
-              colors={['#000', '#000', 'rgba(0,0,0,0)']}
-              locations={[0, fadeFrom, 1]}
+              colors={['rgba(0,0,0,0)', '#000', '#000', 'rgba(0,0,0,0)']}
+              locations={[0, fadeTop, fadeFrom, 1]}
               style={StyleSheet.absoluteFill}
             />
           }
         >
           {sharpPhoto}
-          {/* Verre dépoli du haut, sous la barre d'état et l'en-tête. */}
-          <Frost
-            edge="top"
-            height={topInset + TOP_FROST_EXTRA}
-            cardH={frameH}
-            carousel={carousel}
-            photos={photos}
-            pos={photoPos}
-            width={pageWidth}
-            index={photoIndex}
-            path={current.path}
-          />
         </MaskedView>
       ) : (
         <View style={[styles.photoFrame, { bottom: 0 }]}>{sharpPhoto}</View>
@@ -384,59 +388,6 @@ function FacetBody({ facet }: { facet: Facet }) {
   );
 }
 
-// Bande de verre dépoli collée à un bord. La copie floutée a la taille de
-// la carte et reste calée sur ce bord : elle se superpose pixel pour pixel à
-// la photo nette, et le masque la fond vers le centre.
-function Frost({
-  edge,
-  height,
-  cardH,
-  carousel,
-  photos,
-  pos,
-  width,
-  index,
-  path,
-}: {
-  edge: 'top' | 'bottom';
-  height: number;
-  cardH: number;
-  carousel: boolean;
-  photos: { id: string; path: string }[];
-  pos?: SharedValue<number>;
-  width: number;
-  index: number;
-  path: string;
-}) {
-  const top = edge === 'top';
-  return (
-    <MaskedView
-      pointerEvents="none"
-      style={[styles.frost, top ? { top: 0 } : { bottom: 0 }, { height }]}
-      maskElement={
-        <LinearGradient
-          colors={top ? TOP_FROST_MASK : BOTTOM_FROST_MASK}
-          locations={top ? [0, 0.55, 1] : [0, 0.25, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      }
-    >
-      <View style={[styles.frostInner, top ? { top: 0 } : { bottom: 0 }, { height: cardH }]}>
-        {carousel && pos ? (
-          <PhotoStrip photos={photos} pos={pos} width={width} index={index} blur />
-        ) : (
-          <Image
-            source={{ uri: photoUrl(path) }}
-            style={styles.photo}
-            contentFit="cover"
-            blurRadius={FROST_BLUR}
-          />
-        )}
-      </View>
-    </MaskedView>
-  );
-}
-
 // Copie floutée de la photo affichée (ou de la bande en carrousel), qui
 // remplit la boîte où on la pose.
 function blurredPhoto(
@@ -450,7 +401,13 @@ function blurredPhoto(
   return carousel && pos ? (
     <PhotoStrip photos={photos} pos={pos} width={width} index={index} blur />
   ) : (
-    <Image source={{ uri: photoUrl(path) }} style={styles.photo} contentFit="cover" blurRadius={FROST_BLUR} />
+    <Image
+      source={{ uri: photoUrl(path) }}
+      style={styles.photo}
+      contentFit="cover"
+      contentPosition="top"
+      blurRadius={FROST_BLUR}
+    />
   );
 }
 
@@ -486,6 +443,7 @@ function PhotoStrip({
             source={{ uri: photoUrl(p.path) }}
             style={{ width, height: '100%' }}
             contentFit="cover"
+            contentPosition="top"
             transition={blur ? 0 : 150}
             blurRadius={blur ? FROST_BLUR : undefined}
           />
@@ -500,19 +458,17 @@ function PhotoStrip({
 // Verre dépoli (21/12/2026, calé sur Tinder) : en bas, le flou ne commence
 // qu'à la dernière ligne d'infos (la distance, la ville) et ne couvre que
 // la zone des boutons et de la barre d'onglets ; avant, il montait sur 60 %
-// de la carte et noyait le visage. En haut, il couvre la barre d'état et
-// l'en-tête, puis s'efface vers la photo.
+// de la carte et noyait le visage.
 const FROST_BELOW_TEXT = 14;
 // Part de la zone du bas (boutons, barre d'onglets) laissée sous la photo.
 const PHOTO_GAP_SHARE = 0.55;
-const TOP_FROST_EXTRA = 50;
+// Fondu du haut de la photo nette vers son reflet, sous l'en-tête.
+const TOP_FADE = 10;
 // Le voile sombre démarre un peu au-dessus du bloc d'infos.
 const SCRIM_ABOVE_TEXT = 70;
 const FROST_BLUR = 30;
 // Débord des copies floutées du fond, coupé par leur boîte.
 const BLUR_PAD = 24;
-const BOTTOM_FROST_MASK = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.85)', 'rgba(0,0,0,1)'] as const;
-const TOP_FROST_MASK = ['rgba(0,0,0,1)', 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'] as const;
 
 const TOP_SCRIM = ['rgba(0, 0, 0, 0.45)', 'rgba(0, 0, 0, 0)'] as const;
 const BOTTOM_SCRIM = [
@@ -544,8 +500,6 @@ const styles = StyleSheet.create({
   photoFrame: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   blurClip: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
   blurCopy: { position: 'absolute', left: 0, right: 0 },
-  frost: { position: 'absolute', left: 0, right: 0 },
-  frostInner: { position: 'absolute', left: 0, right: 0 },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
   bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0 },
   strip: { position: 'absolute', top: 0, bottom: 0, left: 0, flexDirection: 'row' },
