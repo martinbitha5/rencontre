@@ -79,22 +79,6 @@ interface AnalyticsEvents {
   direct_message_sent: { charged: boolean; existing_match: boolean };
   message_sent: { kind: 'text' | 'audio' | 'image' | 'video'; is_reply: boolean };
   favorite_added: Record<string, never>;
-  call_started: { video: boolean; outcome: 'ok' | 'busy' | 'not_allowed' | 'rate_limited' | 'error' };
-  call_answered: { video: boolean; accepted: boolean };
-  // Qualité mesurée par Agora pendant l'appel (18/12/2026), pour savoir si
-  // les appels saccadés viennent du réseau, et de quel côté.
-  call_finished: {
-    video: boolean;
-    status: string;
-    seconds: number;
-    network?: string;
-    worst_quality?: number;
-    weak_seconds?: number;
-    max_loss_pct?: number;
-    avg_rtt_ms?: number;
-    audio_frozen_pct?: number;
-    video_frozen_pct?: number;
-  };
   event_scanned: { outcome: ScanOutcome; price?: number; currency?: string };
   event_payment_started: { price: number; currency: string };
   event_payment_finished: { outcome: EventPaymentOutcome; price: number; currency: string };

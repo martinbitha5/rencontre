@@ -33,7 +33,6 @@ export const SEARCH = {
   audit: { placeholder: 'Chercher une action (auteur, compte, motif)' },
   guide: { placeholder: 'Chercher dans le guide', items: '.doc > p, .doc li, .doc tbody tr' },
   economy: { placeholder: 'Chercher un réglage ou une opération' },
-  calls: { placeholder: 'Chercher un mois' },
   nudges: { placeholder: 'Chercher' },
 };
 

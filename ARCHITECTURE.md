@@ -200,119 +200,24 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 | `storage/v1/object/photos/{user_id}/…` | Storage | Upload photos (policy : son propre dossier uniquement) |
 | Realtime `messages` + `matches` | WS | Nouveaux messages / nouveaux matchs en direct |
 | `functions/v1/revenuecat-webhook` | Edge Fn | RevenueCat → met à jour `entitlements` (plus tard) |
-| `rpc/start_call(match_id, video)` · `rpc/answer_call(call_id, accept)` · `rpc/end_call(call_id)` | RPC | Appels audio et vidéo (migration 110), voir ci-dessous |
-| `functions/v1/agora-token` | Edge Fn | Jeton Agora d'un appel, signé côté serveur pour ses seuls deux membres |
-| Realtime `calls` | WS | Sonnerie chez l'appelé, réponse et fin chez l'appelant |
 
-### Appels audio et vidéo (Agora, migration 110, 16/12/2026)
+### Appels audio et vidéo : retirés le 21/12/2026
 
-Boutons téléphone et caméra dans l'en-tête de la discussion, seulement dans une
-conversation ouverte (pas un DM resté sans réponse) et dans une vraie build (pas
-Expo Go). La voix et l'image passent par Agora (projet `z4GJf14ZD`, certificat
-activé : un jeton est obligatoire), jamais par nos serveurs.
+Les appels Agora (migrations 110, 111 et 114, 16 au 17/12/2026) ont été
+retirés de l'app et du dépôt : écran d'appel, `IncomingCallListener`, tâche
+`callTask`, module natif `modules/zola-call`, plugin `withAgoraCalls`,
+dépendance `react-native-agora`, fonction Edge `agora-token`, branches
+`incoming_call` / `call_missed` de `send-push`, page Paramètres > Appels du
+backoffice.
 
-- **État côté serveur**, table `calls` : `ringing` → `accepted` → `ended`, ou
-  `declined`, ou `missed` (45 s sans réponse, ou l'appelant raccroche avant).
-  Écriture uniquement par `start_call`, `answer_call`, `end_call`. Un appel
-  n'est possible qu'entre les deux membres d'un match actif, sans blocage ni
-  compte banni ; « occupé » si l'autre est déjà en appel ; 20 appels lancés
-  par heure au plus. Pas de tâche planifiée : les sonneries oubliées sont
-  closes au passage suivant (`expire_calls_for`).
-- **Jeton** : `agora-token` relit `calls` et signe pour le canal de l'appel
-  (nom du canal = id de l'appel ; uid 1 l'appelant, 2 l'appelé). L'appelant
-  l'obtient dès la sonnerie, l'appelé après avoir décroché. Secret
-  `AGORA_APP_CERTIFICATE` dans Edge Functions > Secrets (sans lui la fonction
-  répond 503 `not_configured`) ; `AGORA_APP_ID` facultatif.
-- **Sonnerie** : push `incoming_call` (send-push, vit 45 s) qui ouvre
-  `/call/<id>`, et, app ouverte, `IncomingCallListener` (temps réel + relecture
-  au retour au premier plan). Appel manqué : push `call_missed`.
-- **Trace dans la discussion** : à la fin, le serveur pose un message
-  `kind = 'call'` écrit par l'appelant (« Appel vidéo · 2 min », « Appel audio
-  manqué », « … refusé »), sans push « nouveau message ». `media_path` vaut
-  `call/<id>/<audio|video>/<statut>/<secondes>` ; l'app l'affiche en carte
-  (touche pour rappeler), les versions sans les appels comme un message texte.
-  Les clients ne peuvent pas écrire `kind = 'call'` (politique `messages_insert`).
-- **Android** : `plugins/withAgoraCalls.js` exclut l'extension de partage
-  d'écran d'Agora (service `mediaProjection` et permission
-  `FOREGROUND_SERVICE_MEDIA_PROJECTION`, qui exigeraient une déclaration
-  Google Play). Appel en arrière-plan non géré pour l'instant (pas de service
-  de premier plan ni de CallKit) : l'appel continue tant que l'écran d'appel
-  est ouvert.
-
-### Quota mensuel Agora (migration 111, 16/12/2026)
-
-Le compte Agora gratuit donne 10 000 unités standard par mois : audio 1,
-vidéo HD 4, vidéo Full HD 9, par minute **et par participant**. L'app plafonne
-la vidéo à 640 x 360 (`VIDEO_ENCODER` dans `Call.tsx`) : un appel vidéo n'est
-jamais compté au tarif Full HD.
-
-**Fluidité des appels (18/12/2026).** La vidéo passe de 15 à 24 images par
-seconde : le tarif dépend de la taille de l'image, pas de la cadence, donc
-même coût. Mode Agora « appel à deux » (`setVideoScenario(ApplicationScenario1v1)`)
-et `degradationPreference: MaintainFramerate` : sur réseau faible, l'image perd
-en netteté mais reste fluide. Pendant l'appel, un bandeau « Ta connexion est
-faible » (ou celle de l'autre) s'affiche après deux relevés Agora à « Bad »
-ou pire, avec un raccourci « Couper ma caméra ». L'événement d'analyse
-`call_finished` porte la qualité mesurée : type de réseau, pire note, secondes
-en réseau faible, perte de paquets maximale, temps de réponse moyen, taux de
-gel du son et de l'image.
-
-- **Comptabilité serveur**, jamais celle du téléphone : `call_usage` (une ligne
-  par appel : sonnerie, conversation, unités, réservation) et
-  `call_usage_months` (un compteur par mois UTC ; le mois suivant ouvre une
-  nouvelle ligne, l'historique reste). Sonnerie = l'appelant seul dans le canal,
-  comptée en audio ; conversation = 2 participants × minutes entamées × 1 ou 4.
-  Temps mesuré entre l'horodatage serveur du décroché et la fin, borné par
-  l'échéance du dernier jeton signé.
-- **Réservation, pas de dépassement** : `start_call` réserve sous le verrou de
-  la ligne du mois (`call_quota_lock`) la sonnerie et un premier bloc de
-  5 minutes (41 unités en vidéo, 11 en audio). Le jeton Agora ne vaut que
-  jusqu'à la fin du bloc ; `call_token_grant` (appelé par `agora-token`)
-  prolonge d'un bloc quand l'app en redemande un, seulement s'il reste de quoi.
-  Disponible = quota − marge (500) − consommé − réservé par les appels ouverts.
-- **Compteur officiel** : `agora-token` relit l'API Usage d'Agora (v3, projet
-  `z4GJf14ZD`) au plus une fois par heure, en arrière-plan, et le range dans
-  `call_usage_months.agora_units`. Le quota retient le plus élevé des deux.
-  Secrets nécessaires : `AGORA_CUSTOMER_ID` et `AGORA_CUSTOMER_SECRET` (clé API
-  REST de la console Agora) ; sans eux seul le décompte Zola compte.
-- **Quota épuisé ou appels coupés** (`call_settings.calls_enabled`) : l'appel
-  est créé avec `call_usage.blocked`, invisible pour l'appelé (politique
-  `calls_select` via `call_visible()`, donc pas de temps réel), sans push, sans
-  jeton (`agora-token` répond `unavailable`), sans trace dans la discussion.
-  L'appelant voit l'écran habituel sonner 12 à 20 s puis « Pas de réponse ».
-  Aucun message ne parle du quota. Un appel en cours dont la prolongation est
-  refusée s'arrête à la fin de son bloc.
-- **Backoffice** : Paramètres > Appels (`pageCalls`, RPC `admin_call_quota`) :
-  unités consommées, restantes et disponibles, minutes audio et vidéo,
-  historique par mois, compteur Agora. Couper ou rouvrir les appels
-  (`admin_set_calls_enabled`, rôle admin) ; changer le quota et la marge
-  (`admin_set_call_quota`, propriétaire). Chaque action va au journal.
-
-### Appel entrant Android natif (migration 114, 17/12/2026)
-
-Avant, un appel entrant n'était qu'une notification en haut de l'écran. Sur
-Android, à partir du build 20 :
-
-- **Appelé, app fermée ou en arrière-plan** : `send-push` envoie un message de
-  données silencieux aux jetons `push_tokens.android_calls = true`. La tâche
-  `zola-incoming-call` (`src/services/callTask.ts`, importée en tête de
-  `index.ts`, le nouveau point d'entrée) le reçoit même app tuée et appelle le
-  module natif local `modules/zola-call` (Kotlin) : canal « Appels » avec la
-  sonnerie du téléphone en boucle, style d'appel Android, plein écran sur
-  l'écran verrouillé, Répondre (`zola://call/<id>?answer=1`) et Refuser.
-  Refuser passe par `decline_call_with_token()` avec le jeton de l'appel
-  (`call_secrets`, créé par trigger), sans ouvrir l'app. Quand l'appelant
-  raccroche, `call_cancel` arrête la sonnerie.
-- **Appelé, écran d'appel ouvert** : sonnerie du téléphone (muette en mode
-  silencieux ou vibreur) + vibration.
-- **Appelant** : tonalité de retour « tuuu… tuuu… » (`ToneGenerator`, flux
-  d'appel vocal, suit écouteur ou haut-parleur), tonalité « occupé » si refus
-  ou pas de réponse.
-- Les anciens builds (`android_calls = false`) et iOS gardent la notification
-  d'avant. iOS (CallKit, push VoIP) reste à faire.
-- Android 14+ : le plein écran demande l'autorisation `USE_FULL_SCREEN_INTENT`,
-  à déclarer dans la Play Console (usage « appels »). Sans elle, l'appel
-  s'affiche en bannière qui sonne.
+Restent en base, volontairement : les tables `calls`, `call_usage`,
+`call_usage_months`, `call_settings`, les RPC `start_call`, `answer_call`,
+`end_call` et `admin_*` des appels, la colonne `push_tokens.android_calls`
+(l'app écrit désormais `false`). Les migrations déjà appliquées ne sont pas
+réécrites. Les messages `kind = 'call'` déjà posés restent lisibles dans les
+discussions, en carte d'historique sans bouton pour rappeler. Pour couper les
+anciennes versions de l'app (build 21 et avant), mettre
+`call_settings.calls_enabled` à `false`.
 
 ### Relances et objectif du jour (migration 113, 17/12/2026)
 

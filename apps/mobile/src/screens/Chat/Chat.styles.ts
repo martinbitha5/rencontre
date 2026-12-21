@@ -36,7 +36,7 @@ export const styles = StyleSheet.create({
   jumpBadgeText: { color: colors.textOnAccent, fontSize: 11, fontWeight: '800' },
   // Cible tactile minimale des commandes du bandeau : 44 points, la taille
   // recommandée par les deux plateformes.
-  // Appel audio, appel vidéo et menu, serrés à droite de l'en-tête.
+  // Menu, serré à droite de l'en-tête.
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   headerBtn: {
     width: 44,

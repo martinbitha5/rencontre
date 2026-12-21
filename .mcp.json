@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "agora-docs": {
-      "type": "http",
-      "url": "https://mcp.agora.io"
-    }
-  }
-}

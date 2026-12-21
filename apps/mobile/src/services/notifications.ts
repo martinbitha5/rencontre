@@ -2,7 +2,6 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import type { NotificationResponse } from 'expo-notifications';
-import { registerCallTask } from '@/services/callTask';
 import { supabase } from '@/services/supabase';
 import { cacheSet } from '@/utils/cache';
 import { IS_EXPO_GO } from '@/utils/expoGo';
@@ -45,10 +44,10 @@ function getNotifications(): NotificationsModule | null {
           | undefined;
         // Décision de vérification reçue app ouverte : l'app se met à jour et
         // l'annonce dans son propre bandeau (onPushReceived), pas de doublon.
-        // Appel entrant app ouverte : l'écran d'appel s'ouvre déjà de lui-même
-        // (IncomingCallListener), la bannière ferait doublon.
-        // Message de données sans titre (appel Android, call_cancel) : rien à
-        // afficher, sinon une bannière vide apparaîtrait.
+        // Message de données sans titre : rien à afficher, sinon une
+        // bannière vide apparaîtrait. Les appels (incoming_call, call_cancel)
+        // ont été retirés le 21/12/2026 : un ancien push de ce type, s'il en
+        // reste, est tu.
         const content = notification.request.content;
         const handledInApp =
           (!content.title && !content.body) ||
@@ -144,16 +143,13 @@ export async function registerForPushNotifications(): Promise<void> {
     const userId = sessionData.session?.user.id;
     if (!userId || !token) return;
 
-    // Android : si la tâche des appels est branchée, le serveur peut envoyer
-    // l'appel entrant en message silencieux que l'app affiche comme un vrai
-    // appel (migration 114). Sinon, il garde l'ancienne notification.
-    const androidCalls = Platform.OS === 'android' && (await registerCallTask());
-
+    // android_calls à false : les appels ont été retirés (21/12/2026), le
+    // serveur ne doit plus envoyer de message d'appel silencieux.
     await supabase.from('push_tokens').upsert({
       user_id: userId,
       token,
       updated_at: new Date().toISOString(),
-      android_calls: androidCalls,
+      android_calls: false,
     });
   } catch {
     // jamais bloquant

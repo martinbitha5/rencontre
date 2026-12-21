@@ -62,8 +62,6 @@ import {
   unmatch,
   voiceDurationOf,
 } from '@/services/api';
-import { formatCallDuration, parseCallTrace, startCall } from '@/services/calls';
-import { IS_EXPO_GO } from '@/utils/expoGo';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { showToast } from '@/components/TopToast';
 import { ProfileDetailModal } from '@/components/ProfileDetailModal';
@@ -742,6 +740,36 @@ function SwipeToReply({ onReply, children }: { onReply: () => void; children: Re
   );
 }
 
+// Trace d'un appel passé (message kind 'call') : media_path =
+// call/<id>/<audio|video>/<statut>/<secondes>. Les appels ont été retirés le
+// 21/12/2026 ; les traces des appels déjà passés restent lisibles dans
+// l'historique, sans bouton pour rappeler.
+interface CallTrace {
+  video: boolean;
+  status: 'ended' | 'declined' | 'missed';
+  seconds: number;
+}
+
+function parseCallTrace(mediaPath: string | null): CallTrace | null {
+  if (!mediaPath) return null;
+  const [prefix, callId, kind, status, seconds] = mediaPath.split('/');
+  if (prefix !== 'call' || !callId) return null;
+  if (status !== 'ended' && status !== 'declined' && status !== 'missed') return null;
+  return { video: kind !== 'audio', status, seconds: Number(seconds) || 0 };
+}
+
+function formatCallDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 3600) {
+    const m = Math.floor(seconds / 60);
+    const sec = seconds % 60;
+    return sec ? `${m} min ${String(sec).padStart(2, '0')}` : `${m} min`;
+  }
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return `${h} h ${String(m).padStart(2, '0')}`;
+}
+
 // Trace d'un appel dans le fil (message kind 'call', posé par le serveur à la
 // fin de l'appel). Lue du point de vue de chacun : l'appelant voit « Pas de
 // réponse », l'appelé « Appel manqué », en rouge.
@@ -757,7 +785,7 @@ function CallTraceBody({ trace, mine }: { trace: NonNullable<ReturnType<typeof p
           : 'Tu as refusé'
         : mine
           ? 'Pas de réponse'
-          : 'Touche pour rappeler';
+          : 'Appel manqué';
   const icon = trace.video ? 'videocam' : 'call';
   return (
     <View style={styles.callTrace}>
@@ -796,7 +824,6 @@ const MessageRow = React.memo(function MessageRow({
   onReply,
   onOpenQuote,
   onReport,
-  onCallBack,
 }: {
   item: Message;
   // Message reçu qui contient un numéro, un lien ou un réseau social : le
@@ -817,8 +844,6 @@ const MessageRow = React.memo(function MessageRow({
   otherName?: string;
   onLongPress: (m: Message, rect: BubbleRect | null) => void;
   onOpenImage: (url: string) => void;
-  // Trace d'appel touchée : rappeler (audio ou vidéo), si l'appel est possible.
-  onCallBack?: (video: boolean) => void;
 }) {
   // Toucher une bulle montre son heure exacte, comme dans les messageries.
   const [showTime, setShowTime] = useState(false);
@@ -916,10 +941,7 @@ const MessageRow = React.memo(function MessageRow({
               // Un balayage pour répondre ne doit pas faire clignoter la
               // bulle : l'effet d'appui n'arrive qu'après un court instant.
               unstable_pressDelay={120}
-              onPress={() =>
-                callTrace && onCallBack ? onCallBack(callTrace.video) : setShowTime((v) => !v)
-              }
-              accessibilityHint={callTrace && onCallBack ? 'Touche pour rappeler' : undefined}
+              onPress={() => setShowTime((v) => !v)}
               onLongPress={longPress}
               delayLongPress={280}
               style={({ pressed }) => [
@@ -2203,39 +2225,6 @@ export default function Chat() {
   const favoriteIds = useFavoriteIds();
   const menuOtherId = resolveOtherId();
   const isFavorite = !!menuOtherId && favoriteIds.has(menuOtherId);
-  // Appel audio ou vidéo (migration 110). Seulement dans une conversation
-  // ouverte (pas un DM resté sans réponse) et dans une vraie build : Expo Go
-  // n'a pas le module Agora.
-  const canCall = locked === false && !IS_EXPO_GO;
-  const startingCall = useRef(false);
-  const callPeer = useCallback(
-    async (video: boolean) => {
-      if (!matchId || startingCall.current) return;
-      startingCall.current = true;
-      haptic.tap();
-      try {
-        const res = await startCall(matchId, video);
-        if (res.status === 'ok') {
-          router.push(`/call/${res.callId}`);
-          return;
-        }
-        showToast({
-          tone: 'error',
-          text:
-            res.status === 'busy'
-              ? `${name ?? 'Cette personne'} est déjà en appel. Réessaie dans un moment.`
-              : res.status === 'rate_limited'
-                ? 'Tu as passé beaucoup d’appels. Réessaie plus tard.'
-                : res.status === 'not_allowed'
-                  ? 'Tu ne peux pas appeler cette personne.'
-                  : 'Impossible de lancer l’appel. Vérifie ta connexion.',
-        });
-      } finally {
-        startingCall.current = false;
-      }
-    },
-    [matchId, name, router],
-  );
 
   const openMenu = () => {
     haptic.tap();
@@ -2379,26 +2368,6 @@ export default function Chat() {
           ),
           headerRight: () => (
             <View style={styles.headerActions}>
-              {canCall && (
-                <>
-                  <Pressable
-                    onPress={() => callPeer(false)}
-                    style={styles.headerBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="Appel audio"
-                  >
-                    <Ionicons name="call" size={23} color={colors.text} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => callPeer(true)}
-                    style={styles.headerBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="Appel vidéo"
-                  >
-                    <Ionicons name="videocam" size={26} color={colors.text} />
-                  </Pressable>
-                </>
-              )}
               <Pressable
                 onPress={openMenu}
                 style={styles.headerBtn}
@@ -2534,7 +2503,6 @@ export default function Chat() {
                   repliedMine={!!replied && replied.sender_id === myId}
                   onReply={startReply}
                   onOpenQuote={openQuote}
-                  onCallBack={canCall ? callPeer : undefined}
                   onReport={
                     !mine && item.kind === 'text' && !item.deleted_at && CONTACT_RE.test(item.content)
                       ? askReport
