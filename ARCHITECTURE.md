@@ -59,6 +59,13 @@ reste sombre (vidéo, photo, alerte noire), utiliser `onDark.fill` /
 `onDark.onFill`, jamais `colors.primary`. Ne pas écrire `#ffffff` en dur sur un
 fond `primary` : il disparaît en thème sombre.
 
+**Mode immersif Android (30/12/2026).** `components/ImmersiveMode.tsx` cache la
+barre de navigation à boutons (retour, accueil, récents) dans toute l'app ; un
+glissement depuis le bas la rappelle quelques secondes. La barre d'état reste
+visible. En navigation par gestes, rien n'est caché : le geste « retour »
+devrait sinon être fait deux fois. Module natif `expo-navigation-bar` : il faut
+un nouveau build, une mise à jour OTA ne suffit pas.
+
 ---
 
 ## 3. Structure de fichiers (monorepo)
