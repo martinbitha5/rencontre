@@ -165,8 +165,9 @@ export default function SearchPreferences() {
   const { costs, apply } = useWallet();
   const insets = useSafeAreaInsets();
   const [insufficientCost, setInsufficientCost] = useState<number | null>(null);
-  // Le sexe recherché se choisit une fois, à l'inscription. Il ne se règle
-  // plus dans les filtres (01/12/2026) et n'est pas réécrit ici.
+  // Les profils à voir (hommes ou femmes) se choisissent à l'inscription et se
+  // changent dans Modifier le profil. Ils ne se règlent plus dans les filtres
+  // (01/12/2026) et ne sont pas réécrits ici.
   const [ageMin, setAgeMin] = useState(profile?.age_min ?? 18);
   const [ageMax, setAgeMax] = useState(Math.min(profile?.age_max ?? AGE_MAX, AGE_MAX));
   const [wholeCountry, setWholeCountry] = useState(

@@ -27,6 +27,7 @@ import { pickPhotoMessage, pickProfilePhoto, type PhotoSource } from '@/services
 import { PhotoSourceSheet } from '@/components/PhotoSourceSheet';
 import { cacheGet, cacheSet } from '@/utils/cache';
 import { LoadingDots } from '@/components/LoadingDots';
+import { notifyFeedFiltersChanged } from '@/utils/feedSignal';
 import { haptic } from '@/utils/haptics';
 import {
   EDUCATION_OPTIONS,
@@ -60,11 +61,18 @@ const MAX_PHOTOS = 6;
 const MAX_INTERESTS = 10;
 const BIO_MAX = 500;
 
+// Profils montrés dans Rencontres : le même choix qu'à l'inscription.
+const LOOKING_FOR_OPTIONS = [
+  { value: 'homme', label: 'Des hommes', icon: 'man' },
+  { value: 'femme', label: 'Des femmes', icon: 'woman' },
+] as const;
+
 const NAME_MAX = 50;
 const SUPPORT_EMAIL = 'support@zola-rdc.com';
 
 type Field =
   | 'name'
+  | 'lookingFor'
   | 'bio'
   | 'job'
   | 'education'
@@ -80,6 +88,7 @@ type Field =
 
 const SHEET_TITLES: Record<Field, string> = {
   name: 'Ton prénom',
+  lookingFor: 'Je veux voir',
   bio: 'Description',
   job: 'Ton métier',
   education: "Niveau d'études",
@@ -183,6 +192,8 @@ export default function EditProfile() {
     try {
       await updateMyProfile(patch);
       await refreshProfile();
+      // Les cartes déjà chargées ne correspondent plus au nouveau choix.
+      if (patch.looking_for) notifyFeedFiltersChanged();
       haptic.success();
       setEditing(null);
     } catch {
@@ -550,6 +561,12 @@ export default function EditProfile() {
             onPress={lockedInfo}
             locked
           />
+          <DetailRow
+            icon="heart"
+            label="Je veux voir"
+            value={LOOKING_FOR_OPTIONS.find((o) => o.value === profile.looking_for)?.label ?? null}
+            onPress={() => open('lookingFor')}
+          />
           {session?.user.email ? (
             <DetailRow
               icon="mail"
@@ -779,6 +796,26 @@ export default function EditProfile() {
                     onPress={() => pick('education', profile.education, o.value)}
                   />
                 ))}
+              {editing === 'lookingFor' && (
+                <>
+                  <Text style={styles.emptyText}>
+                    Choisis les profils que tu verras dans Rencontres.
+                  </Text>
+                  {LOOKING_FOR_OPTIONS.map((o) => (
+                    <OptionCard
+                      key={o.value}
+                      icon={o.icon}
+                      label={o.label}
+                      selected={profile.looking_for === o.value}
+                      onPress={() => {
+                        if (saving) return;
+                        if (profile.looking_for === o.value) setEditing(null);
+                        else void saveFields({ looking_for: o.value });
+                      }}
+                    />
+                  ))}
+                </>
+              )}
               {editing === 'goal' &&
                 GOAL_OPTIONS.map((o) => (
                   <OptionCard
@@ -938,7 +975,8 @@ function DetailRow({
   value: string | null;
   onPress: () => void;
   last?: boolean;
-  // Information affichée mais non modifiable : cadenas au lieu du chevron.
+  // Information affichée mais non modifiable : pas de chevron, un appui
+  // explique pourquoi.
   locked?: boolean;
 }) {
   return (
@@ -953,11 +991,7 @@ function DetailRow({
       <Text style={[styles.detailValue, !value && styles.cardEmpty]} numberOfLines={1}>
         {value ?? (locked ? 'Non renseigné' : 'Ajouter')}
       </Text>
-      <Ionicons
-        name={locked ? 'lock-closed' : 'chevron-forward'}
-        size={locked ? 14 : 16}
-        color={locked ? colors.textMuted : colors.text}
-      />
+      {!locked && <Ionicons name="chevron-forward" size={16} color={colors.text} />}
     </Pressable>
   );
 }
