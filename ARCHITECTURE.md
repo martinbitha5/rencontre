@@ -186,7 +186,7 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 | Endpoint | Type | Description |
 |---|---|---|
 | `POST /auth/v1/signup`, `/token`, OAuth Google/Apple | Auth | Géré par Supabase Auth |
-| `rpc/get_discovery_feed` | RPC | Candidats : même ville, préférences croisées, jamais swipés, non bloqués, non bannis |
+| `rpc/get_discovery_feed` | RPC | Candidats : même ville, préférences croisées (sauf une femme qui cherche des femmes : elle voit aussi celles qui cherchent des hommes, migration 122), jamais swipés, non bloqués, non bannis |
 | `rpc/swipe(target_id, liked)` | RPC | Enregistre le swipe, applique le quota de likes (25 ou 200 par jour selon la vérification, une réponse à un like ne compte pas), crée le match si mutuel → retourne `match_id` |
 | `rpc/get_my_matches` | RPC | Matchs actifs + dernier message + compteur non-lus |
 | `rpc/get_likers` | RPC | Qui m'a liké — profils en clair, ouvert à tous (le paywall est le like retour) |
