@@ -7,6 +7,7 @@ import {
 } from './core.jsx';
 import { openPhotoViewer, photoButton } from './photo-viewer.jsx';
 import { kpiStrip } from './ui.jsx';
+import { composeMail } from './mail.jsx';
 
 // Intentions, mêmes libellés que l'app (apps/mobile/src/profileOptions.ts).
 const GOALS = {
@@ -404,7 +405,10 @@ export async function openUser(userId, fromReportId) {
           } catch (e) { toast(errText(e), true); }
         },
       }, p.is_verified ? 'Retirer la certification' : 'Certifier'),
-      isAdminPlus() ? h('button', { class: 'btn ghost sm', onclick: () => actTeamMessage(userId, reload) }, 'Écrire au nom de l’équipe') : ''),
+      isAdminPlus() ? h('button', { class: 'btn ghost sm', onclick: () => actTeamMessage(userId, reload) }, 'Écrire dans l’app') : '',
+      isAdminPlus() && p.email
+        ? h('button', { class: 'btn ghost sm', onclick: () => { closeDrawer(); composeMail(p.email, p.display_name); } }, 'Envoyer un e-mail')
+        : null),
     isAdminPlus() && ['paused', 'deleting'].includes(p.account_status) ? actionGroup('Départ',
       h('button', { class: 'btn sm', onclick: () => actRestoreAccount(userId, reload) }, 'Réactiver le compte')) : null,
     isAdminPlus() ? actionGroup('Avantages',

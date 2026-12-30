@@ -19,7 +19,8 @@ function deadline(d) {
   const days = Math.ceil((new Date(d.purge_at) - Date.now()) / DAY_MS);
   const left = days > 1 ? `${days} jours` : days === 1 ? '1 jour' : 'cette nuit';
   return h('div', {}, pill(left, days <= 3 ? 'red' : 'orange'),
-    h('div', { class: 'hint', text: `le ${fmtDate(d.purge_at)}` }));
+    h('div', { class: 'hint', text: `le ${fmtDate(d.purge_at)}` }),
+    d.reminder_sent_at ? h('div', { class: 'hint', text: 'Rappel envoyé par e-mail' }) : null);
 }
 
 const KIND = { deleted: 'Suppression', paused: 'Pause' };

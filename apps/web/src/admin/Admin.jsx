@@ -103,6 +103,11 @@ async function go(page) {
 }
 nav.go = go;
 
+// Le compteur du Courrier reste juste même sans changer de page.
+if (typeof window !== 'undefined') {
+  setInterval(() => { if (state.me && !document.hidden) paintMailCount(); }, 60_000);
+}
+
 async function boot() {
   await loadPreview();
   const { data: { session } } = isPreview()

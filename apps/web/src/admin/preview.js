@@ -197,6 +197,16 @@ PREVIEW.admin_event_stats ={ entries: 42, verified: 30, matches: 11, likes: 96, 
       replies: m.replies ? [{ id: 1, to_address: m.from_address, subject: `Re: ${m.subject}`, body: 'Bonjour,\n\nAvec plaisir. Je vous propose un appel mardi à 10 h.\n\nL’équipe Zola', created_at: ago(28), sent_by_email: 'equipe@zola-rdc.com' }] : [],
     };
   };
+  const sentMail = { id: 1, to_address: 'grace@example.com', to_name: 'Grace M.', subject: 'Ton compte Zola', body: 'Bonjour Grace,\n\nTon compte est de nouveau actif. Dis-nous si tout va bien.', created_at: ago(8), sent_by_email: 'equipe@zola-rdc.com' };
+  const answer = { id: 6, category: 'support', status: 'new', source: 'mail', is_answer: true, from_name: 'Grace M.', from_address: 'grace@example.com', to_addresses: ['support@zola-rdc.com'], subject: 'Re: Ton compte Zola', body_preview: 'Merci, tout marche !', received_at: ago(1), read_at: null, replies: 0 };
+  mails.push(answer);
+  const thread = [
+    { key: 'o1', dir: 'out', address: sentMail.to_address, subject: sentMail.subject, body: sentMail.body, at: sentMail.created_at, sent_by_email: sentMail.sent_by_email },
+    { key: 'm6', dir: 'in', mail_id: 6, address: answer.from_address, subject: answer.subject, body: answer.body_preview, at: answer.received_at },
+  ];
+  answer.thread = thread;
+  PREVIEW.admin_list_sent_mail = { items: [{ key: 'o1', outbound_id: 1, mail_id: null, to_address: sentMail.to_address, to_name: sentMail.to_name, subject: sentMail.subject, body_preview: sentMail.body, created_at: sentMail.created_at, answers: 1 }] };
+  PREVIEW.admin_get_sent_mail = { ...sentMail, thread };
   PREVIEW.admin_mark_inbound_mail_unread = null;
   PREVIEW.admin_handle_inbound_mail = null;
 }

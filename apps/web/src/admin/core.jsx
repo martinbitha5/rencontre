@@ -92,6 +92,7 @@ export const state = {
   currentEvent: null,
   mailFolder: 'inbox',
   mailOpen: null,
+  mailCompose: null,
 };
 
 export const isOwner = () => state.me?.role === 'owner';
@@ -220,6 +221,7 @@ export const AUDIT_LABELS = {
   event_closed: 'Soirée : accès fermé',
   event_reopened: 'Soirée : accès rouvert',
   event_price_changed: 'Soirée : prix modifié',
+  mail_sent: 'Courrier : e-mail envoyé',
   mail_replied: 'Courrier : réponse envoyée',
   event_ends_changed: 'Soirée : fin modifiée',
   inbound_mail_securite: 'Courrier : message reçu sur securite@',

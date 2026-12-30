@@ -319,6 +319,24 @@ chaque nuit (pg_cron, `zola-purge-deleted-accounts`). Le délai est dans
 `account_grace_days()` ; l'app et les pages du site l'écrivent aussi en toutes lettres.
 `account_departures` garde l'historique pour le backoffice, sans nom ni e-mail.
 
+Cinq jours avant l'effacement, un e-mail prévient la personne (migration 121) :
+`zola-departure-reminders` (pg_cron, 8 h UTC) appelle la fonction Edge
+`departure-reminder`, déployée avec `--no-verify-jwt` et protégée par `x-push-secret`.
+Un envoi raté repart le lendemain.
+
+### Courrier : écrire, répondre, suivre (migration 121, 30/12/2026)
+
+`admin-mail-reply` envoie les réponses et les nouveaux messages depuis support@, avec
+l'habillage de `supabase/functions/_shared/mail.ts`. Écrire un nouveau message est réservé
+aux rôles `admin` et `owner`. `outbound_mail` garde les envois, effacés avec le compte du
+destinataire. `thread_id` relie les messages d'un échange : `record_inbound_mail()` le
+retrouve par `In-Reply-To` et `References`, comparés aux identifiants rendus par Brevo.
+
+Hostinger n'envoie qu'environ 200 caractères du texte. Le texte entier est derrière
+`bodyUrl`, valable un jour environ : `hostinger-mail-webhook` le lit à la réception et le
+range dans `inbound_mail.body`. Le format de ce fichier n'est pas documenté ; s'il n'est
+pas reconnu, l'extrait reste et les noms de ses champs sont écrits dans les journaux.
+
 ## 7. Backoffice (apps/web/src/routes/admin.tsx)
 
 Page statique servie par Hostinger (`admin.html`), protégée par `noindex`. Depuis le

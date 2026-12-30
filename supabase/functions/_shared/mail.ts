@@ -1,0 +1,95 @@
+// Habillage et envoi des e-mails de support@zola-rdc.com : logo, signature,
+// adresse légale. Partagé par admin-mail-reply et departure-reminder.
+//
+// Clé Brevo : BREVO_API_KEY en environnement, sinon Vault via
+// public.waitlist_config.
+import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+
+const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+const SITE_URL = 'https://zola-rdc.com';
+const LOGO_URL = 'https://img.mailinblue.com/11818379/images/rnb/original/6aa5dc2c89731999b7229df2.png';
+
+export type Quoted = { from: string; date: string; text: string };
+
+export const isEmail = (v: string) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]{2,}$/.test(v) && v.length <= 254;
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+export function mailHtml(body: string, quoted: Quoted | null = null): string {
+  const paragraphs = escapeHtml(body.trim())
+    .split(/\n{2,}/)
+    .map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#24262a;">${p.replace(/\n/g, '<br>')}</p>`)
+    .join('');
+  const quote = quoted
+    ? `<div style="margin:22px 0 14px;padding:12px 16px;border-left:3px solid #e7e9ee;color:#656a78;font-size:13px;line-height:1.55;">
+         <div style="margin-bottom:6px;">Le ${escapeHtml(quoted.date)}, ${escapeHtml(quoted.from)} a écrit</div>
+         ${escapeHtml(quoted.text).replace(/\n/g, '<br>')}
+       </div>`
+    : '';
+  return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Zola</title></head>
+<body style="margin:0;padding:0;background:#f0f1f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f0f1f4;padding:28px 14px;"><tr><td align="center">
+<table role="presentation" width="580" cellspacing="0" cellpadding="0" style="max-width:580px;width:100%;background:#ffffff;border-radius:18px;">
+  <tr><td style="padding:26px 30px 0;">
+    <a href="${SITE_URL}" style="text-decoration:none;"><img src="${LOGO_URL}" width="52" height="52" alt="Zola" style="display:block;border:0;border-radius:13px;"></a>
+  </td></tr>
+  <tr><td style="padding:22px 30px 8px;">${paragraphs}${quote}</td></tr>
+  <tr><td style="padding:16px 30px 26px;border-top:1px solid #f0f1f4;font-size:13px;line-height:1.5;color:#656a78;">
+    <strong style="color:#101113;">L'équipe Zola</strong><br>
+    <a href="${SITE_URL}" style="color:#fd267a;text-decoration:none;">zola-rdc.com</a> · support@zola-rdc.com
+  </td></tr>
+</table>
+<div style="max-width:580px;margin:14px auto 0;font-size:11px;line-height:1.5;color:#979eaf;text-align:center;">
+  Zola est un service de GOBLAIRE GROUP SAS, 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, RDC.
+</div>
+</td></tr></table>
+</body></html>`;
+}
+
+function mailText(body: string, quoted: Quoted | null): string {
+  const base = `${body}\n\n--\nL'équipe Zola\nzola-rdc.com`;
+  return quoted
+    ? `${base}\n\nLe ${quoted.date}, ${quoted.from} a écrit\n${quoted.text.split('\n').map((l) => `> ${l}`).join('\n')}`
+    : base;
+}
+
+export async function brevoKey(admin: SupabaseClient): Promise<string> {
+  const fromEnv = Deno.env.get('BREVO_API_KEY');
+  if (fromEnv) return fromEnv;
+  const { data } = await admin.rpc('waitlist_config');
+  return ((data ?? {}) as Record<string, string>).BREVO_API_KEY ?? '';
+}
+
+// Rend l'identifiant du message : c'est lui que cite la réponse du
+// destinataire, et donc lui qui rattache cette réponse au bon fil.
+export async function sendMail(apiKey: string, m: {
+  to: string; name?: string | null; subject: string; body: string; quoted?: Quoted | null;
+  tag: string; headers?: Record<string, string>;
+}): Promise<{ ok: boolean; status: number; messageId: string | null }> {
+  const res = await fetch(BREVO_URL, {
+    method: 'POST',
+    headers: { 'api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      sender: { name: 'Zola', email: 'support@zola-rdc.com' },
+      to: [{ email: m.to, ...(m.name ? { name: m.name } : {}) }],
+      replyTo: { name: 'Support Zola', email: 'support@zola-rdc.com' },
+      subject: m.subject,
+      htmlContent: mailHtml(m.body, m.quoted ?? null),
+      textContent: mailText(m.body, m.quoted ?? null),
+      tags: [m.tag],
+      headers: { 'X-Zola-Kind': m.tag, ...m.headers },
+    }),
+  }).catch((e) => { console.error('Brevo injoignable', (e as Error).name); return null; });
+  if (!res) return { ok: false, status: 0, messageId: null };
+  const raw = await res.text();
+  if (!res.ok) {
+    console.error('Brevo a refusé le message', res.status, raw.slice(0, 300));
+    return { ok: false, status: res.status, messageId: null };
+  }
+  let messageId: string | null = null;
+  try { messageId = JSON.parse(raw)?.messageId ?? null; } catch { /* corps vide */ }
+  return { ok: true, status: res.status, messageId };
+}
