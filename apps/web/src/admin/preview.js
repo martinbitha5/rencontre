@@ -202,6 +202,23 @@ PREVIEW.admin_event_stats ={ entries: 42, verified: 30, matches: 11, likes: 96, 
 }
 
 // Fiche membre et conversation (aperçu local uniquement, données fictives).
+PREVIEW.admin_list_departures = ({ p_view } = {}) => {
+  const dep = (i, extra) => ({
+    id: i, user_id: `u${i}`, public_id: `DW-${48210 + i}`, display_name: people[i][0], email: `membre${i}@example.com`,
+    photo: null, kind: 'deleted', gender: people[i][3], city: people[i][2], signed_up_at: ago(24 * 40),
+    created_at: ago(24 * 5), purge_at: ago(-24 * 25), closed_at: null, ...extra,
+  });
+  const views = {
+    deleting: [dep(0, {}), dep(3, { created_at: ago(24 * 28), purge_at: ago(-24 * 2) })],
+    paused: [dep(1, { kind: 'paused', purge_at: null })],
+    purged: [dep(4, { user_id: null, display_name: null, email: null, closed_at: ago(48) })],
+    restored: [dep(2, { closed_at: ago(20) })],
+  };
+  return {
+    grace_days: 30, deletions_30d: 4, items: views[p_view] || [],
+    counts: Object.fromEntries(Object.entries(views).map(([v, l]) => [v, l.length])),
+  };
+};
 PREVIEW.admin_user_detail = ({ p_user_id } = {}) => {
   const i = Math.max(0, people.findIndex((_, k) => `u${k}` === p_user_id));
   const u = user(i, i === 3 ? { warnings_count: 1 } : i === 5 ? { shadowbanned: true } : {});

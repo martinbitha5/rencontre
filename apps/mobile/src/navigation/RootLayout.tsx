@@ -97,6 +97,10 @@ function Gate({ children }: { children: React.ReactNode }) {
     if (loading || syncing) return;
     const inAuthGroup = segments[0] === '(auth)';
     const inOnboarding = segments[0] === 'onboarding';
+    const inAway = segments[0] === 'account-away';
+    // Compte en pause ou en cours de suppression (migration 120) : un seul
+    // écran, qui propose de le réactiver.
+    const away = !!profile?.account_status && profile.account_status !== 'active';
     const isFirst = firstRoute.current;
     firstRoute.current = false;
 
@@ -107,9 +111,15 @@ function Gate({ children }: { children: React.ReactNode }) {
       router.replace('/(auth)/welcome');
     } else if (!session && !inAuthGroup) {
       router.replace('/(auth)/welcome');
+    } else if (session && away) {
+      if (!inAway) {
+        // Rien ne reste dessous : le geste retour ne rouvre pas les onglets.
+        if (router.canDismiss()) router.dismissAll();
+        router.replace('/account-away');
+      }
     } else if (session && !profile?.is_onboarded && !inOnboarding) {
       router.replace('/onboarding');
-    } else if (session && profile?.is_onboarded && (inAuthGroup || inOnboarding)) {
+    } else if (session && profile?.is_onboarded && (inAuthGroup || inOnboarding || inAway)) {
       router.replace('/(tabs)');
     }
   }, [session, profile, loading, syncing, segments, router]);
@@ -125,7 +135,8 @@ function Gate({ children }: { children: React.ReactNode }) {
   // function send-push) — y compris quand l'app était complètement fermée :
   // la navigation n'est branchée qu'une fois la session prête et l'onboarding
   // terminé, pour que Gate ne la redirige pas aussitôt ailleurs.
-  const onboarded = !!profile?.is_onboarded;
+  const onboarded =
+    !!profile?.is_onboarded && (profile.account_status ?? 'active') === 'active';
   useEffect(() => {
     if (loading || syncing || !session || !onboarded) return;
     return wireNotificationNavigation((url) => router.push(url as Href));
@@ -297,6 +308,8 @@ export default function RootLayout() {
                   <Stack.Screen name="recharge" />
                   <Stack.Screen name="incognito" />
                   <Stack.Screen name="privacy" />
+                  <Stack.Screen name="delete-account" />
+                  <Stack.Screen name="account-away" options={{ gestureEnabled: false }} />
                   <Stack.Screen name="feedback" />
                   <Stack.Screen name="team" />
                   <Stack.Screen name="offer/[id]" />

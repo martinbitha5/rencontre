@@ -7,7 +7,7 @@ import {
   collector, Modal, Drawer, closeDrawer,
 } from './core.jsx';
 import {
-  pageDashboard, pageReports, pageVerifications, pageSafety, pageUsers, pagePhotos, pageConversation,
+  pageDashboard, pageReports, pageVerifications, pageSafety, pageUsers, pageDepartures, pagePhotos, pageConversation,
   pageEconomy, pageNudges, pageAudit, pageTeam, pageWaitlist, pageTesters, pagePartners, pageGuide, Compare,
 } from './pages.jsx';
 import { pageEvents } from './events.jsx';
@@ -27,6 +27,7 @@ const BUILDERS = {
   verifications: pageVerifications,
   safety: pageSafety,
   users: pageUsers,
+  departures: pageDepartures,
   photos: pagePhotos,
   conversation: pageConversation,
   events: pageEvents,

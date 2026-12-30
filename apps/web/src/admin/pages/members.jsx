@@ -148,6 +148,8 @@ export async function pageUsers(root) {
 
   const stateCell = (u) => {
     if (u.is_banned) return pill('Banni', 'red');
+    if (u.account_status === 'deleting') return pill(`Suppression le ${fmtDate(u.purge_at)}`, 'red');
+    if (u.account_status === 'paused') return pill('En pause', 'orange');
     if (u.shadowbanned) return pill('Masqué', 'orange');
     if (u.warnings_count) return pill(u.warnings_count > 1 ? `${u.warnings_count} avertissements` : 'Averti', 'orange');
     return pill('Actif', 'grey');

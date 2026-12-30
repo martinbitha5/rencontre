@@ -292,8 +292,8 @@ export default function Privacy() {
             icon="trash"
             danger
             title="Supprimer mon compte"
-            text="Ton profil, tes photos et tes messages sont effacés."
-            onPress={() => router.push('/(tabs)/profile/settings')}
+            text="Mets-le en pause, ou efface ton profil, tes photos et tes messages."
+            onPress={() => router.push('/delete-account')}
           />
         </View>
       </ScrollView>

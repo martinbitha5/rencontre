@@ -287,6 +287,22 @@ export async function actRevokeIncognito(userId, after) {
 // Un abonnement dont l'échéance est passée ne compte plus.
 export const incognitoActive = (until) => !!until && new Date(until) > new Date();
 
+// Compte en pause ou en cours de suppression (migration 120).
+export async function actRestoreAccount(userId, after) {
+  const v = await ask({
+    title: 'Réactiver ce compte',
+    text: "Le profil redevient visible et la suppression prévue est annulée. À faire seulement si la personne l'a demandé : elle peut aussi le faire elle-même en se reconnectant.",
+    confirmLabel: 'Réactiver',
+    fields: [{ name: 'reason', label: 'Motif', type: 'text', required: true, placeholder: 'Demande reçue par e-mail…' }],
+  });
+  if (!v) return;
+  try {
+    await rpc('admin_restore_account', { p_user_id: userId, p_reason: v.reason });
+    toast('Compte réactivé.');
+    if (after) after();
+  } catch (e) { toast(errText(e), true); }
+}
+
 export async function actDeleteUser(userId, after) {
   const v = await ask({
     title: 'Supprimer définitivement le compte',
@@ -343,6 +359,10 @@ export async function openUser(userId, fromReportId) {
   const status = [];
   if (p.is_banned) {
     status.push(pill(p.banned_until ? `Suspendu jusqu'au ${fmtDate(p.banned_until)}` : 'Banni', 'red'));
+  } else if (p.account_status === 'deleting') {
+    status.push(pill(`Suppression demandée, effacement le ${fmtDate(p.purge_at)}`, 'red'));
+  } else if (p.account_status === 'paused') {
+    status.push(pill(`En pause depuis le ${fmtDate(p.status_since)}`, 'orange'));
   } else {
     status.push(pill('Actif', 'green'));
   }
@@ -385,6 +405,8 @@ export async function openUser(userId, fromReportId) {
         },
       }, p.is_verified ? 'Retirer la certification' : 'Certifier'),
       isAdminPlus() ? h('button', { class: 'btn ghost sm', onclick: () => actTeamMessage(userId, reload) }, 'Écrire au nom de l’équipe') : ''),
+    isAdminPlus() && ['paused', 'deleting'].includes(p.account_status) ? actionGroup('Départ',
+      h('button', { class: 'btn sm', onclick: () => actRestoreAccount(userId, reload) }, 'Réactiver le compte')) : null,
     isAdminPlus() ? actionGroup('Avantages',
       h('button', { class: 'btn ghost sm', onclick: () => actCoins(userId, reload) }, 'Ajuster les pièces'),
       incognitoActive(p.incognito_until)

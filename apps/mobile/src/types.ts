@@ -41,6 +41,10 @@ export interface Profile extends ProfileDetails {
   age_max: number;
   is_onboarded: boolean;
   incognito: boolean;
+  // État du compte (migration 120). Absent sur un profil lu avant elle : actif.
+  account_status?: 'active' | 'paused' | 'deleting';
+  // Date d'effacement définitif, quand la suppression a été demandée.
+  purge_at?: string | null;
   last_active_at: string;
   // Badge posé par l'équipe après vérification du selfie (migration 024).
   is_verified: boolean;

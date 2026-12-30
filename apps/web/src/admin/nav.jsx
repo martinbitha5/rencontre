@@ -12,6 +12,7 @@ export const PAGE_LABELS = {
   verifications: 'Vérifications',
   photos: 'Photos',
   users: 'Membres',
+  departures: 'Départs',
   conversation: 'Conversations',
   testers: 'Testeurs',
   messages: 'Messages Zola',
@@ -47,7 +48,7 @@ const I = {
 export const SECTIONS = [
   { id: 'home', label: 'Accueil', icon: I.home, pages: ['dashboard'] },
   { id: 'moderation', label: 'Modération', icon: I.inbox, pages: ['safety', 'reports', 'verifications', 'photos'] },
-  { id: 'members', label: 'Membres', icon: I.members, pages: ['users', 'conversation', 'testers', 'messages'] },
+  { id: 'members', label: 'Membres', icon: I.members, pages: ['users', 'departures', 'conversation', 'testers', 'messages'] },
   { id: 'events', label: 'Soirées', icon: I.events, pages: ['events', 'partners'] },
   { id: 'content', label: 'Contenu', icon: I.content, pages: ['blog'] },
   { id: 'mail', label: 'Courrier', icon: I.mail, pages: ['mail', 'waitlist'] },
