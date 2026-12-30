@@ -12,7 +12,6 @@ import {
   FREQUENCY_OPTIONS,
   GOAL_OPTIONS,
   HAS_CHILDREN_OPTIONS,
-  WANTS_CHILDREN_OPTIONS,
   goalIcon,
   interestIcon,
   labelFor,
@@ -42,6 +41,7 @@ const MaskedView = RNMaskedView as unknown as React.ComponentType<
 // qui n'est pas renseigné : l'essentiel (prénom, âge, ville, statut), la
 // bio, les passions, les infos (intention, religion, enfants, tabac…),
 // puis taille, métier et études. Le prénom et l'âge restent sur toutes.
+// Les étiquettes se rangent deux par ligne, comme sur Tinder (31/12/2026).
 // Au-delà, les photos suivantes reviennent à l'essentiel.
 
 export function ProfileCard({
@@ -230,48 +230,53 @@ export function ProfileCard({
         </Pressable>
       )}
 
-      {/* Bas : la facette de la photo affichée, puis le bouton du profil. */}
+      {/* Bas : le prénom avec le bouton du profil à sa droite, puis la
+          facette de la photo affichée sur toute la largeur. */}
       <View
         style={[styles.info, { bottom: bottomInset + 14 }]}
         pointerEvents="box-none"
         onLayout={(e) => setInfoH(e.nativeEvent.layout.height)}
       >
+        {facet.kind === 'main' && facet.badges.length > 0 && (
+          <View style={styles.badges} pointerEvents="none">
+            {facet.badges.map((b) => (
+              <View key={b.label} style={styles.badge}>
+                {b.dot && <View style={[styles.dot, { backgroundColor: b.dot }]} />}
+                <Text style={styles.badgeText}>{b.label}</Text>
+              </View>
+            ))}
+          </View>
+        )}
         {/* Seule la flèche ouvre le profil (20/12/2026) : toucher la photo
             ne fait plus rien, un appui involontaire n'ouvre plus la fiche. */}
-        <View style={styles.infoText} pointerEvents="none">
-          {facet.kind === 'main' && facet.badges.length > 0 && (
-            <View style={styles.badges}>
-              {facet.badges.map((b) => (
-                <View key={b.label} style={styles.badge}>
-                  {b.dot && <View style={[styles.dot, { backgroundColor: b.dot }]} />}
-                  <Text style={styles.badgeText}>{b.label}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-          <View style={styles.nameRow}>
+        <View style={styles.headRow} pointerEvents="box-none">
+          <View style={styles.nameRow} pointerEvents="none">
             <Text style={styles.name} numberOfLines={1}>
               {profile.display_name}
             </Text>
             <Text style={styles.age}>{ageFromBirthDate(profile.birth_date)}</Text>
             {profile.is_verified && <VerifiedBadgeButton size={22} />}
           </View>
-          {/* La facette change avec la photo : un fondu court, pas de saut. */}
-          <Animated.View key={`${profile.user_id}-${index}`} entering={FadeIn.duration(180)}>
-            <FacetBody facet={facet} />
-          </Animated.View>
+          {onOpenDetail && (
+            <Pressable
+              style={styles.openBtn}
+              onPress={onOpenDetail}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Voir tout le profil de ${profile.display_name}`}
+            >
+              <Ionicons name="arrow-up" size={22} color="#101113" />
+            </Pressable>
+          )}
         </View>
-        {onOpenDetail && (
-          <Pressable
-            style={styles.openBtn}
-            onPress={onOpenDetail}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`Voir tout le profil de ${profile.display_name}`}
-          >
-            <Ionicons name="arrow-up" size={22} color="#101113" />
-          </Pressable>
-        )}
+        {/* La facette change avec la photo : un fondu court, pas de saut. */}
+        <Animated.View
+          key={`${profile.user_id}-${index}`}
+          entering={FadeIn.duration(180)}
+          pointerEvents="none"
+        >
+          <FacetBody facet={facet} />
+        </Animated.View>
       </View>
     </View>
   );
@@ -289,6 +294,32 @@ type Facet =
   | { kind: 'main'; badges: { label: string; dot?: string }[]; lines: Chip[] }
   | { kind: 'bio'; text: string }
   | { kind: 'chips'; title: string; icon: keyof typeof Ionicons.glyphMap; chips: Chip[] };
+
+// Libellés raccourcis sur la carte, pour tenir à deux par ligne. La fiche
+// complète garde le libellé entier.
+const SHORT_RELIGION: Record<string, string> = {
+  'Évangélique / Église de réveil': 'Évangélique',
+};
+const WANTS_CHILDREN_CHIP: Record<string, string> = {
+  oui: 'Veut des enfants',
+  non: 'Ne veut pas d’enfant',
+  peut_etre: 'Enfants : peut-être',
+};
+
+// Range les étiquettes deux par ligne : la plus longue avec la plus courte,
+// pour que chaque paire tienne dans la largeur. Les lignes gardent l'ordre
+// des informations ; une étiquette sans voisine va sur la dernière.
+function pairChips(chips: Chip[]): Chip[][] {
+  const order = new Map(chips.map((c, i) => [c, i]));
+  const byLength = [...chips].sort((a, b) => b.label.length - a.label.length);
+  const rows: Chip[][] = [];
+  while (byLength.length > 1) {
+    const pair = [byLength.shift()!, byLength.pop()!];
+    rows.push(pair.sort((a, b) => order.get(a)! - order.get(b)!));
+  }
+  rows.sort((a, b) => order.get(a[0])! - order.get(b[0])!);
+  return byLength.length ? [...rows, byLength] : rows;
+}
 
 function buildFacets(profile: FeedProfile, place: string): Facet[] {
   const presence = presenceOf(profile.last_active_at);
@@ -318,11 +349,13 @@ function buildFacets(profile: FeedProfile, place: string): Facet[] {
 
   const lifestyle: Chip[] = [];
   if (goal) lifestyle.push({ label: goal, icon: goalIcon(profile.relationship_goal) });
-  if (profile.religion) lifestyle.push({ label: profile.religion, icon: 'book-outline' });
+  if (profile.religion) {
+    lifestyle.push({ label: SHORT_RELIGION[profile.religion] ?? profile.religion, icon: 'book-outline' });
+  }
   const hasKids = labelFor(HAS_CHILDREN_OPTIONS, profile.has_children);
   if (hasKids) lifestyle.push({ label: hasKids === 'Oui' ? 'A des enfants' : 'Pas d’enfant', icon: 'people-outline' });
-  const wantsKids = labelFor(WANTS_CHILDREN_OPTIONS, profile.wants_children);
-  if (wantsKids) lifestyle.push({ label: `Veut des enfants : ${wantsKids.toLowerCase()}`, icon: 'heart-outline' });
+  const wantsKids = profile.wants_children ? WANTS_CHILDREN_CHIP[profile.wants_children] : undefined;
+  if (wantsKids) lifestyle.push({ label: wantsKids, icon: 'heart-outline' });
   const smoking = labelFor(FREQUENCY_OPTIONS, profile.smoking);
   if (smoking) lifestyle.push({ label: `Tabac : ${smoking.toLowerCase()}`, icon: 'flame-outline' });
   const drinking = labelFor(FREQUENCY_OPTIONS, profile.drinking);
@@ -374,13 +407,23 @@ function FacetBody({ facet }: { facet: Facet }) {
         <Text style={styles.facetTitle}>{facet.title}</Text>
       </View>
       <View style={styles.chips}>
-        {facet.chips.map((c) => (
-          <View key={c.label} style={styles.chip}>
-            {c.icon && <Ionicons name={c.icon} size={14} color="#ffffff" />}
-            {c.mci && <MaterialCommunityIcons name={c.mci} size={14} color="#ffffff" />}
-            <Text style={styles.chipText} numberOfLines={1}>
-              {c.label}
-            </Text>
+        {pairChips(facet.chips).map((row) => (
+          <View key={row[0].label} style={styles.chipRow}>
+            {row.map((c, i) => {
+              // Si la paire déborde (métier très long), seule la plus longue
+              // est coupée.
+              const other = row[1 - i];
+              const short = !!other && c.label.length < other.label.length;
+              return (
+                <View key={c.label} style={[styles.chip, short && styles.chipShort]}>
+                  {c.icon && <Ionicons name={c.icon} size={14} color="#ffffff" />}
+                  {c.mci && <MaterialCommunityIcons name={c.mci} size={14} color="#ffffff" />}
+                  <Text style={styles.chipText} numberOfLines={1}>
+                    {c.label}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         ))}
       </View>
@@ -527,11 +570,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 18,
     right: 18,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 12,
+    gap: 6,
   },
-  infoText: { flex: 1, gap: 6 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 2 },
   badge: {
     flexDirection: 'row',
@@ -544,7 +585,7 @@ const styles = StyleSheet.create({
   },
   dot: { width: 7, height: 7, borderRadius: 4 },
   badgeText: { color: '#101113', fontSize: 12, fontWeight: '800' },
-  nameRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  nameRow: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   name: { color: '#ffffff', fontSize: 32, fontWeight: '800', flexShrink: 1, ...TEXT_SHADOW },
   age: { color: '#ffffff', fontSize: 28, fontWeight: '400', ...TEXT_SHADOW },
   lines: { gap: 6 },
@@ -552,7 +593,8 @@ const styles = StyleSheet.create({
   lineText: { color: '#ffffff', fontSize: 15, fontWeight: '500', flexShrink: 1, ...TEXT_SHADOW },
   bio: { color: '#ffffff', fontSize: 15, lineHeight: 21, fontWeight: '500', ...TEXT_SHADOW },
   facetTitle: { color: '#ffffff', fontSize: 15, fontWeight: '700', ...TEXT_SHADOW },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chips: { gap: 8 },
+  chipRow: { flexDirection: 'row', gap: 8 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -561,8 +603,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    maxWidth: '100%',
+    flexShrink: 1,
   },
+  chipShort: { flexShrink: 0, maxWidth: '50%' },
   chipText: { color: '#ffffff', fontSize: 14, fontWeight: '700', flexShrink: 1 },
   openBtn: {
     width: 44,
@@ -571,6 +614,5 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
   },
 });
