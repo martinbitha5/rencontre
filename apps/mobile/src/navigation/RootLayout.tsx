@@ -28,6 +28,7 @@ import { AnalyticsTracker } from '@/components/AnalyticsTracker';
 import { AppLoading } from '@/components/AppLoading';
 import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native';
+import { ImmersiveMode } from '@/components/ImmersiveMode';
 import { IntroSplash } from '@/components/IntroSplash';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { LiveSync } from '@/components/LiveSync';
@@ -272,6 +273,8 @@ export default function RootLayout() {
         <AuthProvider>
           <WalletProvider>
             <StatusBar style={isDark ? 'light' : 'dark'} />
+            {/* Android : barre de navigation à boutons cachée. */}
+            <ImmersiveMode />
             <LockGate>
               <Gate>
                 {/* contentStyle : sans lui, le conteneur natif des écrans reste
