@@ -18,7 +18,12 @@
 //             subject, messageId, plainBody, htmlBody, bodyUrl, attachments } }
 // On lit d'abord ces champs-là, avec des replis sur d'autres noms plausibles,
 // et on garde le corps brut dans la ligne pour pouvoir affiner sans rien
-// perdre. Le texte (plainBody) est conservé en extrait de 2 000 caractères.
+// perdre.
+//
+// plainBody ne porte qu'environ 200 caractères (constaté le 30/12/2026) : le
+// texte entier est derrière bodyUrl, un lien signé valable un jour environ. On
+// le lit donc ici, à la réception (inbound_mail.body, migration 121). S'il est
+// illisible, l'extrait reste et le message est rangé quand même.
 //
 // Secret : variable d'environnement HOSTINGER_MAIL_WEBHOOK_SECRET d'abord,
 // coffre Vault ensuite (public.mail_webhook_config). Sans secret configuré, la
@@ -97,15 +102,56 @@ function findMessage(payload: Json): Json {
   return payload;
 }
 
-// Extrait lisible du texte : espaces repliés, 2 000 caractères au plus. Sans
-// texte brut, on dépouille le HTML de ses balises, ça suffit pour trier.
-function preview(m: Json): string {
-  let text = str(m.plainBody) || str(m.text) || str(m.textBody);
-  if (!text) {
-    const html = str(m.htmlBody) || str(m.html);
-    text = html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ');
+const ENTITIES: Record<string, string> = {
+  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", rsquo: '’', lsquo: '‘', laquo: '«', raquo: '»',
+  hellip: '…', euro: '€', eacute: 'é', egrave: 'è', ecirc: 'ê', euml: 'ë', agrave: 'à', acirc: 'â', ccedil: 'ç',
+  icirc: 'î', iuml: 'ï', ocirc: 'ô', ugrave: 'ù', ucirc: 'û', Eacute: 'É', Egrave: 'È', Agrave: 'À', Ccedil: 'Ç',
+};
+
+function htmlToText(html: string): string {
+  return html
+    .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6])>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#(\d+);/g, (m, n) => (Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : m))
+    .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n] ?? m);
+}
+
+// Texte lisible du message, espaces repliés. Sans texte brut, on dépouille le
+// HTML de ses balises.
+function readable(m: Json, max: number): string {
+  const text = str(m.plainBody) || str(m.textBody) || str(m.text) || str(m.plain)
+    || htmlToText(str(m.htmlBody) || str(m.html));
+  return text.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+}
+
+const BODY_MAX_BYTES = 5_000_000;
+
+// Texte entier, lu derrière bodyUrl. Le format du fichier n'est pas documenté :
+// on cherche les champs connus, à la racine puis dans les objets qu'elle porte.
+async function fetchBody(bodyUrl: string): Promise<string> {
+  try {
+    const url = new URL(bodyUrl);
+    // Seulement le dépôt de Hostinger, jamais une adresse arbitraire.
+    if (url.origin !== 'https://storage.googleapis.com' || !url.pathname.startsWith('/hmail-webhook/')) return '';
+    const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(8000) });
+    if (!res.ok || Number(res.headers.get('content-length') ?? 0) > BODY_MAX_BYTES) {
+      console.error('bodyUrl illisible', res.status);
+      await res.body?.cancel();
+      return '';
+    }
+    const doc: unknown = await res.json();
+    if (!isObject(doc)) return '';
+    for (const part of [doc, ...Object.values(doc).filter(isObject)]) {
+      const text = readable(part, 50000);
+      if (text) return text;
+    }
+    // Les noms de champs seulement : jamais le contenu dans les journaux.
+    console.error('bodyUrl : format inconnu, champs', Object.keys(doc).join(','));
+  } catch (e) {
+    console.error('bodyUrl injoignable', (e as Error).name);
   }
-  return text.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2000);
+  return '';
 }
 
 function normalize(payload: Json) {
@@ -126,7 +172,10 @@ function normalize(payload: Json) {
     subject: str(m.subject),
     received_at: str(m.date) || str(m.receivedAt) || str(payload.timestamp) || str(payload.createdAt),
     in_reply_to: str(m.inReplyTo) || str(m.in_reply_to),
-    body_preview: preview(m),
+    references: Array.isArray(m.references) ? m.references.map(str).filter(Boolean) : str(m.references).split(/\s+/).filter(Boolean),
+    body_preview: readable(m, 2000),
+    body: '',
+    body_url: str(m.bodyUrl),
     // Le corps brut sans le HTML ni le texte complet : ils peuvent peser des
     // dizaines de kilo-octets par message, l'extrait ci-dessus suffit.
     raw: { ...payload, data: isObject(payload.data) ? { ...payload.data, htmlBody: undefined, plainBody: undefined } : payload.data },
@@ -170,6 +219,10 @@ Deno.serve(async (req: Request) => {
     console.log('notification ignorée', event || '(sans type)', JSON.stringify(payload).slice(0, 800));
     return json({ status: 'ignored' }, 200);
   }
+
+  if (mail.body_url) mail.body = await fetchBody(mail.body_url);
+  // Un message en HTML seul arrive sans extrait : on le prend dans le texte.
+  if (!mail.body_preview) mail.body_preview = mail.body.slice(0, 2000);
 
   const { data, error } = await admin.rpc('record_inbound_mail', { p_mail: mail });
   if (error) {

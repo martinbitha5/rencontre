@@ -299,7 +299,8 @@ function Page() {
         <details>
           <summary>Comment supprimer mon compte ?</summary>
           <div className="answer">
-            <p>Dans l'application, allez dans Profil, puis Paramètres, puis Supprimer mon compte. La suppression est immédiate et irréversible. Profil, photos, matchs, messages et entrées en soirée sont définitivement effacés.</p>
+            <p>Dans l'application, allez dans Profil, puis Paramètres, puis Supprimer mon compte. Votre profil disparaît aussitôt pour les autres membres. Vous avez ensuite 30 jours pour changer d'avis : reconnectez-vous avec le même e-mail pour retrouver votre compte. Passé ce délai, profil, photos, matchs, messages et entrées en soirée sont définitivement effacés.</p>
+            <p>Au même endroit, vous pouvez aussi suspendre votre compte : il est masqué aux autres sans rien effacer, aussi longtemps que vous le souhaitez.</p>
             <p>Se déconnecter ou désinstaller l'application ne supprime pas le compte. Le profil reste visible et les conversations restent ouvertes.</p>
           </div>
         </details>

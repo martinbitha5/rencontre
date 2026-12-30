@@ -197,11 +197,38 @@ PREVIEW.admin_event_stats ={ entries: 42, verified: 30, matches: 11, likes: 96, 
       replies: m.replies ? [{ id: 1, to_address: m.from_address, subject: `Re: ${m.subject}`, body: 'Bonjour,\n\nAvec plaisir. Je vous propose un appel mardi à 10 h.\n\nL’équipe Zola', created_at: ago(28), sent_by_email: 'equipe@zola-rdc.com' }] : [],
     };
   };
+  const sentMail = { id: 1, to_address: 'grace@example.com', to_name: 'Grace M.', subject: 'Ton compte Zola', body: 'Bonjour Grace,\n\nTon compte est de nouveau actif. Dis-nous si tout va bien.', created_at: ago(8), sent_by_email: 'equipe@zola-rdc.com' };
+  const answer = { id: 6, category: 'support', status: 'new', source: 'mail', is_answer: true, from_name: 'Grace M.', from_address: 'grace@example.com', to_addresses: ['support@zola-rdc.com'], subject: 'Re: Ton compte Zola', body_preview: 'Merci, tout marche !', received_at: ago(1), read_at: null, replies: 0 };
+  mails.push(answer);
+  const thread = [
+    { key: 'o1', dir: 'out', address: sentMail.to_address, subject: sentMail.subject, body: sentMail.body, at: sentMail.created_at, sent_by_email: sentMail.sent_by_email },
+    { key: 'm6', dir: 'in', mail_id: 6, address: answer.from_address, subject: answer.subject, body: answer.body_preview, at: answer.received_at },
+  ];
+  answer.thread = thread;
+  PREVIEW.admin_list_sent_mail = { items: [{ key: 'o1', outbound_id: 1, mail_id: null, to_address: sentMail.to_address, to_name: sentMail.to_name, subject: sentMail.subject, body_preview: sentMail.body, created_at: sentMail.created_at, answers: 1 }] };
+  PREVIEW.admin_get_sent_mail = { ...sentMail, thread };
   PREVIEW.admin_mark_inbound_mail_unread = null;
   PREVIEW.admin_handle_inbound_mail = null;
 }
 
 // Fiche membre et conversation (aperçu local uniquement, données fictives).
+PREVIEW.admin_list_departures = ({ p_view } = {}) => {
+  const dep = (i, extra) => ({
+    id: i, user_id: `u${i}`, public_id: `DW-${48210 + i}`, display_name: people[i][0], email: `membre${i}@example.com`,
+    photo: null, kind: 'deleted', gender: people[i][3], city: people[i][2], signed_up_at: ago(24 * 40),
+    created_at: ago(24 * 5), purge_at: ago(-24 * 25), closed_at: null, ...extra,
+  });
+  const views = {
+    deleting: [dep(0, {}), dep(3, { created_at: ago(24 * 28), purge_at: ago(-24 * 2) })],
+    paused: [dep(1, { kind: 'paused', purge_at: null })],
+    purged: [dep(4, { user_id: null, display_name: null, email: null, closed_at: ago(48) })],
+    restored: [dep(2, { closed_at: ago(20) })],
+  };
+  return {
+    grace_days: 30, deletions_30d: 4, items: views[p_view] || [],
+    counts: Object.fromEntries(Object.entries(views).map(([v, l]) => [v, l.length])),
+  };
+};
 PREVIEW.admin_user_detail = ({ p_user_id } = {}) => {
   const i = Math.max(0, people.findIndex((_, k) => `u${k}` === p_user_id));
   const u = user(i, i === 3 ? { warnings_count: 1 } : i === 5 ? { shadowbanned: true } : {});

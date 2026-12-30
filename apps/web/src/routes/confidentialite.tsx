@@ -153,7 +153,8 @@ function Page() {
           <h2>7. Combien de temps</h2>
           <ul>
             <li><strong>Compte actif</strong> : vos données sont conservées tant que votre compte existe.</li>
-            <li><strong>Suppression du compte</strong> : profil, photos, messages, notes vocales, likes, vues, favoris et solde sont effacés. L'opération est immédiate et irréversible.</li>
+            <li><strong>Suppression du compte</strong> : profil, photos, messages, notes vocales, likes, vues, favoris et solde sont masqués aussitôt, conservés 30 jours pour vous permettre de changer d'avis, puis effacés définitivement. Vous pouvez demander l'effacement immédiat en vous reconnectant pendant ce délai. Il ne reste ensuite qu'une trace sans nom ni e-mail (numéro de compte, sexe, ville, dates), pour nos statistiques.</li>
+            <li><strong>Compte suspendu à votre demande</strong> : vos données sont conservées et masquées aux autres membres jusqu'à votre retour.</li>
             <li><strong>Visites de profil</strong> : elles ne sont montrées que pendant 24 heures, et une seule ligne est conservée par personne, celle de la dernière visite.</li>
             <li><strong>Selfie de vérification</strong> : conservé le temps de l'examen de votre demande, puis pendant la durée nécessaire pour justifier de la décision prise et empêcher les tentatives répétées. Il n'est jamais publié ni montré à un autre membre.</li>
             <li><strong>Compte inactif</strong> : après 24 mois sans connexion, nous pouvons supprimer le compte, après vous en avoir informé par e-mail.</li>
@@ -186,7 +187,7 @@ function Page() {
             <li>Bloquer et signaler un membre en deux touches.</li>
             <li>Supprimer votre message dans une conversation.</li>
             <li>Retirer un profil de votre historique des profils passés.</li>
-            <li>Supprimer définitivement votre compte : Profil, puis Paramètres, puis Supprimer mon compte.</li>
+            <li>Suspendre ou supprimer votre compte : Profil, puis Paramètres, puis Supprimer mon compte.</li>
           </ul>
           <p>Pour ne plus faire partie de la mesure d'audience de l'application, coupez « Statistiques d'utilisation » dans Profil, puis Confidentialité : plus rien n'est envoyé depuis ce téléphone. Le réglage vaut pour le téléphone sur lequel vous le faites. Pour effacer aussi les mesures déjà enregistrées, écrivez-nous.</p>
           <p>Sur demande, vous disposez également des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité, ainsi que du droit de retirer votre consentement. Écrivez à <a href="mailto:support@zola-rdc.com">support@zola-rdc.com</a> : nous répondons sous un mois. Nous pouvons demander un élément de vérification pour nous assurer que la demande vient bien de vous, et refuser une demande manifestement infondée ou qui porterait atteinte aux droits d'un autre membre.</p>

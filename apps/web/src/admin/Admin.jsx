@@ -7,7 +7,7 @@ import {
   collector, Modal, Drawer, closeDrawer,
 } from './core.jsx';
 import {
-  pageDashboard, pageReports, pageVerifications, pageSafety, pageUsers, pagePhotos, pageConversation,
+  pageDashboard, pageReports, pageVerifications, pageSafety, pageUsers, pageDepartures, pagePhotos, pageConversation,
   pageEconomy, pageNudges, pageAudit, pageTeam, pageWaitlist, pageTesters, pagePartners, pageGuide, Compare,
 } from './pages.jsx';
 import { pageEvents } from './events.jsx';
@@ -27,6 +27,7 @@ const BUILDERS = {
   verifications: pageVerifications,
   safety: pageSafety,
   users: pageUsers,
+  departures: pageDepartures,
   photos: pagePhotos,
   conversation: pageConversation,
   events: pageEvents,
@@ -101,6 +102,11 @@ async function go(page) {
   if (page !== 'partners') paintPartnerCount();
 }
 nav.go = go;
+
+// Le compteur du Courrier reste juste même sans changer de page.
+if (typeof window !== 'undefined') {
+  setInterval(() => { if (state.me && !document.hidden) paintMailCount(); }, 60_000);
+}
 
 async function boot() {
   await loadPreview();

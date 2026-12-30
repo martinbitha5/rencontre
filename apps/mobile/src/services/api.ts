@@ -1159,13 +1159,34 @@ export async function submitVerification(base64: string): Promise<void> {
   track('verification_submitted');
 }
 
-export async function deleteMyAccount(): Promise<void> {
+// ---------- Pause et suppression du compte (migration 120) ----------
+
+export async function pauseMyAccount(): Promise<void> {
+  const { error } = await supabase.rpc('pause_my_account');
+  if (error) throw error;
+  track('account_paused');
+}
+
+// Demande de suppression : le compte est masqué tout de suite et effacé à la
+// date renvoyée. D'ici là, se reconnecter permet de le récupérer.
+export async function requestAccountDeletion(): Promise<string> {
+  const { data, error } = await supabase.rpc('request_account_deletion');
+  if (error) throw error;
+  track('account_deletion_requested');
+  return (data as { purge_at: string }).purge_at;
+}
+
+export async function restoreMyAccount(): Promise<void> {
+  const { error } = await supabase.rpc('restore_my_account');
+  if (error) throw error;
+  track('account_restored');
+}
+
+// Effacement immédiat, sans retour. L'appelant déconnecte ensuite.
+export async function deleteMyAccountNow(): Promise<void> {
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;
-  // Dernier événement du compte ; l'identité est oubliée à la déconnexion
-  // qui suit (AnalyticsTracker).
   track('account_deleted');
-  await supabase.auth.signOut();
 }
 
 // Il n'y a plus d'abonnement « premium » : le like illimité vient de la

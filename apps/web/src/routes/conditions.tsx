@@ -187,7 +187,8 @@ function Page() {
         <section id="fin">
           <h2>10. Quitter Zola</h2>
           <p><strong>Se déconnecter</strong> ou <strong>désinstaller l'application</strong> ne supprime pas votre compte : votre profil reste visible et vos conversations restent ouvertes.</p>
-          <p><strong>Supprimer votre compte</strong> se fait dans l'application, depuis Profil puis Paramètres. La suppression est définitive : profil, photos, messages et solde de pièces disparaissent, sans remboursement. Pour revenir, il faudra recréer un compte depuis zéro.</p>
+          <p><strong>Supprimer votre compte</strong> se fait dans l'application, depuis Profil puis Paramètres. Votre profil est aussitôt masqué, puis effacé au bout de 30 jours. Pendant ce délai, vous pouvez récupérer votre compte en vous reconnectant avec le même e-mail, ou demander l'effacement immédiat. Ensuite la suppression est définitive : profil, photos, messages et solde de pièces disparaissent, sans remboursement, et pour revenir il faudra recréer un compte depuis zéro.</p>
+          <p><strong>Suspendre votre compte</strong>, au même endroit, masque votre profil et vos conversations sans rien effacer, jusqu'à ce que vous le réactiviez.</p>
           <p>Le détail de ce qui est effacé et de ce que nous devons conserver figure dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
         </section>
         <section id="evolutions">

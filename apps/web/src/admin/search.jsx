@@ -21,6 +21,7 @@ export const SEARCH = {
     value: () => state.userFilter.search,
     server: (q) => { state.userFilter.search = q; },
   },
+  departures: { placeholder: 'Chercher un départ (pseudo, e-mail, DW-…)' },
   conversation: { placeholder: 'Chercher dans les signalements avec conversation' },
   events: { placeholder: 'Chercher une soirée (nom, lieu)' },
   partners: { placeholder: 'Chercher un partenaire (lieu, ville, contact)' },

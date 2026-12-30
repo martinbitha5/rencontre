@@ -193,7 +193,10 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 | `rpc/mark_messages_read(match_id)` | RPC | Marque la conversation comme lue |
 | `rpc/unmatch(match_id)` | RPC | Désactive le match |
 | `rpc/block_user(target_id)` | RPC | Bloque + désactive le match éventuel |
-| `rpc/delete_my_account()` | RPC | Suppression complète (exigence Apple) |
+| `rpc/pause_my_account()` | RPC | Suspend le compte : masqué partout, rien d'effacé (migration 120) |
+| `rpc/request_account_deletion()` | RPC | Demande de suppression : masqué tout de suite, effacé à `purge_at` (30 jours) |
+| `rpc/restore_my_account()` | RPC | Réactive un compte en pause ou en cours de suppression |
+| `rpc/delete_my_account()` | RPC | Effacement immédiat et complet (« Effacer maintenant », et anciennes versions de l'app) |
 | `GET/PATCH /rest/v1/profiles` | REST | Lire/modifier son profil (RLS) |
 | `POST /rest/v1/reports` | REST | Signaler un utilisateur (RLS) |
 | `POST /rest/v1/push_tokens` | REST | Enregistrer le token push (RLS) |
@@ -300,6 +303,40 @@ l'écran et hors soirée.
 - **Il n'y a pas d'abonnement « Zola+ »**. Les deux seules choses qui se vendent sont les pièces et l'Incognito. `entitlements.is_premium` subsiste en base mais plus rien ne l'écrit ni ne le lit : rebrancher une fonctionnalité dessus sans lui redonner une source d'écriture donnerait un droit que personne ne peut obtenir.
 - RevenueCat gérera les deux stores et poussera l'état d'abonnement vers `entitlements` via webhook. La vérité vient toujours du serveur.
 
+### Pause et suppression du compte (migration 120, 30/12/2026)
+
+`profiles.account_status` vaut `active`, `paused` ou `deleting`. Les deux derniers
+masquent le compte partout, conversations comprises, et coupent ses notifications.
+**Toute fonction ou policy qui montre un profil à un autre membre doit tester
+`is_onboarded and not is_banned and account_status = 'active'`** : la 120 a ajouté ce
+test aux fonctions en base par remplacement ; en repartant d'une définition plus
+ancienne du dépôt, il faut le remettre.
+
+Le compte reste dans `auth.users` pendant le délai : une connexion ou une inscription avec
+le même e-mail retombe donc dessus, et `Gate` affiche `account-away` (récupérer, se
+déconnecter, effacer maintenant). `purge_deleted_accounts()` efface les comptes échus
+chaque nuit (pg_cron, `zola-purge-deleted-accounts`). Le délai est dans
+`account_grace_days()` ; l'app et les pages du site l'écrivent aussi en toutes lettres.
+`account_departures` garde l'historique pour le backoffice, sans nom ni e-mail.
+
+Cinq jours avant l'effacement, un e-mail prévient la personne (migration 121) :
+`zola-departure-reminders` (pg_cron, 8 h UTC) appelle la fonction Edge
+`departure-reminder`, déployée avec `--no-verify-jwt` et protégée par `x-push-secret`.
+Un envoi raté repart le lendemain.
+
+### Courrier : écrire, répondre, suivre (migration 121, 30/12/2026)
+
+`admin-mail-reply` envoie les réponses et les nouveaux messages depuis support@, avec
+l'habillage de `supabase/functions/_shared/mail.ts`. Écrire un nouveau message est réservé
+aux rôles `admin` et `owner`. `outbound_mail` garde les envois, effacés avec le compte du
+destinataire. `thread_id` relie les messages d'un échange : `record_inbound_mail()` le
+retrouve par `In-Reply-To` et `References`, comparés aux identifiants rendus par Brevo.
+
+Hostinger n'envoie qu'environ 200 caractères du texte. Le texte entier est derrière
+`bodyUrl`, valable un jour environ : `hostinger-mail-webhook` le lit à la réception et le
+range dans `inbound_mail.body`. Le format de ce fichier n'est pas documenté ; s'il n'est
+pas reconnu, l'extrait reste et les noms de ses champs sont écrits dans les journaux.
+
 ## 7. Backoffice (apps/web/src/routes/admin.tsx)
 
 Page statique servie par Hostinger (`admin.html`), protégée par `noindex`. Depuis le
@@ -375,6 +412,7 @@ reçoit `not_admin`, et les tables de modération lui renvoient zéro ligne (RLS
 | Signalements | File triée par gravité, prise en charge, décision, classement sans suite |
 | Vérifications | Selfie avec geste tiré au sort, comparé aux photos du profil, validation ou refus motivé |
 | Utilisateurs | Recherche, fiche complète (identité, photos, activité, historique), sanctions |
+| Départs | Suppressions demandées, comptes en pause, effacés et revenus ; réactivation sur demande |
 | Photos | Dernières photos, signalement, suppression (base + stockage) |
 | Conversations | Lecture d'un chat pour instruire un dossier, chaque ouverture est tracée |
 | Soirées, Blog | Gestion produit (QR, prix d'entrée en CDF, accès, articles) |

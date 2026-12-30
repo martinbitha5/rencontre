@@ -87,6 +87,9 @@ interface AnalyticsEvents {
   user_blocked: Record<string, never>;
   user_reported: { reason: string; from_chat: boolean };
   app_feedback_sent: { topic: string };
+  account_paused: Record<string, never>;
+  account_deletion_requested: Record<string, never>;
+  account_restored: Record<string, never>;
   account_deleted: Record<string, never>;
 }
 

@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { deleteMyAccount, setIncognito } from '@/services/api';
+import { setIncognito } from '@/services/api';
 import { PAYMENTS_ENABLED } from '@/config/features';
 import { SITE } from '@/config/support';
 import { useAppLock } from '@/providers/applock';
@@ -187,27 +187,6 @@ export default function Settings() {
     WebBrowser.openBrowserAsync(`${SITE}/${path}`).catch(() => {});
   };
 
-  const confirmDelete = () => {
-    Alert.alert(
-      'Supprimer mon compte',
-      'Toutes tes données (profil, photos, matchs, messages) seront définitivement supprimées. Cette action est irréversible.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Supprimer définitivement',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteMyAccount();
-            } catch {
-              Alert.alert('Erreur', 'Suppression impossible. Réessaie.');
-            }
-          },
-        },
-      ],
-    );
-  };
-
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScreenHeader title="Paramètres" />
@@ -273,7 +252,7 @@ export default function Settings() {
 
         <Gap />
         <Row label="Déconnexion" danger onPress={signOut} />
-        <Row label="Supprimer mon compte" danger onPress={confirmDelete} />
+        <Row label="Supprimer mon compte" danger onPress={() => router.push('/delete-account')} />
 
         <Text style={styles.footer}>
           © 2026 Zola · version {Constants.expoConfig?.version ?? '1.0.0'}
