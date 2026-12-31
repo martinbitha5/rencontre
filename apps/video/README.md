@@ -210,14 +210,15 @@ personnes ; au-delà, une licence d'entreprise est requise
 
 ## Pub explicative (`PubExplicative`)
 
-1080x1920, 43 s, avec voix off féminine, musique, sous-titres et
+1080x1920, 59 s, avec voix off féminine, musique, sous-titres et
 annotations sur de vrais écrans de l'app (profils de démonstration).
 
 - Rendu : `node scripts/rendre-pub-explicative.mjs sortie.mp4` (ajouter des
   instants en secondes pour obtenir des images de contrôle).
 - Minutage de la voix : `src/explicative/minutage.ts`. Changer la voix impose
   de le remesurer.
-- Son : `son/voix-femme.mp3` et `son/voix-filtres.mp3` (voix de synthèse), `son/musique.py` (musique
+- Son : `son/voix-femme.mp3`, `voix-filtres.mp3` et `voix-suite.mp3` (voix de synthèse,
+  montées par `mixer.sh`), `son/musique.py` (musique
   originale générée par le script, sans droits tiers), `son/mixer.sh` refait
   `public/explicative/bande-son.m4a`.
 - Portraits : `public/explicative/personnes/`, licence Pexels, mêmes réserves

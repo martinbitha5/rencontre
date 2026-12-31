@@ -258,6 +258,35 @@ const Decouvrir: React.FC = () => {
   );
 };
 
+// Historique : revoir les profils recalés et changer d'avis.
+const Historique: React.FC = () => {
+  const liste = inst(4, 1) - 0.25;
+  const avis = inst(4, 2);
+  return (
+    <AbsoluteFill>
+      <FondClair />
+      <Annote
+        plans={[
+          { t: 0, x: 195, y: 180, zoom: 1.75 },
+          { t: liste, x: 195, y: 260, zoom: 2 },
+          { t: avis - 0.2, x: 195, y: 650, zoom: 1.9 },
+        ]}
+        notes={[
+          { t: 0.15, fin: liste + 0.05, zone: { x: 325, y: 27, l: 40, h: 40 }, texte: "Reviens en arrière", a: { x: 600, y: 830 } },
+          { t: liste + 0.55, fin: avis - 1.05, zone: { x: 195, y: 245, l: 366, h: 236, r: 14 }, texte: "Tes profils recalés", a: { x: 540, y: 1290 } },
+          { t: avis - 1, fin: avis - 0.1, zone: { x: 54, y: 345, l: 92, h: 26, r: 8 }, texte: "Gardés 7 jours", a: { x: 540, y: 1290 } },
+          { t: avis + 0.3, zone: { x: 234, y: 784, l: 84, h: 84 }, texte: "Finalement, j'aime", a: { x: 540, y: 960 } },
+        ]}
+      >
+        <Capture nom="deck" />
+        <Glisse nom="historique" de={liste} />
+        <Glisse nom="histprofil" de={avis - 0.2} />
+      </Annote>
+      <Titre numero={3}>Change d'avis</Titre>
+    </AbsoluteFill>
+  );
+};
+
 const Intention: React.FC = () => (
   <AbsoluteFill>
     <FondClair />
@@ -272,7 +301,7 @@ const Intention: React.FC = () => (
     >
       <Capture nom="intention" />
     </Annote>
-    <Titre numero={3}>Dis ce que tu cherches</Titre>
+    <Titre numero={4}>Dis ce que tu cherches</Titre>
   </AbsoluteFill>
 );
 
@@ -288,15 +317,56 @@ const Badge: React.FC = () => (
     >
       <Capture nom="deck" />
     </Annote>
-    <Titre numero={4}>Repère les profils vérifiés</Titre>
+    <Titre numero={5}>Repère les profils vérifiés</Titre>
   </AbsoluteFill>
 );
 
+const Ecrire: React.FC = () => (
+  <AbsoluteFill>
+    <FondClair />
+    <Annote
+      plans={[
+        { t: 0, x: 195, y: 520, zoom: 1.65 },
+        { t: 0.7, x: 195, y: 590, zoom: 1.9 },
+      ]}
+      notes={[
+        { t: 0.1, fin: 0.8, zone: { x: 193, y: 714, l: 72, h: 72 }, texte: "Écris", a: { x: 540, y: 1010 } },
+        { t: 1.15, zone: { x: 195, y: 784, l: 362, h: 84, r: 30 }, texte: "Sans attendre le match", a: { x: 540, y: 1060 } },
+      ]}
+    >
+      <Capture nom="deck" />
+      <Glisse nom="dm" de={0.7} />
+    </Annote>
+    <Titre numero={6}>Fais le premier pas</Titre>
+  </AbsoluteFill>
+);
+
+const Activite: React.FC = () => {
+  const t = useT();
+  const vues = inst(8, 1);
+  return (
+    <AbsoluteFill>
+      <FondClair />
+      <Annote
+        plans={[{ t: 0, x: 195, y: 230, zoom: 1.9 }]}
+        notes={[
+          { t: 0.15, fin: vues - 0.05, zone: { x: 195, y: 268, l: 366, h: 238, r: 14 }, texte: "Ils t'ont liké", a: { x: 540, y: 1330 } },
+          { t: vues + 0.1, zone: { x: 195, y: 220, l: 370, h: 160, r: 18 }, texte: "Ils ont vu ton profil", a: { x: 540, y: 1200 } },
+        ]}
+      >
+        <Capture nom="likes" />
+        <Capture nom="vues" style={{ opacity: interpolate(t, [vues - 0.1, vues + 0.1], [0, 1], clamp) }} />
+      </Annote>
+      <Titre numero={7}>Vois qui s'intéresse à toi</Titre>
+    </AbsoluteFill>
+  );
+};
+
 const Discuter: React.FC = () => {
   const t = useT();
-  const chat = inst(6, 1) - 0.15;
-  const fin = BLOCS[6].fin - BLOCS[6].debut;
-  const num = inst(6, 2);
+  const chat = inst(9, 1) - 0.15;
+  const fin = BLOCS[9].fin - BLOCS[9].debut;
+  const num = inst(9, 2);
   return (
     <AbsoluteFill>
       <FondClair />
@@ -314,15 +384,40 @@ const Discuter: React.FC = () => {
         <Capture nom="match" />
         <Capture nom="chat" style={{ opacity: interpolate(t, [chat, chat + 0.3], [0, 1], clamp) }} />
       </Annote>
-      <Titre numero={5}>{t < chat ? "C'est un match !" : "Discute librement"}</Titre>
+      <Titre numero={8}>{t < chat ? "C'est un match !" : "Discute librement"}</Titre>
+    </AbsoluteFill>
+  );
+};
+
+const Soiree: React.FC = () => {
+  const scan = inst(10, 1);
+  const la = inst(10, 2);
+  return (
+    <AbsoluteFill>
+      <FondClair />
+      <Annote
+        plans={[
+          { t: 0, x: 195, y: 180, zoom: 1.75 },
+          { t: 0.3, x: 240, y: 130, zoom: 2 },
+          { t: la - 0.15, x: 195, y: 270, zoom: 1.8 },
+        ]}
+        notes={[
+          { t: scan - 0.1, fin: la - 0.05, zone: { x: 311, y: 31, l: 44, h: 44 }, texte: "Scanne le code à l'entrée", a: { x: 540, y: 930 } },
+          { t: la + 0.35, zone: { x: 195, y: 84, l: 362, h: 60, r: 16 }, texte: "Les gens présents ce soir", a: { x: 540, y: 790 } },
+        ]}
+      >
+        <Capture nom="profil" />
+        <Glisse nom="soiree" de={la - 0.15} />
+      </Annote>
+      <Titre numero={9}>Rencontre en soirée</Titre>
     </AbsoluteFill>
   );
 };
 
 const Prive: React.FC = () => {
   const t = useT();
-  const inv = inst(7, 1);
-  const code = inst(7, 2) - 0.1;
+  const inv = inst(11, 1);
+  const code = inst(11, 2) - 0.1;
   const k = interpolate(t, [code, code + 0.35], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
   const on = interpolate(t, [inv + 0.75, inv + 0.95], [0, 1], clamp);
   return (
@@ -361,7 +456,7 @@ const Prive: React.FC = () => {
           <Capture nom="verrou" />
         </AbsoluteFill>
       </Annote>
-      <Titre numero={6}>Ta vie privée, tes règles</Titre>
+      <Titre numero={10}>Ta vie privée, tes règles</Titre>
     </AbsoluteFill>
   );
 };
@@ -372,7 +467,7 @@ const Appel: React.FC = () => {
     opacity: interpolate(t, [d, d + 0.2], [0, 1], clamp),
     transform: `scale(${interpolate(t, [d, d + 0.45], [0.6, 1], { ...clamp, easing: Easing.out(Easing.back(1.7)) })})`,
   });
-  const dl = inst(8, 2);
+  const dl = inst(12, 2);
   const pulse = t > dl + 0.6 ? 1 + 0.035 * Math.sin((t - dl - 0.6) * 7) : 1;
   return (
     <AbsoluteFill style={{ background: FLAMME, alignItems: "center", paddingTop: 300 }}>
@@ -409,7 +504,7 @@ const Appel: React.FC = () => {
       >
         C'est gratuit
       </div>
-      <div style={{ ...pop(inst(8, 1)), marginTop: 44, color: "#fff", fontWeight: 800, fontSize: 54 }}>
+      <div style={{ ...pop(inst(12, 1)), marginTop: 44, color: "#fff", fontWeight: 800, fontSize: 54 }}>
         Kinshasa · Brazzaville
       </div>
       <div style={{ ...pop(dl), marginTop: 46 }}>
@@ -453,7 +548,21 @@ const SousTitres: React.FC = () => {
   );
 };
 
-const SCENES = [Accroche, Marque, Filtres, Decouvrir, Intention, Badge, Discuter, Prive, Appel];
+const SCENES = [
+  Accroche,
+  Marque,
+  Filtres,
+  Decouvrir,
+  Historique,
+  Intention,
+  Badge,
+  Ecrire,
+  Activite,
+  Discuter,
+  Soiree,
+  Prive,
+  Appel,
+];
 
 export const PubExplicative: React.FC<{ son: string }> = ({ son }) => {
   const { fps } = useVideoConfig();
