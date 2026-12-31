@@ -61,10 +61,11 @@ const FOCUS_REFRESH_MIN_MS = 30 * 1000;
 
 // Paquet de cartes gardé sur le téléphone (02/12/2026) : à l'ouverture, les
 // cartes du dernier passage s'affichent tout de suite, le serveur met le
-// paquet à jour ensuite, sans écran d'attente. Au-delà de 12 heures, le paquet
-// gardé est jugé trop ancien et on attend le serveur.
+// paquet à jour ensuite, sans écran d'attente. Au-delà de 3 jours, le paquet
+// gardé est jugé trop ancien et on attend le serveur (12 heures jusqu'au
+// 31/12/2026 : qui ouvre l'app une fois par jour attendait à chaque fois).
 const FEED_CACHE_KEY = 'feed:rencontres';
-const FEED_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+const FEED_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 type CachedFeed = { at: number; profiles: FeedProfile[] };
 
 // Profils likés ou passés récemment, gardés eux aussi sur le téléphone
