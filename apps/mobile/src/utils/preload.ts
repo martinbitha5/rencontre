@@ -14,12 +14,26 @@ import { isSavingData } from '@/utils/dataSaver';
 // déjà en cache.
 const SAVER_MAX = 8;
 
+// Déjà demandées depuis l'ouverture : on ne les relit pas à chaque carte
+// balayée. Un échec les retire, pour réessayer la fois suivante.
+const requested = new Set<string>();
+
 export function prefetchPhotos(
   paths: (string | null | undefined)[],
   variant: 'thumb' | 'full' = 'thumb',
+  saverMax = SAVER_MAX,
 ): void {
   let list = [...new Set(paths.filter((p): p is string => !!p))];
-  if (isSavingData()) list = list.slice(0, SAVER_MAX);
-  const urls = list.map((p) => photoUrl(p, variant));
-  if (urls.length) Image.prefetch(urls).catch(() => {});
+  if (isSavingData()) list = list.slice(0, saverMax);
+  const urls = list.map((p) => photoUrl(p, variant)).filter((u) => !requested.has(u));
+  if (!urls.length) return;
+  for (const u of urls) requested.add(u);
+  const retryLater = () => {
+    for (const u of urls) requested.delete(u);
+  };
+  Image.prefetch(urls)
+    .then((ok) => {
+      if (!ok) retryLater();
+    })
+    .catch(retryLater);
 }

@@ -77,9 +77,10 @@ const SWIPED_CACHE_KEY = 'feed:rencontres:swiped';
 const SWIPED_CACHE_MAX = 300;
 type SwipedEntry = { id: string; at: number };
 
-// Photos des premières cartes téléchargées d'avance : la carte suivante
-// s'affiche déjà complète quand on balaie.
-const PREFETCH_CARDS = 5;
+// Miniatures des cartes téléchargées d'avance (une trentaine de Ko chacune) :
+// aucune carte n'arrive vide. Les grandes photos se chargent dans SwipeDeck,
+// celle qu'on regarde d'abord.
+const PREFETCH_CARDS = 20;
 
 // Objectif du jour affiché à l'arrivée sur Rencontres, une fois par jour.
 const SWIPE_GOAL = 20;
@@ -345,7 +346,7 @@ export default function Discover() {
   }, [fetchFeed, syncEvent, eventId]);
 
   // Le paquet du fil Rencontres (hors soirée) est gardé à chaque changement,
-  // et les photos des prochaines cartes partent d'avance.
+  // et les miniatures des prochaines cartes partent d'avance.
   useEffect(() => {
     if (eventId) return;
     // Paquet vide aussi écrit : sinon le dernier profil balayé restait gardé.
@@ -355,8 +356,9 @@ export default function Discover() {
       cacheSet(FEED_CACHE_KEY, { at: Date.now(), profiles: profiles.slice(0, 20) });
     }
     prefetchPhotos(
-      profiles.slice(0, PREFETCH_CARDS).flatMap((p) => (p.photos ?? []).map((ph) => ph.path)),
-      'full',
+      profiles.slice(0, PREFETCH_CARDS).map((p) => p.photos?.[0]?.path),
+      'thumb',
+      PREFETCH_CARDS,
     );
   }, [profiles, eventId, loading]);
 

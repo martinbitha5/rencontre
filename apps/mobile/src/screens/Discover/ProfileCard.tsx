@@ -1,11 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import RNMaskedView from '@react-native-masked-view/masked-view';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
-import { photoUrl } from '@/services/api';
+import { FullPhoto, Photo } from '@/components/Photo';
 import { VerifiedBadgeButton } from '@/components/ui';
 import {
   EDUCATION_OPTIONS,
@@ -54,6 +53,8 @@ export function ProfileCard({
   pageWidth = 0,
   topInset = 0,
   bottomInset = 0,
+  full = true,
+  onPhotoReady,
 }: {
   profile: FeedProfile;
   // Ouvre la vue profil complète (photos, bio, infos) avant de liker.
@@ -71,6 +72,10 @@ export function ProfileCard({
   // photo, et en bas par les boutons (et la barre d'onglets sur iOS).
   topInset?: number;
   bottomInset?: number;
+  // Cartes en attente : l'aperçu seul tant que la carte regardée n'a pas
+  // fini de charger sa grande photo.
+  full?: boolean;
+  onPhotoReady?: () => void;
 }) {
   const [cardH, setCardH] = useState(0);
   // Hauteur du bloc d'infos (badges, prénom, facette) : le flou et le voile
@@ -110,14 +115,20 @@ export function ProfileCard({
   const fadeTop = frameH > 0 ? Math.min(TOP_FADE / frameH, 0.05) : 0;
 
   const sharpPhoto = carousel ? (
-    <PhotoStrip photos={photos} pos={photoPos!} width={pageWidth} index={photoIndex} />
+    <PhotoStrip
+      photos={photos}
+      pos={photoPos!}
+      width={pageWidth}
+      index={photoIndex}
+      onPhotoReady={onPhotoReady}
+    />
   ) : current ? (
-    <Image
-      source={{ uri: photoUrl(current.path) }}
+    <FullPhoto
+      path={current.path}
       style={styles.photo}
-      contentFit="cover"
       contentPosition="top"
-      transition={150}
+      full={full}
+      onReady={onPhotoReady}
     />
   ) : (
     <View style={[styles.photo, styles.noPhoto]}>
@@ -444,8 +455,8 @@ function blurredPhoto(
   return carousel && pos ? (
     <PhotoStrip photos={photos} pos={pos} width={width} index={index} blur />
   ) : (
-    <Image
-      source={{ uri: photoUrl(path) }}
+    <Photo
+      path={path}
       style={styles.photo}
       contentFit="cover"
       contentPosition="top"
@@ -463,33 +474,52 @@ function PhotoStrip({
   width,
   index,
   blur,
+  onPhotoReady,
 }: {
   photos: { id: string; path: string }[];
   pos: SharedValue<number>;
   width: number;
   index: number;
   blur?: boolean;
+  onPhotoReady?: () => void;
 }) {
   const stripStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -pos.value * width }],
   }));
-  // Économie de données : on ne télécharge que la photo affichée et la
+  // Économie de données : on ne télécharge que la photo affichée, puis la
   // suivante, prête pour le glissement. Les précédentes restent montées :
-  // elles sont déjà en cache.
+  // elles sont déjà en cache. La grande version de la suivante attend que
+  // celle qu'on regarde soit arrivée : elle a tout le réseau pour elle.
+  const [ready, setReady] = useState<Record<string, true>>({});
+  const currentReady = !!ready[photos[index]?.id ?? ''];
   const reach = index + 1;
   return (
     <Animated.View style={[styles.strip, { width: width * photos.length }, stripStyle]}>
       {photos.map((p, i) =>
         i <= reach ? (
-          <Image
-            key={p.id}
-            source={{ uri: photoUrl(p.path) }}
-            style={{ width, height: '100%' }}
-            contentFit="cover"
-            contentPosition="top"
-            transition={blur ? 0 : 150}
-            blurRadius={blur ? FROST_BLUR : undefined}
-          />
+          blur ? (
+            <Photo
+              key={p.id}
+              path={p.path}
+              style={{ width, height: '100%' }}
+              contentFit="cover"
+              contentPosition="top"
+              blurRadius={FROST_BLUR}
+            />
+          ) : (
+            <FullPhoto
+              key={p.id}
+              path={p.path}
+              style={{ width, height: '100%' }}
+              contentPosition="top"
+              full={i <= index || currentReady}
+              priority={i === index ? 'high' : 'normal'}
+              onReady={() => {
+                setReady((m) => (m[p.id] ? m : { ...m, [p.id]: true }));
+                if (i === index) onPhotoReady?.();
+              }}
+            />
+          )
         ) : (
           <View key={p.id} style={{ width, height: '100%' }} />
         ),
@@ -509,7 +539,10 @@ const PHOTO_GAP_SHARE = 0.55;
 const TOP_FADE = 10;
 // Le voile sombre démarre un peu au-dessus du bloc d'infos.
 const SCRIM_ABOVE_TEXT = 70;
-const FROST_BLUR = 30;
+// Le flou part de la miniature (31/12/2026) : bien plus légère, elle ne
+// retarde pas la photo nette. Rayon réduit d'autant, 400 pixels au lieu de
+// 1440, pour garder le même rendu.
+const FROST_BLUR = 8;
 // Débord des copies floutées du fond, coupé par leur boîte.
 const BLUR_PAD = 24;
 

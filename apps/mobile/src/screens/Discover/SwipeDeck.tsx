@@ -18,9 +18,8 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { Image } from 'expo-image';
-import { photoUrl } from '@/services/api';
 import { isSavingData } from '@/utils/dataSaver';
+import { prefetchPhotos } from '@/utils/preload';
 import { haptic } from '@/utils/haptics';
 import { onLight, radius } from '@/theme';
 import type { FeedProfile } from '@/types';
@@ -100,24 +99,27 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
   const third = profiles[2];
   const photoCount = top?.photos?.length ?? 0;
 
-  // Préchargement des cartes qui attendent leur tour : quand la carte du
-  // dessus part, la suivante arrive déjà habillée, jamais grise.
-  //   - en Wi-Fi : la première photo des trois cartes suivantes, plus la
-  //     deuxième de la carte suivante (prête pour le premier glissement) ;
-  //   - en économie de données : seulement la première photo de la carte
-  //     suivante. Les autres se chargent quand on les regarde.
-  // Avant, toutes les photos de la carte suivante partaient d'avance, même
-  // pour un profil qu'on passe en une seconde.
+  // Préchargement des cartes qui attendent leur tour, une fois que la grande
+  // photo regardée est arrivée : elle passe avant tout le reste.
+  //   - la carte suivante charge sa première grande photo (elle est montée
+  //     derrière), prête quand la carte du dessus part ;
+  //   - en Wi-Fi, s'y ajoutent sa deuxième photo et la première des deux
+  //     cartes d'après ;
+  //   - en économie de données, rien de plus : les autres cartes n'ont que
+  //     leur miniature, et leurs photos se chargent quand on les regarde.
+  const [readyFor, setReadyFor] = useState<string | null>(null);
+  const topReady = !!top && (readyFor === top.user_id || photoCount === 0);
   useEffect(() => {
-    const saving = isSavingData();
-    const upcoming = profiles.slice(1, saving ? 2 : 4);
-    for (const p of upcoming) {
-      const first = p.photos?.[0];
-      if (first) Image.prefetch(photoUrl(first.path)).catch(() => {});
-    }
-    const second = next?.photos?.[1];
-    if (!saving && second) Image.prefetch(photoUrl(second.path)).catch(() => {});
-  }, [profiles, next]);
+    if (!topReady || isSavingData()) return;
+    prefetchPhotos(
+      [
+        next?.photos?.[0]?.path,
+        next?.photos?.[1]?.path,
+        ...profiles.slice(2, 4).map((p) => p.photos?.[0]?.path),
+      ],
+      'full',
+    );
+  }, [profiles, next, topReady]);
 
   // La photo affichée appartient au paquet, pas à la carte : c'est ici que le
   // geste est capté. Elle repart à la première dès que la carte du dessus
@@ -306,12 +308,12 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
     >
       {third && (
         <Animated.View style={[styles.cardWrapper, thirdStyle]} pointerEvents="none">
-          <ProfileCard profile={third} topInset={topInset} bottomInset={bottomInset} />
+          <ProfileCard profile={third} topInset={topInset} bottomInset={bottomInset} full={false} />
         </Animated.View>
       )}
       {next && (
         <Animated.View style={[styles.cardWrapper, nextStyle]} pointerEvents="none">
-          <ProfileCard profile={next} topInset={topInset} bottomInset={bottomInset} />
+          <ProfileCard profile={next} topInset={topInset} bottomInset={bottomInset} full={topReady} />
         </Animated.View>
       )}
       <GestureDetector gesture={photoGesture}>
@@ -326,6 +328,7 @@ export const SwipeDeck = forwardRef<SwipeDeckHandle, SwipeDeckProps>(function Sw
             pageWidth={cardWidth}
             topInset={topInset}
             bottomInset={bottomInset}
+            onPhotoReady={() => setReadyFor(top.user_id)}
           />
           <Animated.View
             pointerEvents="none"

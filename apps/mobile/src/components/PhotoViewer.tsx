@@ -48,11 +48,15 @@ const DISMISS_VELOCITY = 900;
 // - Un toucher simple masque ou montre le compteur et les vignettes.
 export function PhotoViewer({
   uris,
+  previews,
   index = 0,
   onClose,
   onIndexChange,
 }: {
   uris: string[] | null;
+  // Miniatures, dans le même ordre : montrées en attendant la grande photo
+  // et dans la rangée du bas.
+  previews?: string[];
   index?: number;
   onClose: () => void;
   // Prévenu à chaque photo affichée : l'écran d'origine peut reprendre là.
@@ -62,7 +66,13 @@ export function PhotoViewer({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {visible && (
-        <Gallery uris={uris!} start={index} onClose={onClose} onIndexChange={onIndexChange} />
+        <Gallery
+          uris={uris!}
+          previews={previews}
+          start={index}
+          onClose={onClose}
+          onIndexChange={onIndexChange}
+        />
       )}
     </Modal>
   );
@@ -70,11 +80,13 @@ export function PhotoViewer({
 
 function Gallery({
   uris,
+  previews,
   start,
   onClose,
   onIndexChange,
 }: {
   uris: string[];
+  previews?: string[];
   start: number;
   onClose: () => void;
   onIndexChange?: (index: number) => void;
@@ -150,6 +162,7 @@ function Gallery({
         renderItem={({ item, index: i }) => (
           <ZoomablePage
             uri={item}
+            preview={previews?.[i]}
             width={width}
             height={height}
             active={i === current}
@@ -209,7 +222,7 @@ function Gallery({
                 style={[styles.thumb, i === current && styles.thumbOn]}
                 accessibilityLabel={`Photo ${i + 1}`}
               >
-                <Image source={{ uri: item }} style={styles.thumbImg} contentFit="cover" />
+                <Image source={{ uri: previews?.[i] ?? item }} style={styles.thumbImg} contentFit="cover" />
               </Pressable>
             )}
           />
@@ -241,6 +254,7 @@ function Gallery({
 //     sinon expo-image la réduit à la taille de l'écran et le zoom est flou.
 function ZoomablePage({
   uri,
+  preview,
   width,
   height,
   active,
@@ -250,6 +264,8 @@ function ZoomablePage({
   onDismiss,
 }: {
   uri: string;
+  // Miniature montrée dessous en attendant la grande photo.
+  preview?: string;
   width: number;
   height: number;
   active: boolean;
@@ -564,11 +580,15 @@ function ZoomablePage({
     <GestureDetector gesture={gesture}>
       <View style={{ width, height }} collapsable={false}>
         <Animated.View style={[styles.page, style]}>
+          {preview && (
+            <Image source={{ uri: preview }} style={StyleSheet.absoluteFill} contentFit="contain" />
+          )}
           <Image
             source={{ uri }}
             style={styles.image}
             contentFit="contain"
-            transition={160}
+            transition={{ duration: 160, skipOnCacheHit: 'all' }}
+            priority="high"
             allowDownscaling={false}
             onLoad={(e) => {
               imgW.set(e.source.width);

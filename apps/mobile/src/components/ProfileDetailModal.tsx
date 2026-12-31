@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { useRouter } from '@/hooks/useRouter';
 import React, { useEffect, useState } from 'react';
 import {
@@ -29,6 +28,8 @@ import {
 import { COIN_COLOR, COIN_ON_GOLD } from '@/config/economy';
 import { CoinIcon } from '@/components/coins';
 import { PressableScale } from '@/components/motion';
+import { FullPhoto } from '@/components/Photo';
+import { prefetchPhotos } from '@/utils/preload';
 import { PAYMENTS_ENABLED } from '@/config/features';
 import { COUNTRIES, useCountryOfCity } from '@/utils/countries';
 import { VerifiedBadge } from '@/components/ui';
@@ -438,11 +439,11 @@ export function ProfileDetailModal({
                     accessibilityLabel={`Photo ${shownIndex + 1} sur ${Math.max(photos.length, 1)} de ${profile.display_name}`}
                   >
                     {cover ? (
-                      <Image
-                        source={{ uri: photoUrl(cover.path) }}
+                      <FullPhoto
+                        path={cover.path}
                         style={StyleSheet.absoluteFill}
-                        contentFit="cover"
-                        transition={120}
+                        // La photo suivante part quand celle-ci est arrivée.
+                        onReady={() => prefetchPhotos([photos[shownIndex + 1]?.path], 'full')}
                       />
                     ) : (
                       <View style={[StyleSheet.absoluteFill, styles.noPhoto]}>
@@ -712,6 +713,7 @@ export function ProfileDetailModal({
             {/* Galerie plein écran : défilement, zoom, glisser pour fermer */}
             <PhotoViewer
               uris={viewerIndex === null ? null : photos.map((p) => photoUrl(p.path))}
+              previews={photos.map((p) => photoUrl(p.path, 'thumb'))}
               index={viewerIndex ?? 0}
               // La fiche reprend sur la dernière photo regardée.
               onIndexChange={setPhotoIndex}
