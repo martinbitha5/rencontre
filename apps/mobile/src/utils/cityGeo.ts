@@ -96,14 +96,25 @@ export function citiesInReach(cities: City[], lat: number, lng: number): City[] 
 }
 
 // Résultat de la vérification de position à l'inscription. Elle est
-// OBLIGATOIRE : sans position valide, l'étape de la ville ne se passe pas.
+// obligatoire pour qui peut la donner, mais un téléphone incapable de se situer
+// ne bloque personne (voir unlocated).
 //   ok            : villes autorisées autour de la position, la plus proche en tête
 //   denied        : permission refusée, on peut redemander
 //   blocked       : permission refusée définitivement, il faut passer par les réglages
-//   unavailable   : GPS éteint, délai dépassé, pays introuvable : réessayer
+//   unavailable   : localisation du téléphone éteinte, à activer
+//   unlocated     : localisation activée et autorisée, mais le téléphone ne se
+//                   situe pas (sans carte SIM, en intérieur, petit appareil,
+//                   partage de connexion) : la ville choisie est acceptée
 //   wrong_country : le téléphone est dans l'autre pays que celui choisi
 //   outside       : le téléphone n'est ni en RDC ni au Congo-Brazzaville
-export type PlaceStatus = 'ok' | 'denied' | 'blocked' | 'unavailable' | 'wrong_country' | 'outside';
+export type PlaceStatus =
+  | 'ok'
+  | 'denied'
+  | 'blocked'
+  | 'unavailable'
+  | 'unlocated'
+  | 'wrong_country'
+  | 'outside';
 
 export interface DetectedPlace {
   status: PlaceStatus;
@@ -134,8 +145,9 @@ export async function detectCity(cities: City[], quiet = false): Promise<Detecte
     if (perm.status !== 'granted') return place(perm.canAskAgain ? 'denied' : 'blocked');
 
     // Position : d'abord la dernière connue du téléphone (immédiate, suffit
-    // pour une ville), sinon une lecture fraîche. La précise et l'approximative
-    // partent ensemble, la première qui répond sert.
+    // pour une ville), sinon une lecture fraîche. Réseau, basse consommation et
+    // GPS partent ensemble, la première réponse sert : sans carte SIM ni Wi-Fi
+    // connu de Google, seul le GPS peut répondre.
     type Position = Awaited<ReturnType<typeof Location.getCurrentPositionAsync>>;
     const timeout = <T,>(ms: number) => new Promise<T | null>((r) => setTimeout(() => r(null), ms));
     let pos = await Promise.race([
@@ -147,16 +159,36 @@ export async function detectCity(cities: City[], quiet = false): Promise<Detecte
         Location.getCurrentPositionAsync({ accuracy, mayShowUserSettingsDialog: dialog }).catch(
           () => null,
         );
-      const first = read(Location.Accuracy.Balanced, !quiet);
-      const second = read(Location.Accuracy.Lowest, false);
+      const reads = [
+        read(Location.Accuracy.Balanced, !quiet),
+        read(Location.Accuracy.Lowest, false),
+        read(Location.Accuracy.High, false),
+      ];
       pos = await Promise.race([
-        first.then((p) => p ?? second),
-        second.then((p) => p ?? first),
+        // La première lecture qui aboutit ; null seulement si toutes échouent.
+        new Promise<Position | null>((resolve) => {
+          reads.forEach((r) => void r.then((p) => p && resolve(p)));
+          void Promise.all(reads).then(() => resolve(null));
+        }),
         timeout<Position>(10000),
       ]);
     }
-    if (!pos) return place('unavailable');
-    const { latitude, longitude } = pos.coords;
+    if (!pos) {
+      const on = await Location.hasServicesEnabledAsync().catch(() => true);
+      return place(on ? 'unlocated' : 'unavailable');
+    }
+    const { latitude, longitude, accuracy } = pos.coords;
+
+    // Position floue (approximative) près d'une frontière : à Kinshasa, Goma ou
+    // Bukavu, elle peut tomber de l'autre côté. On croit alors le pays choisi
+    // si l'une de ses villes est toute proche.
+    if ((accuracy ?? 0) >= VAGUE_M) {
+      const near = citiesInReach(cities, latitude, longitude);
+      const at = near[0] && CITY_COORDS[near[0].name];
+      if (at && distanceKm(latitude, longitude, at.lat, at.lng) <= VAGUE_NEAR_KM) {
+        return { status: 'ok', allowed: near, country: near[0].country };
+      }
+    }
 
     // Pays : le géocodage du système d'abord. Il échoue parfois (Android sans
     // services Google, émulateur, réseau faible) : on déduit alors le pays de
@@ -176,12 +208,18 @@ export async function detectCity(cities: City[], quiet = false): Promise<Detecte
     const chosen = cities[0]?.country ?? null;
     if (chosen && country !== chosen) return place('wrong_country', country);
     const allowed = citiesInReach(cities, latitude, longitude);
-    if (!allowed.length) return place('unavailable', country);
+    if (!allowed.length) return place('unlocated', country);
     return { status: 'ok', allowed, country };
   } catch {
-    return place('unavailable');
+    // Panne du service de position : ce n'est pas la faute de la personne.
+    return place('unlocated');
   }
 }
+
+// À partir de cette imprécision (mètres), le côté de la frontière n'est plus
+// sûr ; en deçà de cette distance (km), la ville choisie reste plausible.
+const VAGUE_M = 1000;
+const VAGUE_NEAR_KM = 25;
 
 // Villes du Congo-Brazzaville parmi les coordonnées embarquées ; toutes les
 // autres sont en RDC.

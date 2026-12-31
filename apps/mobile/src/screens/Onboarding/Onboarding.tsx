@@ -77,6 +77,7 @@ import {
 function placeMessage(place: DetectedPlace, chosen: CountryCode | null): string | null {
   switch (place.status) {
     case 'ok':
+    case 'unlocated':
       return null;
     case 'denied':
       return 'Pour te présenter des personnes près de chez toi, Zola doit savoir dans quelle ville tu es. Autorise la localisation pour continuer.';
@@ -587,7 +588,8 @@ export default function Onboarding() {
 
 
   // La ville où se trouve vraiment le téléphone : la plus proche de la
-  // position, dans le pays choisi. Seule celle-là est acceptée.
+  // position, dans le pays choisi. Seule celle-là est acceptée. Un téléphone qui
+  // n'arrive pas à se situer (unlocated) laisse passer la ville choisie.
   const positionCity = place?.status === 'ok' ? place.allowed[0] : null;
   const chosenCity = cities.find((c) => c.id === cityId) ?? null;
   // En développement (simulateur, émulateur, téléphone de test hors des deux
@@ -595,7 +597,7 @@ export default function Onboarding() {
   // jamais dans l'app publiée.
   const devBypass = __DEV__ && !!place && place.status !== 'ok';
   const cityMatches = (p: DetectedPlace, id: number | null): boolean =>
-    id != null && (p.status === 'ok' ? p.allowed[0]?.id === id : __DEV__);
+    id != null && (p.status === 'ok' ? p.allowed[0]?.id === id : p.status === 'unlocated' || __DEV__);
   const cityAllowed = !!place && cityMatches(place, cityId);
   // Dernières valeurs, lues après l'attente de la position (voir next).
   const latest = useRef({ step, cityId, country });
@@ -1046,7 +1048,7 @@ export default function Onboarding() {
 
                   {/* La position se vérifie en silence. On ne dit quelque chose
                       que si elle empêche de continuer. */}
-                  {!!place && place.status !== 'ok' && (
+                  {!!place && place.status !== 'ok' && place.status !== 'unlocated' && (
                     <>
                       <Text style={styles.note}>{placeMessage(place, country)}</Text>
                       {place.status === 'wrong_country' && place.country ? (
