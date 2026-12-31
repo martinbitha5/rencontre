@@ -211,6 +211,8 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 | Realtime `messages` + `matches` | WS | Nouveaux messages / nouveaux matchs en direct |
 | `functions/v1/revenuecat-webhook` | Edge Fn | RevenueCat → met à jour `entitlements` (plus tard) |
 
+**Retour de Google / Apple dans l'app (31/12/2026).** La page Google s'ouvre dans un onglet du navigateur et revient par `zola://auth-callback`. Ce lien n'est pas un écran : `app/+native-intent.tsx` empêche la navigation de bouger et `providers/auth` (`finishOAuth`) ouvre la session sous un voile. Il est accepté quel que soit le moment où il arrive (avant ou après le retour au premier plan, ou dans une app qu'Android a relancée), mais seulement si ce téléphone l'a demandé depuis moins de 15 minutes (`utils/oauthReturn.ts`). Un profil illisible à cause du réseau ne mène plus à l'inscription.
+
 ### Appels audio et vidéo : retirés le 21/12/2026
 
 Les appels Agora (migrations 110, 111 et 114, 16 au 17/12/2026) ont été

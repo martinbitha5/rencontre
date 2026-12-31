@@ -88,7 +88,7 @@ function LockGate({ children }: { children: React.ReactNode }) {
 }
 
 function Gate({ children }: { children: React.ReactNode }) {
-  const { session, profile, loading, syncing, signingOut } = useAuth();
+  const { session, profile, loading, syncing, signingOut, signingIn } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const firstRoute = useRef(true);
@@ -97,6 +97,8 @@ function Gate({ children }: { children: React.ReactNode }) {
     // `syncing` : session connue mais profil pas encore chargé. Naviguer ici
     // ferait passer un compte déjà onboardé par l'écran d'onboarding.
     if (loading || syncing) return;
+    // Profil pas encore lu : on ne sait pas si le compte est neuf ou complet.
+    if (session && !profile) return;
     const inAuthGroup = segments[0] === '(auth)';
     const inOnboarding = segments[0] === 'onboarding';
     const inAway = segments[0] === 'account-away';
@@ -161,8 +163,9 @@ function Gate({ children }: { children: React.ReactNode }) {
       {children}
       {/* Déconnexion : le voile de la marque couvre l'écran dès l'appui,
           pendant que la session se ferme et que l'accueil se monte dessous,
-          puis s'efface en fondu (thread UI). */}
-      {signingOut && (
+          puis s'efface en fondu (thread UI). Même voile au retour de
+          Google ou Apple, jusqu'au bon écran. */}
+      {(signingOut || signingIn) && (
         <Reanimated.View
           entering={FadeIn.duration(120)}
           exiting={FadeOut.duration(220)}

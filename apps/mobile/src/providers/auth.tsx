@@ -14,8 +14,17 @@ import * as Device from 'expo-device';
 import { AppState, Platform } from 'react-native';
 import { track } from '@/services/analytics';
 import { supabase } from '@/services/supabase';
+import { showToast } from '@/components/TopToast';
 import type { Profile } from '@/types';
 import { cacheGet, cacheSet } from '@/utils/cache';
+import {
+  clearOAuthPending,
+  isOAuthPending,
+  isOAuthReturn,
+  markOAuthPending,
+  oauthRedirect,
+  parseReturnParams,
+} from '@/utils/oauthReturn';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -57,33 +66,39 @@ interface AuthState {
   // Déconnexion en cours : un voile s'affiche dès l'appui (RootLayout), la
   // personne voit tout de suite que son geste a été pris en compte.
   signingOut: boolean;
+  // Retour de Google ou Apple en cours de traitement : même voile, jusqu'à ce
+  // que l'app soit sur le bon écran.
+  signingIn: boolean;
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
-const redirectTo = Linking.createURL('/auth-callback');
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+// Android : délai laissé au lien de retour quand l'app est revenue au premier
+// plan sans lui. Passé ce délai, c'est bien que l'onglet a été fermé.
+const LATE_RETURN_MS = 2500;
+const RETURN_TIMEOUT_MS = 30000;
+
+// Ouvre la session portée par le lien de retour. Au retour du navigateur, le
+// réseau du téléphone met parfois un instant à repartir : on réessaie au lieu
+// de renvoyer la personne appuyer de nouveau sur Google.
 async function createSessionFromUrl(url: string): Promise<void> {
-  const params = parseParams(url);
-  if (params['error_description']) throw new Error(params['error_description']);
+  const params = parseReturnParams(url);
   const accessToken = params['access_token'];
   const refreshToken = params['refresh_token'];
-  if (!accessToken || !refreshToken) return;
-  const { error } = await supabase.auth.setSession({
-    access_token: accessToken,
-    refresh_token: refreshToken,
-  });
-  if (error) throw error;
-}
-
-function parseParams(url: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const fragment = url.split('#')[1] ?? url.split('?')[1] ?? '';
-  for (const pair of fragment.split('&')) {
-    const [k, v] = pair.split('=');
-    if (k && v) out[decodeURIComponent(k)] = decodeURIComponent(v);
+  if (!accessToken || !refreshToken) {
+    throw new Error(params['error'] ?? params['error_description'] ?? 'missing_tokens');
   }
-  return out;
+  for (const pause of [700, 1500, 3000, 0]) {
+    const { error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (!error) return;
+    if (!pause || !isAuthRetryableFetchError(error)) throw error;
+    await wait(pause);
+  }
 }
 
 // Supabase renvoie ses erreurs en anglais technique ("Invalid login
@@ -226,8 +241,80 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return data as Profile;
   }, []);
 
+  // Traite un lien de retour Google ou Apple, une seule fois même s'il est
+  // reçu par deux chemins (le navigateur intégré et le système). Renvoie le
+  // message d'erreur à afficher, ou null.
+  const [signingIn, setSigningIn] = useState(false);
+  const oauthReturn = useRef<{ url: string; result: Promise<string | null> } | null>(null);
+  const finishOAuth = useCallback((url: string): Promise<string | null> => {
+    if (oauthReturn.current?.url === url) return oauthReturn.current.result;
+    const run = async () => {
+      if (sessionRef.current || !(await isOAuthPending())) return null;
+      setSigningIn(true);
+      try {
+        // Rend la main une fois la session ouverte ET le profil lu.
+        // Durée bornée : un réseau muet ne laisse pas le voile affiché.
+        await Promise.race([
+          createSessionFromUrl(url),
+          wait(RETURN_TIMEOUT_MS).then(() => {
+            throw new Error('timeout');
+          }),
+        ]);
+        const { data } = await supabase.auth.getSession();
+        const provider = data.session?.user.app_metadata.provider;
+        track('auth_oauth_completed', { provider: provider === 'apple' ? 'apple' : 'google' });
+        return null;
+      } catch (e) {
+        if (/access_denied/.test((e as Error).message)) return 'Connexion annulée';
+        return 'La connexion n’a pas abouti. Vérifie ton réseau et réessaie.';
+      } finally {
+        await clearOAuthPending();
+        // Le temps que la navigation se place sous le voile.
+        setTimeout(() => setSigningIn(false), 350);
+      }
+    };
+    const result = run();
+    oauthReturn.current = { url, result };
+    return result;
+  }, []);
+
+  // Lien de retour reçu app ouverte, à n'importe quel moment : pendant que
+  // signInWithOAuth l'attend, ou bien après (la personne est passée par une
+  // autre app pour valider, par exemple).
+  const awaitingReturn = useRef<((url: string) => void) | null>(null);
   useEffect(() => {
-    startupSession().then(async ({ session: s, offline }) => {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      if (!isOAuthReturn(url)) return;
+      if (awaitingReturn.current) {
+        awaitingReturn.current(url);
+        return;
+      }
+      finishOAuth(url).then((err) => {
+        if (err) showToast({ tone: 'error', text: err });
+      });
+    });
+    return () => sub.remove();
+  }, [finishOAuth]);
+
+  useEffect(() => {
+    // Android a fermé l'app pendant la page Google, puis l'a relancée avec le
+    // lien de retour : on finit la connexion avant de choisir l'écran.
+    const resumeOAuth = async (): Promise<boolean> => {
+      if (!(await isOAuthPending())) return false;
+      const url = await Linking.getInitialURL().catch(() => null);
+      if (!isOAuthReturn(url)) return false;
+      const err = await finishOAuth(url);
+      if (err) showToast({ tone: 'error', text: err });
+      return !err && !!(await supabase.auth.getSession()).data.session;
+    };
+
+    resumeOAuth().then(async (resumed) => {
+      // Session et profil déjà posés par onAuthStateChange.
+      if (resumed) {
+        setLoading(false);
+        return;
+      }
+      const { session: s, offline } = await startupSession();
       if (s) {
         const cached = await cacheGet<Profile>(profileKey(s.user.id));
         if (cached?.is_onboarded) {
@@ -282,13 +369,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(s);
       setSyncing(!!s);
       try {
-        await loadProfile(s);
+        if ((await loadProfile(s)) || !s) return;
+        // Profil illisible malgré les nouvelles tentatives (réseau) : ni un
+        // compte neuf, ni une déconnexion. On prend la copie du téléphone ;
+        // sans copie, on reste sur la connexion. Avant, l'app montrait
+        // l'inscription à un compte déjà complet.
+        const known = await cacheGet<Profile>(profileKey(s.user.id));
+        if (known) {
+          setProfile(known);
+          return;
+        }
+        // Session refusée par le serveur : loadProfile a déjà déconnecté.
+        if (!(await storedSession())) return;
+        setSession(null);
+        showToast({
+          tone: 'error',
+          text: 'Connexion trop faible pour ouvrir ton compte. Réessaie dans un instant.',
+        });
       } finally {
         setSyncing(false);
       }
     });
     return () => sub.subscription.unsubscribe();
-  }, [loadProfile]);
+  }, [loadProfile, finishOAuth]);
 
   // Retour au premier plan après plus d'une minute : le profil servi peut
   // dater (vérification passée entre-temps, photo retirée...), on le relit.
@@ -367,23 +470,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signInWithOAuth = useCallback(async (provider: 'google' | 'apple') => {
+    const returned = new Promise<string>((resolve) => {
+      awaitingReturn.current = resolve;
+    });
     try {
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
-        options: { redirectTo, skipBrowserRedirect: true },
+        options: { redirectTo: oauthRedirect, skipBrowserRedirect: true },
       });
       if (error) return friendlyAuthError(error);
-      const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-      if (res.type === 'success') {
-        await createSessionFromUrl(res.url);
-        track('auth_oauth_completed', { provider });
-        return null;
+      await markOAuthPending();
+      const res = await WebBrowser.openAuthSessionAsync(data.url, oauthRedirect);
+      let url = res.type === 'success' ? res.url : null;
+      if (!url && Platform.OS === 'android') {
+        // expo-web-browser conclut « fermé » dès que l'app repasse au premier
+        // plan, souvent juste AVANT que le lien de retour n'arrive. C'est ce
+        // qui obligeait à appuyer une seconde fois sur Google.
+        url = await Promise.race([returned, wait(LATE_RETURN_MS).then(() => null)]);
       }
-      return 'Connexion annulée';
+      // Sur Android la trace reste : le lien peut encore arriver plus tard.
+      if (!url) {
+        if (Platform.OS !== 'android') await clearOAuthPending();
+        return 'Connexion annulée';
+      }
+      return await finishOAuth(url);
     } catch {
       return 'La connexion n’a pas abouti. Réessaie dans un instant.';
+    } finally {
+      awaitingReturn.current = null;
     }
-  }, []);
+  }, [finishOAuth]);
 
   const [signingOut, setSigningOut] = useState(false);
   const signOut = useCallback(async () => {
@@ -444,6 +560,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithOAuth,
         signOut,
         signingOut,
+        signingIn,
       }}
     >
       {children}
