@@ -31,7 +31,9 @@
   <a class="btn ghost" id="store" href="https://play.google.com/store/apps/details?id=com.zolardc.app">Installer Zola sur Android</a>
 </main>
 <script>
-  // Lien de partage d'un profil : /p/<identifiant> (voir .htaccess). Cette
+  // Lien de partage d'un profil : /p/<identifiant> (voir .htaccess). Zola
+  // installée, le téléphone ouvre l'app sans passer ici (.well-known) : cette
+  // page est le secours, app absente ou navigateur intégré. Cette
   // page ne lit et n'affiche rien sur la personne, elle ouvre seulement
   // l'application. Le jour où l'app iPhone sort, ajouter son lien ici
   // (src/lib/stores.js porte ceux du reste du site).
@@ -45,6 +47,10 @@
   } else if (/android/i.test(navigator.userAgent)) {
     // App absente : Android ouvre directement la fiche Google Play.
     open.href = 'intent://p/' + m[1] + '#Intent;scheme=zola;package=com.zolardc.app;S.browser_fallback_url=' + encodeURIComponent(STORE) + ';end';
+    // Tentative immédiate ; si le navigateur la refuse, le bouton reste.
+    window.addEventListener('load', function () {
+      setTimeout(function () { location.href = open.href; }, 300);
+    });
   } else {
     open.href = 'zola://p/' + m[1];
     if (/iphone|ipad/i.test(navigator.userAgent)) document.getElementById('store').style.display = 'none';

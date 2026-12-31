@@ -10,6 +10,7 @@
     "ios": {
       "bundleIdentifier": "com.zola.app",
       "supportsTablet": false,
+      "associatedDomains": ["applinks:zola-rdc.com"],
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Zola a besoin d'accéder à vos photos pour créer votre profil."
       },
@@ -26,6 +27,14 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "zola-rdc.com", "pathPrefix": "/p/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.RECORD_AUDIO",

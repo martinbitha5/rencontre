@@ -66,6 +66,12 @@ ErrorDocument 404 /404.html
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
+# Lien direct vers l'app iPhone : Apple exige du JSON, le fichier n'a pas
+# d'extension.
+<Files "apple-app-site-association">
+  ForceType application/json
+</Files>
+
 # Fichiers qui n'ont rien à faire en ligne s'ils sont déposés par erreur.
 <FilesMatch "^(\.env.*|\.gitignore|vercel\.json|middleware\.js)$">
   Require all denied

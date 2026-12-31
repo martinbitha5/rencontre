@@ -274,7 +274,13 @@ personne, et montré une seule fois (clé `zola:swipe-goal-day` dans
 AsyncStorage), seulement avec des cartes à l'écran et hors soirée.
 
 **Partage d'un profil (31/12/2026).** Le bas de la fiche profil porte
-« Partager … » : un lien `https://zola-rdc.com/p/<identifiant>`. La page
+« Partager … » : un lien `https://zola-rdc.com/p/<identifiant>`. Zola
+installée, il ouvre directement la fiche : `associatedDomains` et
+`intentFilters` dans `app.json`, vérifiés par le téléphone à l'installation
+grâce à `apps/web/public/.well-known/`. `assetlinks.json` porte l'empreinte de
+la clé d'envoi (Expo) ; il lui faut AUSSI celle de la clé de signature Google
+Play (Play Console), sans quoi l'app du Play Store n'est pas reconnue.
+`apple-app-site-association` reste à créer avec le Team ID Apple. Sinon, la page
 (`apps/web/public/p.html`, réécrite par `.htaccess`) n'affiche rien sur la
 personne, elle ouvre `zola://p/<identifiant>` (écran `SharedProfile`) ou
 Google Play. La fiche demande un compte et respecte blocages, pauses et mode

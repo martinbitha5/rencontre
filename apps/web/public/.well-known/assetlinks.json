@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.zolardc.app",
+      "sha256_cert_fingerprints": [
+        "48:0B:72:91:38:1F:41:8C:FB:6F:86:6C:F9:A7:6A:1F:6A:A8:B8:F9:43:42:5F:D2:B9:6A:1D:AE:F0:B6:38:2D"
+      ]
+    }
+  }
+]
