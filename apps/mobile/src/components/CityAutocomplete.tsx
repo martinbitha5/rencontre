@@ -130,11 +130,14 @@ export function CityAutocomplete({
           accessibilityRole="button"
           accessibilityLabel={value ? `${value.name}, ${cityLine(value)}. Changer de ville` : placeholder}
         >
-          <Ionicons
-            name={value ? (valueTone === 'warn' ? 'alert-circle' : 'location') : 'search'}
-            size={18}
-            color={valueTone === 'warn' ? colors.danger : value ? colors.accent : colors.textMuted}
-          />
+          {/* Pas d'icône devant une ville choisie : son nom suffit. */}
+          {(!value || valueTone === 'warn') && (
+            <Ionicons
+              name={value ? 'alert-circle' : 'search'}
+              size={18}
+              color={value ? colors.danger : colors.textMuted}
+            />
+          )}
           <View style={{ flex: 1 }}>
             <Text
               style={value ? styles.valueName : styles.placeholder}
@@ -213,9 +216,6 @@ export function CityAutocomplete({
               accessibilityRole="button"
               accessibilityLabel={`${c.name}, ${cityLine(c)}`}
             >
-              <View style={styles.sugIcon}>
-                <Ionicons name="location-outline" size={16} color={colors.accent} />
-              </View>
               <View style={{ flex: 1 }}>
                 <Highlight name={c.name} query={q} />
                 <Text style={styles.sugLine} numberOfLines={1}>
@@ -280,14 +280,6 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   sugDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  sugIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.selected,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   sugName: { fontSize: 15, fontWeight: '500', color: colors.text },
   sugMatch: { fontWeight: '800', color: colors.text },
   sugLine: { fontSize: 13, color: colors.textMuted, marginTop: 1 },

@@ -121,27 +121,38 @@ const place = (status: PlaceStatus, country: CountryCode | null = null): Detecte
 // Lit la position et la confronte au pays choisi (la liste reçue ne contient
 // que ses villes). On ne peut pas dire « je suis à Kinshasa » depuis Goma :
 // seules les villes proches de la position sont proposées.
-export async function detectCity(cities: City[]): Promise<DetectedPlace> {
+//
+// Chaque attente est bornée (une quinzaine de secondes en tout) : l'écran ne
+// reste jamais sans réponse. `quiet` : nouvelle lecture faite d'elle-même par
+// l'écran, sans rouvrir aucune fenêtre du système.
+export async function detectCity(cities: City[], quiet = false): Promise<DetectedPlace> {
   try {
     const Location = await import('expo-location');
-    const perm = await Location.requestForegroundPermissionsAsync();
+    const perm = quiet
+      ? await Location.getForegroundPermissionsAsync()
+      : await Location.requestForegroundPermissionsAsync();
     if (perm.status !== 'granted') return place(perm.canAskAgain ? 'denied' : 'blocked');
 
     // Position : d'abord la dernière connue du téléphone (immédiate, suffit
-    // pour une ville), sinon une lecture fraîche, précise puis approximative.
-    // Une seule lecture lente ne doit pas bloquer l'inscription.
+    // pour une ville), sinon une lecture fraîche. La précise et l'approximative
+    // partent ensemble, la première qui répond sert.
+    type Position = Awaited<ReturnType<typeof Location.getCurrentPositionAsync>>;
     const timeout = <T,>(ms: number) => new Promise<T | null>((r) => setTimeout(() => r(null), ms));
-    let pos = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60 * 1000 }).catch(() => null);
+    let pos = await Promise.race([
+      Location.getLastKnownPositionAsync({ maxAge: 30 * 60 * 1000 }).catch(() => null),
+      timeout<Position>(2000),
+    ]);
     if (!pos) {
+      const read = (accuracy: number, dialog: boolean) =>
+        Location.getCurrentPositionAsync({ accuracy, mayShowUserSettingsDialog: dialog }).catch(
+          () => null,
+        );
+      const first = read(Location.Accuracy.Balanced, !quiet);
+      const second = read(Location.Accuracy.Lowest, false);
       pos = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
-        timeout<Awaited<ReturnType<typeof Location.getCurrentPositionAsync>>>(15000),
-      ]);
-    }
-    if (!pos) {
-      pos = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest }).catch(() => null),
-        timeout<Awaited<ReturnType<typeof Location.getCurrentPositionAsync>>>(10000),
+        first.then((p) => p ?? second),
+        second.then((p) => p ?? first),
+        timeout<Position>(10000),
       ]);
     }
     if (!pos) return place('unavailable');
@@ -156,7 +167,7 @@ export async function detectCity(cities: City[]): Promise<DetectedPlace> {
       Location.reverseGeocodeAsync({ latitude, longitude })
         .then((r) => r[0]?.isoCountryCode?.toUpperCase() ?? null)
         .catch(() => null),
-      timeout<string>(6000),
+      timeout<string>(3000),
     ]);
     const country: CountryCode | null =
       raw === 'CD' || raw === 'CG' ? raw : raw ? null : countryFromCoords(latitude, longitude);

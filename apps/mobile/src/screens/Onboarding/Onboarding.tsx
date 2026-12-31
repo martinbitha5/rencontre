@@ -37,6 +37,7 @@ import {
 } from './OnboardingKit';
 import { OnboardingWelcome } from './OnboardingWelcome';
 import { useAuth } from '@/providers/auth';
+import { CITY_CATALOG } from '@/utils/cityCatalog';
 import { detectCity, type DetectedPlace } from '@/utils/cityGeo';
 import { COUNTRIES, COUNTRY_CODES } from '@/utils/countries';
 import { haptic } from '@/utils/haptics';
@@ -82,7 +83,7 @@ function placeMessage(place: DetectedPlace, chosen: CountryCode | null): string 
     case 'blocked':
       return 'La localisation est coupée pour Zola. Active-la dans les réglages de ton téléphone, puis reviens ici.';
     case 'unavailable':
-      return 'On n’arrive pas à te localiser pour le moment. Vérifie que la localisation est activée, puis réessaie.';
+      return 'Active la localisation de ton téléphone pour confirmer ta ville.';
     case 'wrong_country':
       return `Tu sembles être en ${
         place.country ? COUNTRIES[place.country].short : 'un autre pays'
@@ -354,12 +355,19 @@ export default function Onboarding() {
   const [country, setCountry] = useState<CountryCode | null>(null);
   // Liste déroulante des pays, ouverte ou fermée.
   const [countryOpen, setCountryOpen] = useState(false);
-  const [cities, setCities] = useState<City[]>([]);
+  // Villes du pays : celles embarquées dans l'app tout de suite, puis celles
+  // de la base dès qu'elles arrivent.
+  const [dbCities, setDbCities] = useState<{ country: CountryCode; list: City[] } | null>(null);
+  const cities = useMemo<City[]>(() => {
+    if (!country) return [];
+    return dbCities?.country === country ? dbCities.list : CITY_CATALOG[country];
+  }, [country, dbCities]);
   const [cityId, setCityId] = useState<number | null>(null);
   // Vérification de position, obligatoire pour passer l'étape de la ville.
   // null tant qu'elle n'a pas répondu.
   const [place, setPlace] = useState<DetectedPlace | null>(null);
-  const [locating, setLocating] = useState(false);
+  // « Continuer » touché avant la réponse de la position : le bouton patiente.
+  const [checkingCity, setCheckingCity] = useState(false);
   const [photos, setPhotos] = useState<MyPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
   const [bio, setBio] = useState('');
@@ -502,9 +510,9 @@ export default function Onboarding() {
   // chargées.
   const chooseCountry = (code: CountryCode) => {
     if (code === country) return;
-    setCities([]);
     setCityId(null);
     setPlace(null);
+    locateRun.current = null;
     detectionStarted.current = false;
     setCountry(code);
   };
@@ -513,25 +521,29 @@ export default function Onboarding() {
     if (!country) return;
     let alive = true;
     getCities(country)
-      .then((c) => alive && setCities(c))
+      .then((list) => alive && list.length > 0 && setDbCities({ country, list }))
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, [country]);
 
-  // Vérifie la position. La ville la plus proche est retenue d'office ; la
-  // personne ne peut choisir que parmi les villes proches de là où elle est.
-  const locate = async () => {
-    if (!cities.length || locating) return;
-    setLocating(true);
-    try {
-      // La ville n'est pas cochée d'office : la personne la cherche et la
-      // choisit, la position sert à vérifier son choix.
-      setPlace(await detectCity(cities));
-    } finally {
-      setLocating(false);
-    }
+  // Vérifie la position, sans rien montrer : la personne tape sa ville
+  // pendant ce temps. Une seule lecture à la fois ; qui en demande une autre
+  // reçoit la réponse de celle en cours.
+  const locateRun = useRef<Promise<DetectedPlace> | null>(null);
+  const locate = (quiet = false): Promise<DetectedPlace> => {
+    if (locateRun.current) return locateRun.current;
+    const run = detectCity(cities, quiet).then((p) => {
+      // Pays changé entre-temps : cette réponse ne vaut plus rien.
+      if (locateRun.current === run) {
+        locateRun.current = null;
+        setPlace(p);
+      }
+      return p;
+    });
+    locateRun.current = run;
+    return run;
   };
 
   useEffect(() => {
@@ -541,16 +553,21 @@ export default function Onboarding() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, cities]);
 
-  // Permission refusée pour de bon : seuls les réglages du téléphone peuvent
-  // la rendre. Au retour dans l'app, on revérifie de soi-même.
+  // Localisation coupée ou position introuvable : on relit de soi-même, au
+  // retour dans l'app et, si la position tarde seulement, toutes les quelques
+  // secondes. Aucun bouton « Réessayer » à toucher.
   useEffect(() => {
-    if (step !== 'city' || place?.status !== 'blocked') return;
+    if (step !== 'city' || (place?.status !== 'blocked' && place?.status !== 'unavailable')) return;
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') void locate();
+      if (s === 'active') void locate(true);
     });
-    return () => sub.remove();
+    const timer = place.status === 'unavailable' ? setTimeout(() => void locate(true), 4000) : null;
+    return () => {
+      sub.remove();
+      if (timer) clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, place?.status]);
+  }, [step, place]);
 
   // Date valide seulement si les trois cases forment un vrai jour du
   // calendrier (le 31 février est refusé).
@@ -573,8 +590,14 @@ export default function Onboarding() {
   // Congo), toute ville du pays passe pour pouvoir tester l'inscription ;
   // jamais dans l'app publiée.
   const devBypass = __DEV__ && !!place && place.status !== 'ok';
-  const cityAllowed = !!chosenCity && (devBypass || chosenCity.id === positionCity?.id);
-
+  const cityMatches = (p: DetectedPlace, id: number | null): boolean =>
+    id != null && (p.status === 'ok' ? p.allowed[0]?.id === id : __DEV__);
+  const cityAllowed = !!place && cityMatches(place, cityId);
+  // Dernières valeurs, lues après l'attente de la position (voir next).
+  const latest = useRef({ step, cityId, country });
+  useEffect(() => {
+    latest.current = { step, cityId, country };
+  }, [step, cityId, country]);
 
   const age = useMemo(() => {
     if (!birthDate) return null;
@@ -603,15 +626,14 @@ export default function Onboarding() {
       case 'country':
         return country ? null : 'Choisis ton pays.';
       case 'city':
-        // Sans position vérifiée, pas de ville : on ne passe pas l'étape. Et
-        // seule la ville où l'on se trouve vraiment est acceptée.
-        if (locating || !place) return 'On cherche ta ville, un instant.';
+        // Sans position vérifiée, on ne passe pas l'étape, et seule la ville
+        // où l'on se trouve vraiment est acceptée. Position pas encore lue :
+        // c'est next() qui l'attend.
         if (!chosenCity) return 'Tape le nom de ta ville et choisis-la.';
-        if (cityAllowed) return null;
-        if (positionCity) {
-          return `Tu sembles être à ${positionCity.name} en ce moment. Choisis cette ville pour continuer.`;
-        }
-        return placeMessage(place, country) ?? 'Tape le nom de ta ville et choisis-la.';
+        if (!place || cityAllowed) return null;
+        return positionCity
+          ? `Tu sembles être à ${positionCity.name} en ce moment. Choisis cette ville pour continuer.`
+          : placeMessage(place, country);
       case 'photos':
         if (photos.length >= MIN_PHOTOS) return null;
         return MIN_PHOTOS - photos.length === 1
@@ -648,6 +670,26 @@ export default function Onboarding() {
   };
 
   const next = async () => {
+    // Ville choisie mais position pas confirmée : on attend sa réponse (durée
+    // bornée, voir detectCity), puis on passe tout seul si elle concorde.
+    if (step === 'city' && chosenCity && place?.status !== 'ok' && !cityAllowed) {
+      if (checkingCity) return;
+      setError(null);
+      setCheckingCity(true);
+      const p = await locate().finally(() => setCheckingCity(false));
+      const now = latest.current;
+      if (now.step !== 'city' || now.country !== country) return;
+      if (!cityMatches(p, now.cityId)) {
+        // L'écran dit déjà pourquoi, sous le champ.
+        haptic.warning();
+        return;
+      }
+      Keyboard.dismiss();
+      haptic.tap();
+      goTo(stepIndex + 1);
+      return;
+    }
+
     const err = validateStep();
     if (err) {
       setError(err);
@@ -873,10 +915,6 @@ export default function Onboarding() {
                   {birthDate && age !== null && age >= MIN_AGE && age <= MAX_AGE && (
                     <Text style={styles.ageHint}>Tu as {age} ans. On affichera seulement ton âge.</Text>
                   )}
-                  <View style={styles.privacyRow}>
-                    <Ionicons name="lock-closed" size={14} color={colors.textMuted} />
-                    <Text style={styles.privacyText}>On ne se sert de cette info pour rien d&apos;autre.</Text>
-                  </View>
                 </>
               )}
 
@@ -898,64 +936,20 @@ export default function Onboarding() {
               )}
 
               {step === 'lookingFor' && (
-                <>
-                  <View style={styles.tileRow}>
-                    <PersonTile
-                      icon="man"
-                      label="Des hommes"
-                      selected={lookingFor === 'homme'}
-                      onPress={() => setLookingFor('homme')}
-                    />
-                    <PersonTile
-                      icon="woman"
-                      label="Des femmes"
-                      selected={lookingFor === 'femme'}
-                      onPress={() => setLookingFor('femme')}
-                    />
-                  </View>
-                  {/* Récap des deux réponses : on voit d'un coup d'œil qui on
-                      est et qui on verra, et on corrige si besoin. */}
-                  {!!gender && (
-                    <View style={styles.genderRecap}>
-                      <View style={styles.recapLine}>
-                        <Ionicons
-                          name={gender === 'homme' ? 'man' : 'woman'}
-                          size={18}
-                          color={colors.textMuted}
-                        />
-                        <Text style={styles.recapText}>
-                          Tu es{' '}
-                          <Text style={styles.recapStrong}>
-                            {gender === 'homme' ? 'un homme' : 'une femme'}
-                          </Text>
-                        </Text>
-                        <Pressable onPress={back} hitSlop={10} accessibilityRole="button">
-                          <Text style={styles.recapEdit}>Modifier</Text>
-                        </Pressable>
-                      </View>
-                      <View style={styles.recapLine}>
-                        <Ionicons
-                          name="eye"
-                          size={18}
-                          color={lookingFor ? colors.text : colors.textMuted}
-                        />
-                        <Text style={styles.recapText}>
-                          {lookingFor ? (
-                            <>
-                              Tu verras{' '}
-                              <Text style={styles.recapStrong}>
-                                {lookingFor === 'homme' ? 'des hommes' : 'des femmes'}
-                              </Text>{' '}
-                              dans Rencontres
-                            </>
-                          ) : (
-                            'Choisis qui tu verras dans Rencontres'
-                          )}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-                </>
+                <View style={styles.tileRow}>
+                  <PersonTile
+                    icon="man"
+                    label="Des hommes"
+                    selected={lookingFor === 'homme'}
+                    onPress={() => setLookingFor('homme')}
+                  />
+                  <PersonTile
+                    icon="woman"
+                    label="Des femmes"
+                    selected={lookingFor === 'femme'}
+                    onPress={() => setLookingFor('femme')}
+                  />
+                </View>
               )}
 
               {step === 'goal' && (
@@ -1033,30 +1027,20 @@ export default function Onboarding() {
                     value={chosenCity}
                     onChange={(c) => setCityId(c ? c.id : null)}
                     placeholder="Tape le nom de ta ville"
-                    valueTone={!place || locating || cityAllowed ? 'ok' : 'warn'}
+                    valueTone={positionCity && !cityAllowed ? 'warn' : 'ok'}
                     valueHint={
-                      cityAllowed
-                        ? place?.status === 'ok'
-                          ? 'Ville confirmée'
-                          : undefined
-                        : positionCity
-                          ? `Tu sembles être à ${positionCity.name} en ce moment.`
-                          : undefined
+                      !cityAllowed && positionCity
+                        ? `Tu sembles être à ${positionCity.name} en ce moment.`
+                        : undefined
                     }
                     notFoundText={`Aucune ville de ce nom en ${
                       country ? COUNTRIES[country].short : 'ce pays'
                     }.`}
                   />
 
-                  {/* État de la vérification de position. */}
-                  {(locating || !place) && (
-                    <View style={styles.privacyRow}>
-                      <ActivityIndicator size="small" color={colors.text} />
-                      <Text style={styles.privacyText}>On cherche ta ville…</Text>
-                    </View>
-                  )}
-
-                  {!locating && !!place && place.status !== 'ok' && (
+                  {/* La position se vérifie en silence. On ne dit quelque chose
+                      que si elle empêche de continuer. */}
+                  {!!place && place.status !== 'ok' && (
                     <>
                       <Text style={styles.note}>{placeMessage(place, country)}</Text>
                       {place.status === 'wrong_country' && place.country ? (
@@ -1073,10 +1057,10 @@ export default function Onboarding() {
                           hint="Active la localisation pour Zola, puis reviens ici."
                           onPress={() => Linking.openSettings().catch(() => {})}
                         />
-                      ) : place.status !== 'outside' ? (
+                      ) : place.status === 'denied' ? (
                         <OptionCard
                           icon="navigate"
-                          label={place.status === 'denied' ? 'Autoriser la localisation' : 'Réessayer'}
+                          label="Autoriser la localisation"
                           onPress={() => void locate()}
                         />
                       ) : null}
@@ -1086,16 +1070,6 @@ export default function Onboarding() {
                         </Text>
                       )}
                     </>
-                  )}
-
-                  {!locating && place?.status === 'ok' && (
-                    <View style={styles.privacyRow}>
-                      <Ionicons name="lock-closed" size={14} color={colors.textMuted} />
-                      <Text style={styles.privacyText}>
-                        Ta ville est confirmée et ne pourra plus changer. Ton adresse exacte n’est
-                        jamais enregistrée.
-                      </Text>
-                    </View>
                   )}
                 </>
               )}
@@ -1411,7 +1385,7 @@ export default function Onboarding() {
             <GradientButton
               title={isLast ? 'Terminer' : 'Continuer'}
               onPress={next}
-              loading={saving}
+              loading={saving || checkingCity}
               // Grisé tant que l'étape est incomplète, mais jamais bloqué :
               // le premier appui passe toujours, et s'il manque quelque
               // chose, next() l'affiche au-dessus du bouton.

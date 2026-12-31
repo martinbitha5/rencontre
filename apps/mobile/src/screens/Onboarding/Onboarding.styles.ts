@@ -34,21 +34,8 @@ export const styles = StyleSheet.create({
   },
   titleAfterEyebrow: { marginTop: 0 },
 
-  // Genre et profils à voir : deux grandes cartes côte à côte, puis le récap.
+  // Genre et profils à voir : deux grandes cartes côte à côte.
   tileRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
-  genderRecap: {
-    marginTop: spacing.lg,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  recapLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  recapText: { flex: 1, fontSize: 14, color: colors.textMuted, lineHeight: 20 },
-  recapStrong: { color: colors.text, fontWeight: '700' },
-  recapEdit: { fontSize: 14, fontWeight: '700', color: colors.text, textDecorationLine: 'underline' },
-
   body: { paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.sm },
   cardStack: { gap: spacing.sm },
   pillStack: { gap: spacing.md, marginTop: spacing.md },
@@ -94,13 +81,6 @@ export const styles = StyleSheet.create({
   },
   dateBoxOn: { borderColor: colors.text },
   ageHint: { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: spacing.sm },
-  privacyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: spacing.lg,
-  },
-  privacyText: { fontSize: 12, color: colors.textMuted },
 
   // Ville.
   searchField: {
@@ -132,8 +112,6 @@ export const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   note: { fontSize: 13, color: colors.textMuted, lineHeight: 18, marginTop: spacing.xs },
-  changeCity: { alignSelf: 'center', paddingVertical: spacing.sm, marginTop: spacing.xs },
-  changeCityText: { fontSize: 15, fontWeight: '700', color: colors.text, textDecorationLine: 'underline' },
 
   // Photos : grandes cases deux par ligne.
   // Grille de trois colonnes, les six emplacements toujours visibles : on
