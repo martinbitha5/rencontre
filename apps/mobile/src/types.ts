@@ -46,6 +46,8 @@ export interface Profile extends ProfileDetails {
   // Date d'effacement définitif, quand la suppression a été demandée.
   purge_at?: string | null;
   last_active_at: string;
+  // Date d'inscription. Absente d'un profil mis en cache avant son ajout.
+  created_at?: string | null;
   // Badge posé par l'équipe après vérification du selfie (migration 024).
   is_verified: boolean;
   // Filtres de recherche avancés (migration 017). null = pas de préférence.

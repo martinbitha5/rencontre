@@ -266,11 +266,21 @@ Paramètres > Relances (`admin_engagement`, `admin_set_nudges`,
 `admin_send_test_nudge`). Les relances n'entrent pas dans le centre de
 notifications (068).
 
-**Objectif du jour.** À l'arrivée sur Rencontres, un bandeau (`TopToast`, ton
+**Conseil de départ.** À l'arrivée sur Rencontres, un bandeau (`TopToast`, ton
 `love`) propose « Swipe à droite N fois… », N = 20, ou moins si la limite
-quotidienne de likes ne permet pas 20 ; rien sous 5. Une fois par jour au plus
-(clé `zola:swipe-goal-day` dans AsyncStorage), seulement avec des cartes à
-l'écran et hors soirée.
+quotidienne de likes ne permet pas 20 ; rien sous 5. Depuis le 31/12/2026,
+réservé aux comptes de moins de 7 jours qui n'ont encore ni liké ni passé
+personne, et montré une seule fois (clé `zola:swipe-goal-day` dans
+AsyncStorage), seulement avec des cartes à l'écran et hors soirée.
+
+**Partage d'un profil (31/12/2026).** Le bas de la fiche profil porte
+« Partager … » : un lien `https://zola-rdc.com/p/<identifiant>`. La page
+(`apps/web/public/p.html`, réécrite par `.htaccess`) n'affiche rien sur la
+personne, elle ouvre `zola://p/<identifiant>` (écran `SharedProfile`) ou
+Google Play. La fiche demande un compte et respecte blocages, pauses et mode
+Invisible. Lien ouvert sans être connecté : la fiche s'ouvre après la
+connexion (`utils/profileLink.ts`). Le bouton « J'aime » n'y paraît que si le
+fil Rencontres aurait pu proposer ce profil.
 
 ## 6. Monétisation
 

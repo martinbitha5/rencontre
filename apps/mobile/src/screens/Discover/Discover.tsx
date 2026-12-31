@@ -43,7 +43,12 @@ import { likeLimitMessage } from '@/utils/likeLimit';
 import { colors, spacing } from '@/theme';
 import { tabBarSpace } from '@/navigation/tabBar';
 import { BlurTargetView, BlurView } from 'expo-blur';
-import type { DirectMessageResult, EventSummary, FeedProfile } from '@/types';
+import {
+  isNewMember,
+  type DirectMessageResult,
+  type EventSummary,
+  type FeedProfile,
+} from '@/types';
 import { styles } from './Discover.styles';
 
 // Durée de fermeture de la fiche profil (Modal en « slide ») avant de lancer
@@ -83,7 +88,7 @@ type SwipedEntry = { id: string; at: number };
 // celle qu'on regarde d'abord.
 const PREFETCH_CARDS = 20;
 
-// Objectif du jour affiché à l'arrivée sur Rencontres, une fois par jour.
+// Conseil affiché aux nouveaux comptes à l'arrivée sur Rencontres, une fois.
 const SWIPE_GOAL = 20;
 const SWIPE_GOAL_MIN = 5;
 const SWIPE_GOAL_KEY = 'zola:swipe-goal-day';
@@ -515,29 +520,37 @@ export default function Discover() {
     [consumeLike, eventId, syncEvent, rememberSwipe],
   );
 
-  // Objectif du jour (17/12/2026) : à l'arrivée sur Rencontres, un bandeau
-  // propose de liker N profils, une fois par jour au plus (mémorisé sur le
-  // téléphone). Seulement s'il y a des cartes à montrer, hors soirée, et
+  // Conseil de départ (17/12/2026) : à l'arrivée sur Rencontres, un bandeau
+  // propose de liker N profils. Depuis le 31/12/2026, réservé aux comptes de
+  // moins de 7 jours qui n'ont encore ni liké ni passé personne, et montré
+  // une seule fois : au-delà il devenait pénible.
+  // Seulement s'il y a des cartes à montrer, hors soirée, et
   // s'il reste assez de likes pour l'objectif : jamais une promesse que la
   // limite quotidienne empêcherait de tenir.
   const goalShownRef = useRef(false);
   const quotaUnlimited = likeQuota.unlimited;
   const quotaLeft = likeQuota.left;
+  // Des likes déjà partis aujourd'hui, depuis n'importe quel téléphone.
+  const likedToday = quotaLeft !== null && quotaLeft < likeQuota.limit;
+  const newcomer = isNewMember(profile?.created_at) && !likedToday;
   const hasCards = !loading && profiles.length > 0;
   useFocusEffect(
     useCallback(() => {
-      if (goalShownRef.current || !hasCards || eventId) return;
+      if (goalShownRef.current || !newcomer || !hasCards || eventId) return;
       if (!quotaUnlimited && quotaLeft === null) return; // quota pas encore connu
       const goal = quotaUnlimited ? SWIPE_GOAL : Math.min(SWIPE_GOAL, quotaLeft ?? 0);
       if (goal < SWIPE_GOAL_MIN) return;
       let cancelled = false;
       const timer = setTimeout(() => {
-        const today = new Date().toDateString();
-        AsyncStorage.getItem(SWIPE_GOAL_KEY)
-          .then((last) => {
-            if (cancelled || last === today) return;
+        if (swiped.current.length > 0) return;
+        Promise.all([
+          AsyncStorage.getItem(SWIPE_GOAL_KEY),
+          AsyncStorage.getItem('zola:like-explainer'),
+        ])
+          .then(([seen, hasLiked]) => {
+            if (cancelled || seen || hasLiked || swiped.current.length > 0) return;
             goalShownRef.current = true;
-            AsyncStorage.setItem(SWIPE_GOAL_KEY, today).catch(() => {});
+            AsyncStorage.setItem(SWIPE_GOAL_KEY, new Date().toDateString()).catch(() => {});
             showToast({
               text: `Swipe à droite ${goal} fois pour mettre toutes les chances de ton côté !`,
               tone: 'love',
@@ -551,7 +564,7 @@ export default function Discover() {
         cancelled = true;
         clearTimeout(timer);
       };
-    }, [hasCards, eventId, quotaUnlimited, quotaLeft]),
+    }, [newcomer, hasCards, eventId, quotaUnlimited, quotaLeft]),
   );
 
   // Recharge quand le paquet devient petit

@@ -47,6 +47,9 @@ DirectoryIndex index.html
   # depuis la dernière construction).
   RewriteRule ^article/([^/.]+)/?$ article.html?slug=$1 [L,QSA]
 
+  # Profil partagé depuis l'app : /p/<identifiant> -> p.html, qui ouvre Zola.
+  RewriteRule ^p/[0-9A-Fa-f-]+/?$ p.html [L]
+
   # /blog -> blog.html, /faq -> faq.html, etc.
   # Seulement si le fichier .html existe : le reste tombe en 404.
   RewriteCond %{REQUEST_FILENAME} !-f

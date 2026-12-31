@@ -30,6 +30,7 @@ import { CoinIcon } from '@/components/coins';
 import { PressableScale } from '@/components/motion';
 import { FullPhoto } from '@/components/Photo';
 import { prefetchPhotos } from '@/utils/preload';
+import { shareProfile } from '@/utils/profileLink';
 import { PAYMENTS_ENABLED } from '@/config/features';
 import { COUNTRIES, useCountryOfCity } from '@/utils/countries';
 import { VerifiedBadge } from '@/components/ui';
@@ -382,6 +383,7 @@ export function ProfileDetailModal({
   // Bouton du milieu : le favori (étoile) quand l'écran appelant le gère,
   // sinon le message direct.
   const showStar = !!onToggleFavorite;
+  const incognito = !!(profile as { incognito?: boolean }).incognito;
   // « Répondre » sous chaque bloc : écrire en premier depuis Rencontres ou
   // Activité, ou rouvrir la conversation si elle existe déjà. Rien dans
   // l'aperçu de mon propre profil.
@@ -559,6 +561,24 @@ export function ProfileDetailModal({
                     {`${COUNTRIES[country].name} ${COUNTRIES[country].flag}`}
                   </Text>
                 </Card>
+
+                {/* Partager : un lien vers la fiche, que seul un membre de Zola
+                    peut ouvrir. Rien en mode Invisible : le lien ne
+                    s'ouvrirait que chez les matchs. */}
+                {!incognito && (
+                  <Pressable
+                    style={({ pressed }) => [styles.actionCard, pressed && { opacity: 0.6 }]}
+                    onPress={() => shareProfile(profile.user_id, profile.display_name, !!isSelf)}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isSelf ? 'Partager mon profil' : `Partager ${profile.display_name}`
+                    }
+                  >
+                    <Text style={styles.actionCardText}>
+                      {isSelf ? 'Partager mon profil' : `Partager ${profile.display_name}`}
+                    </Text>
+                  </Pressable>
+                )}
 
                 {/* Sécurité : deux cartes à texte centré en bas de fiche.
                     Absentes de l'aperçu de mon propre profil. */}

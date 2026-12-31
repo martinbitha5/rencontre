@@ -79,6 +79,7 @@ interface AnalyticsEvents {
   direct_message_sent: { charged: boolean; existing_match: boolean };
   message_sent: { kind: 'text' | 'audio' | 'image' | 'video'; is_reply: boolean };
   favorite_added: Record<string, never>;
+  profile_shared: { own: boolean };
   event_scanned: { outcome: ScanOutcome; price?: number; currency?: string };
   event_payment_started: { price: number; currency: string };
   event_payment_finished: { outcome: EventPaymentOutcome; price: number; currency: string };

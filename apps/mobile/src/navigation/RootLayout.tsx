@@ -39,6 +39,7 @@ import { cacheGet, cacheSet } from '@/utils/cache';
 import { colors, isDark, isIOS } from '@/theme';
 import { IS_EXPO_GO } from '@/utils/expoGo';
 import { markIntroDone } from '@/utils/introState';
+import { takeSharedProfile } from '@/utils/profileLink';
 import { preloadWelcomeVideo } from '@/utils/welcomeVideo';
 
 // Captures d'écran bloquées dans toute l'app (voir utils/screenProtection) :
@@ -142,6 +143,15 @@ function Gate({ children }: { children: React.ReactNode }) {
     if (loading || syncing || !session || !onboarded) return;
     return wireNotificationNavigation((url) => router.push(url as Href));
   }, [loading, syncing, session, onboarded, router]);
+
+  // Profil partagé ouvert avant d'être connecté : on y revient une fois dans
+  // l'app (voir utils/profileLink).
+  const inTabs = segments[0] === '(tabs)';
+  useEffect(() => {
+    if (loading || syncing || !session || !onboarded || !inTabs) return;
+    const id = takeSharedProfile();
+    if (id) router.push({ pathname: '/p/[id]', params: { id } });
+  }, [loading, syncing, session, onboarded, inTabs, router]);
 
   if (loading) {
     return <AppLoading />;
@@ -316,6 +326,7 @@ export default function RootLayout() {
                   <Stack.Screen name="feedback" />
                   <Stack.Screen name="team" />
                   <Stack.Screen name="offer/[id]" />
+                  <Stack.Screen name="p/[id]" />
                   <Stack.Screen name="city-search" />
                   <Stack.Screen name="notifications" />
                   {/* Recherche des Discussions : fondu court, le clavier
