@@ -277,9 +277,9 @@ AsyncStorage), seulement avec des cartes à l'écran et hors soirée.
 « Partager … » : un lien `https://zola-rdc.com/p/<identifiant>`. Zola
 installée, il ouvre directement la fiche : `associatedDomains` et
 `intentFilters` dans `app.json`, vérifiés par le téléphone à l'installation
-grâce à `apps/web/public/.well-known/`. `assetlinks.json` porte l'empreinte de
-la clé d'envoi (Expo) ; il lui faut AUSSI celle de la clé de signature Google
-Play (Play Console), sans quoi l'app du Play Store n'est pas reconnue.
+grâce à `apps/web/public/.well-known/`. `assetlinks.json` porte deux
+empreintes : la clé de signature Google Play (app du Play Store) et la clé
+d'envoi Expo (APK installés à la main).
 `apple-app-site-association` reste à créer avec le Team ID Apple. Sinon, la page
 (`apps/web/public/p.html`, réécrite par `.htaccess`) n'affiche rien sur la
 personne, elle ouvre `zola://p/<identifiant>` (écran `SharedProfile`) ou
