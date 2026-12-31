@@ -39,7 +39,7 @@ avant de Google Play (il faut au moins 4 captures de ce format, il y en a 8).
 
 ## Nom de l'application (30 caractères maximum)
 
-Zola Rencontres RDC
+Zola Rencontres
 
 ## Description courte (80 caractères maximum)
 
@@ -47,16 +47,16 @@ Rencontre des Congolais qui cherchent la même chose que toi, en toute confiance
 
 ## Description complète (4000 caractères maximum)
 
-Zola est l'application de rencontre pensée pour la RDC. Ici, chacun dit clairement ce qu'il cherche, les profils sont vérifiés, et tu restes maître de ta vie privée.
+Zola est l'application de rencontre des Congolais, à Kinshasa comme à Brazzaville. Ici, chacun dit clairement ce qu'il cherche, le badge bleu signale les profils vérifiés, et tu restes maître de ta vie privée.
 
 DIS CE QUE TU CHERCHES
 Relation sérieuse, mariage, amitié, rien de sérieux ou simplement te laisser surprendre. Ton intention s'affiche sur ton profil, et tu peux filtrer les profils selon la leur. Fini les malentendus.
 
 DES PROFILS VÉRIFIÉS
-Pour obtenir le badge bleu, chaque membre prend un selfie en reproduisant un geste tiré au sort. Notre équipe le compare aux photos du profil, puis le selfie est supprimé. Tu sais à qui tu parles.
+Pour obtenir le badge bleu, il faut prendre un selfie en reproduisant un geste tiré au sort. Notre équipe le compare aux photos du profil, puis le selfie est supprimé. Quand tu vois le badge, tu sais à qui tu parles.
 
 RENCONTRE PRÈS DE CHEZ TOI
-Découvre des profils à Kinshasa, Lubumbashi, Goma et dans les grandes villes du pays. Glisse pour voir toutes les photos, touche la carte pour lire le profil en entier, puis like, passe ou écris directement.
+Zola est ouvert en République démocratique du Congo et au Congo-Brazzaville. Découvre des profils à Kinshasa, Lubumbashi, Goma, Brazzaville, Pointe-Noire et dans bien d'autres villes. D'autres pays suivront. Glisse pour voir toutes les photos, touche la carte pour lire le profil en entier, puis like, passe ou écris directement.
 
 OSE LE PREMIER MOT
 Un profil te plaît ? Envoie-lui un message direct, même avant le match. Pas de numéro ni de réseaux sociaux dans le premier message, juste des mots, pour que chacun fasse connaissance en sécurité.
