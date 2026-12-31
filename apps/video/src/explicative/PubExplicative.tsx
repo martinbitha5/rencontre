@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Audio, Easing, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { montserrat } from "../playstore/police";
 import { Empreinte } from "../pub/components/Empreinte";
-import { Annote, Capture, NOIR, ROSE } from "./Annote";
+import { Annote, Capture, HAUTEUR, NOIR, ROSE } from "./Annote";
 import { BLOCS, DUREE } from "./minutage";
 
 // Pub explicative, 1080x1920, avec voix off, musique et sous-titres. Chaque
@@ -163,11 +163,11 @@ const Tampon: React.FC<{ texte: string; couleur: string; style: CSSProperties }>
   </div>
 );
 
-// Écran qui monte par-dessus le précédent, puis redescend.
-const Glisse: React.FC<{ nom: string; de: number; a?: number }> = ({ nom, de, a }) => {
+// Écran qui monte par-dessus le précédent.
+const Glisse: React.FC<{ nom: string; de: number }> = ({ nom, de }) => {
   const t = useT();
   const opt = { ...clamp, easing: Easing.inOut(Easing.cubic) };
-  const k = interpolate(t, [de, de + 0.35], [0, 1], opt) - (a === undefined ? 0 : interpolate(t, [a, a + 0.35], [0, 1], opt));
+  const k = interpolate(t, [de, de + 0.35], [0, 1], opt);
   return (
     <AbsoluteFill style={{ transform: `translateY(${(1 - k) * 101}%)` }}>
       <Capture nom={nom} />
@@ -175,10 +175,57 @@ const Glisse: React.FC<{ nom: string; de: number; a?: number }> = ({ nom, de, a 
   );
 };
 
+const Filtres: React.FC = () => {
+  const t = useT();
+  const ville = inst(2, 1);
+  const age = ville + 0.6;
+  const but = inst(2, 2);
+  const defile = interpolate(t, [but - 0.1, but + 0.35], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  return (
+    <AbsoluteFill>
+      <FondClair />
+      <Annote
+        plans={[
+          { t: 0, x: 195, y: 180, zoom: 1.75 },
+          { t: 0.85, x: 195, y: 290, zoom: 1.95 },
+          { t: but - 0.1, x: 195, y: 340, zoom: 2 },
+        ]}
+        notes={[
+          { t: 0.25, fin: 1, zone: { x: 361, y: 27, l: 40, h: 40 }, texte: "Appuie ici", a: { x: 640, y: 830 } },
+          { t: ville, fin: but - 0.05, zone: { x: 195, y: 163, l: 364, h: 114, r: 14 }, texte: "Ta ville", a: { x: 320, y: 905 } },
+          { t: age, fin: but - 0.05, zone: { x: 195, y: 430, l: 364, h: 104, r: 14 }, texte: "L'âge", a: { x: 780, y: 985 } },
+          { t: but + 0.4, zone: { x: 195, y: 371, l: 366, h: 280, r: 14 }, texte: "Ce que tu recherches", a: { x: 540, y: 1390 } },
+        ]}
+      >
+        <Capture nom="deck" />
+        <Glisse nom="filtres" de={0.85} />
+        {/* Défilement : les deux captures montent ensemble sous l'en-tête. */}
+        {defile > 0 && (
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, top: `${(56 / HAUTEUR) * 100}%`, overflow: "hidden", backgroundColor: "#fff" }}>
+            {(["filtres", "filtres2"] as const).map((nom, i) => (
+              <Capture
+                key={nom}
+                nom={nom}
+                style={{
+                  inset: "auto 0 0",
+                  height: `${(HAUTEUR / (HAUTEUR - 56)) * 100}%`,
+                  transform: `translateY(${((i - defile) * 330 * 100) / HAUTEUR}%)`,
+                  clipPath: `inset(${(56 / HAUTEUR) * 100}% 0 0)`,
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </Annote>
+      <Titre numero={1}>Règle tes filtres</Titre>
+    </AbsoluteFill>
+  );
+};
+
 const Decouvrir: React.FC = () => {
   const t = useT();
-  const like = inst(2, 1);
-  const passe = inst(2, 2);
+  const like = inst(3, 1);
+  const passe = inst(3, 2);
   const part = (d: number) => interpolate(t, [d, d + 0.55], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
   const a = part(passe - 0.65);
   const b = part(passe + 0.75);
@@ -187,14 +234,11 @@ const Decouvrir: React.FC = () => {
       <FondClair />
       <Annote
         plans={[
-          { t: 0, x: 195, y: 180, zoom: 1.75 },
-          { t: 0.65, x: 195, y: 290, zoom: 1.95 },
+          { t: 0, x: 195, y: 400, zoom: 1.62 },
           { t: like, x: 195, y: 470, zoom: 1.65 },
         ]}
         notes={[
-          { t: 0.1, fin: 0.85, zone: { x: 361, y: 27, l: 40, h: 40 }, texte: "Les filtres", a: { x: 640, y: 830 } },
-          { t: 1.1, fin: like, zone: { x: 195, y: 163, l: 364, h: 114, r: 14 }, texte: "Ta ville", a: { x: 320, y: 905 } },
-          { t: 1.45, fin: like, zone: { x: 195, y: 430, l: 364, h: 104, r: 14 }, texte: "L'âge", a: { x: 780, y: 985 } },
+          { t: 0.6, fin: like, zone: { x: 75, y: 622, l: 140, h: 34 }, texte: "Près de chez toi", a: { x: 640, y: 1040 } },
           { t: like + 0.45, fin: passe - 0.6, zone: { x: 276, y: 714, l: 84, h: 84 }, texte: "J'aime", a: { x: 850, y: 1130 } },
           { t: passe - 0.05, fin: passe + 0.95, zone: { x: 109, y: 714, l: 76, h: 76 }, texte: "Je passe", a: { x: 250, y: 1010 } },
         ]}
@@ -208,9 +252,8 @@ const Decouvrir: React.FC = () => {
           <Capture nom="deck" />
           <Tampon texte="J'AIME" couleur="#3ddc84" style={{ left: "10%", rotate: "-12deg", opacity: Math.min(1, a * 6) }} />
         </AbsoluteFill>
-        <Glisse nom="filtres" de={0.65} a={like} />
       </Annote>
-      <Titre numero={1}>{t < like ? "Règle tes filtres" : "Découvre des profils"}</Titre>
+      <Titre numero={2}>Découvre des profils</Titre>
     </AbsoluteFill>
   );
 };
@@ -222,17 +265,14 @@ const Intention: React.FC = () => (
       plans={[
         { t: 0, x: 195, y: 420, zoom: 1.75 },
         { t: 0.05, x: 195, y: 400, zoom: 2.1 },
-        { t: 1.5, x: 195, y: 340, zoom: 2 },
       ]}
       notes={[
-        { t: 0.45, fin: 1.6, zone: { x: 195, y: 328, l: 372, h: 88, r: 24 }, texte: "Tu dis ce que tu veux", a: { x: 540, y: 565 } },
-        { t: 1.95, zone: { x: 195, y: 371, l: 366, h: 280, r: 14 }, texte: "Et tu filtres par intention", a: { x: 540, y: 1390 } },
+        { t: 0.7, zone: { x: 195, y: 328, l: 372, h: 88, r: 24 }, texte: "Tu choisis, tout le monde le voit", a: { x: 540, y: 565 } },
       ]}
     >
       <Capture nom="intention" />
-      <Glisse nom="filtres2" de={1.5} />
     </Annote>
-    <Titre numero={2}>Dis ce que tu cherches</Titre>
+    <Titre numero={3}>Dis ce que tu cherches</Titre>
   </AbsoluteFill>
 );
 
@@ -248,15 +288,15 @@ const Badge: React.FC = () => (
     >
       <Capture nom="deck" />
     </Annote>
-    <Titre numero={3}>Repère les profils vérifiés</Titre>
+    <Titre numero={4}>Repère les profils vérifiés</Titre>
   </AbsoluteFill>
 );
 
 const Discuter: React.FC = () => {
   const t = useT();
-  const chat = inst(5, 1) - 0.15;
-  const fin = BLOCS[5].fin - BLOCS[5].debut;
-  const num = inst(5, 2);
+  const chat = inst(6, 1) - 0.15;
+  const fin = BLOCS[6].fin - BLOCS[6].debut;
+  const num = inst(6, 2);
   return (
     <AbsoluteFill>
       <FondClair />
@@ -274,15 +314,15 @@ const Discuter: React.FC = () => {
         <Capture nom="match" />
         <Capture nom="chat" style={{ opacity: interpolate(t, [chat, chat + 0.3], [0, 1], clamp) }} />
       </Annote>
-      <Titre numero={4}>{t < chat ? "C'est un match !" : "Discute librement"}</Titre>
+      <Titre numero={5}>{t < chat ? "C'est un match !" : "Discute librement"}</Titre>
     </AbsoluteFill>
   );
 };
 
 const Prive: React.FC = () => {
   const t = useT();
-  const inv = inst(6, 1);
-  const code = inst(6, 2) - 0.1;
+  const inv = inst(7, 1);
+  const code = inst(7, 2) - 0.1;
   const k = interpolate(t, [code, code + 0.35], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
   const on = interpolate(t, [inv + 0.75, inv + 0.95], [0, 1], clamp);
   return (
@@ -321,7 +361,7 @@ const Prive: React.FC = () => {
           <Capture nom="verrou" />
         </AbsoluteFill>
       </Annote>
-      <Titre numero={5}>Ta vie privée, tes règles</Titre>
+      <Titre numero={6}>Ta vie privée, tes règles</Titre>
     </AbsoluteFill>
   );
 };
@@ -332,7 +372,7 @@ const Appel: React.FC = () => {
     opacity: interpolate(t, [d, d + 0.2], [0, 1], clamp),
     transform: `scale(${interpolate(t, [d, d + 0.45], [0.6, 1], { ...clamp, easing: Easing.out(Easing.back(1.7)) })})`,
   });
-  const dl = inst(7, 2);
+  const dl = inst(8, 2);
   const pulse = t > dl + 0.6 ? 1 + 0.035 * Math.sin((t - dl - 0.6) * 7) : 1;
   return (
     <AbsoluteFill style={{ background: FLAMME, alignItems: "center", paddingTop: 300 }}>
@@ -369,7 +409,7 @@ const Appel: React.FC = () => {
       >
         C'est gratuit
       </div>
-      <div style={{ ...pop(inst(7, 1)), marginTop: 44, color: "#fff", fontWeight: 800, fontSize: 54 }}>
+      <div style={{ ...pop(inst(8, 1)), marginTop: 44, color: "#fff", fontWeight: 800, fontSize: 54 }}>
         Kinshasa · Brazzaville
       </div>
       <div style={{ ...pop(dl), marginTop: 46 }}>
@@ -413,7 +453,7 @@ const SousTitres: React.FC = () => {
   );
 };
 
-const SCENES = [Accroche, Marque, Decouvrir, Intention, Badge, Discuter, Prive, Appel];
+const SCENES = [Accroche, Marque, Filtres, Decouvrir, Intention, Badge, Discuter, Prive, Appel];
 
 export const PubExplicative: React.FC<{ son: string }> = ({ son }) => {
   const { fps } = useVideoConfig();

@@ -3,7 +3,7 @@
 // scène. Changer la voix impose de remesurer ces valeurs.
 export type Bloc = { debut: number; fin: number; sousTitres: { t: number; texte: string }[] };
 
-export const DUREE = 38.5;
+export const DUREE = 43.15;
 
 export const BLOCS: Bloc[] = [
   {
@@ -16,61 +16,70 @@ export const BLOCS: Bloc[] = [
   },
   {
     debut: 4.12,
-    fin: 7.77,
+    fin: 7.7,
     sousTitres: [
       { t: 4.12, texte: "Voici Zola," },
       { t: 5.41, texte: "l'application de rencontre des Congolais." },
     ],
   },
   {
-    debut: 7.77,
-    fin: 13.44,
+    debut: 7.7,
+    fin: 12.42,
     sousTitres: [
-      { t: 7.77, texte: "Découvre des profils près de chez toi." },
-      { t: 10.27, texte: "Tu aimes ? Mets un cœur." },
-      { t: 11.98, texte: "Sinon, tu passes." },
+      { t: 7.7, texte: "Règle tes filtres :" },
+      { t: 9.1, texte: "ta ville, l'âge," },
+      { t: 10.78, texte: "et ce que tu recherches." },
     ],
   },
   {
-    debut: 13.44,
-    fin: 16.64,
+    debut: 12.42,
+    fin: 18.09,
     sousTitres: [
-      { t: 13.44, texte: "Ici, chacun dit clairement ce qu'il cherche." },
+      { t: 12.42, texte: "Découvre des profils près de chez toi." },
+      { t: 14.92, texte: "Tu aimes ? Mets un cœur." },
+      { t: 16.63, texte: "Sinon, tu passes." },
     ],
   },
   {
-    debut: 16.64,
-    fin: 19.98,
+    debut: 18.09,
+    fin: 21.29,
     sousTitres: [
-      { t: 16.64, texte: "Le badge bleu ?" },
-      { t: 17.76, texte: "C'est un profil vérifié par selfie." },
+      { t: 18.09, texte: "Ici, chacun dit clairement ce qu'il cherche." },
     ],
   },
   {
-    debut: 19.98,
-    fin: 25.51,
+    debut: 21.29,
+    fin: 24.63,
     sousTitres: [
-      { t: 19.98, texte: "C'est un match ?" },
-      { t: 21.21, texte: "Écris, envoie des notes vocales et des photos," },
-      { t: 24.08, texte: "sans donner ton numéro." },
+      { t: 21.29, texte: "Le badge bleu ?" },
+      { t: 22.41, texte: "C'est un profil vérifié par selfie." },
     ],
   },
   {
-    debut: 25.51,
-    fin: 30.43,
+    debut: 24.63,
+    fin: 30.16,
     sousTitres: [
-      { t: 25.51, texte: "Et ta vie privée reste à toi," },
-      { t: 27.04, texte: "avec le mode Invisible" },
-      { t: 29.27, texte: "et le code secret." },
+      { t: 24.63, texte: "C'est un match ?" },
+      { t: 25.86, texte: "Écris, envoie des notes vocales et des photos," },
+      { t: 28.73, texte: "sans donner ton numéro." },
     ],
   },
   {
-    debut: 30.43,
-    fin: 37.25,
+    debut: 30.16,
+    fin: 35.08,
     sousTitres: [
-      { t: 30.43, texte: "Zola Rencontres. C'est gratuit," },
-      { t: 32.86, texte: "à Kinshasa comme à Brazzaville." },
-      { t: 34.78, texte: "Télécharge Zola sur Google Play !" },
+      { t: 30.16, texte: "Et ta vie privée reste à toi," },
+      { t: 31.69, texte: "avec le mode Invisible" },
+      { t: 33.92, texte: "et le code secret." },
+    ],
+  },
+  {
+    debut: 35.08,
+    fin: 41.90,
+    sousTitres: [
+      { t: 35.08, texte: "Zola Rencontres. C'est gratuit," },
+      { t: 37.51, texte: "à Kinshasa comme à Brazzaville." },
+      { t: 39.43, texte: "Télécharge Zola sur Google Play !" },
     ],
   },
 ];
