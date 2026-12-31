@@ -25,6 +25,7 @@
 // coffre, via waitlist_config).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import { mailFooter } from '../_shared/mailFooter.ts';
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
 const SITE_URL = 'https://zola-rdc.com';
@@ -119,9 +120,9 @@ function codeHtml(o: Mail) {
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${row('Date', o.when)}${row('Lieu', o.place)}${row('Adresse IP', o.ip)}${row('Appareil', o.device)}</table>
 </td></tr></table></td></tr>
 <tr><td class="pad" style="padding:18px 36px 0 36px;"><p style="margin:0;${F}font-size:14px;line-height:21px;color:#656a78;">Ce n'est pas toi ? Ne fais rien. Sans ce code, personne ne peut entrer dans ton compte. Si ces demandes se répètent, écris-nous à <a href="mailto:securite@zola-rdc.com" style="color:#e8175d;">securite@zola-rdc.com</a>.</p></td></tr>
-<tr><td class="pad" style="padding:18px 36px 32px 36px;"><p style="margin:0;${F}font-size:15px;line-height:24px;color:#24262a;">L'équipe Zola</p></td></tr>
+<tr><td class="pad" style="padding:18px 36px 32px 36px;"><p style="margin:0;${F}font-size:15px;line-height:24px;color:#24262a;"><strong style="color:#101113;">L'équipe Zola</strong><br><span style="font-size:13px;color:#656a78;">Sécurité</span></p></td></tr>
 </table>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;"><tr><td align="center" style="padding:20px 12px 0 12px;${F}font-size:12px;line-height:18px;color:#8a8f9c;">Zola, un service de GOBLAIRE GROUP SAS<br>11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, RDC<br><a href="${SITE_URL}" style="color:#8a8f9c;">zola-rdc.com</a></td></tr></table>
+${mailFooter({ note: "Tu reçois cet e-mail parce qu'un code a été demandé avec ton adresse.", width: 520, font: 'Helvetica,Arial,sans-serif' })}
 </td></tr></table></body></html>`;
 }
 

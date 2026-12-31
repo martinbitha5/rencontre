@@ -4,6 +4,7 @@
 // Clé Brevo : BREVO_API_KEY en environnement, sinon Vault via
 // public.waitlist_config.
 import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import { mailFooter } from './mailFooter.ts';
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
 const SITE_URL = 'https://zola-rdc.com';
@@ -37,14 +38,11 @@ export function mailHtml(body: string, quoted: Quoted | null = null): string {
     <a href="${SITE_URL}" style="text-decoration:none;"><img src="${LOGO_URL}" width="52" height="52" alt="Zola" style="display:block;border:0;border-radius:13px;"></a>
   </td></tr>
   <tr><td style="padding:22px 30px 8px;">${paragraphs}${quote}</td></tr>
-  <tr><td style="padding:16px 30px 26px;border-top:1px solid #f0f1f4;font-size:13px;line-height:1.5;color:#656a78;">
-    <strong style="color:#101113;">L'équipe Zola</strong><br>
-    <a href="${SITE_URL}" style="color:#fd267a;text-decoration:none;">zola-rdc.com</a> · support@zola-rdc.com
+  <tr><td style="padding:8px 30px 30px;font-size:15px;line-height:1.6;color:#24262a;">
+    <strong style="color:#101113;">L'équipe Zola</strong><br><span style="font-size:13px;color:#656a78;">Support</span>
   </td></tr>
 </table>
-<div style="max-width:580px;margin:14px auto 0;font-size:11px;line-height:1.5;color:#979eaf;text-align:center;">
-  Zola est un service de GOBLAIRE GROUP SAS, 11ᵉ niveau, immeuble Equity BCDC, 15 boulevard du 30 Juin, Kinshasa, RDC.
-</div>
+${mailFooter({ note: 'Tu peux répondre directement à cet e-mail.', width: 580, font: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" })}
 </td></tr></table>
 </body></html>`;
 }
