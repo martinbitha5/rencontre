@@ -50,7 +50,7 @@ export const VisuelPrincipal: React.FC = () => {
           Rencontre des Congolais qui cherchent la même chose que toi.
         </div>
         <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
-          {["Profils vérifiés", "Gratuit", "100 % RDC"].map((t) => (
+          {["Profils vérifiés", "Gratuit", "100 % congolais"].map((t) => (
             <div
               key={t}
               style={{
