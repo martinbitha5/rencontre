@@ -207,3 +207,21 @@ résultat.
 Remotion est gratuit pour les personnes seules et les équipes jusqu'à trois
 personnes ; au-delà, une licence d'entreprise est requise
 (https://remotion.pro/license). À revoir si l'équipe Zola s'agrandit.
+
+## Pub explicative (`PubExplicative`)
+
+1080x1920, 38,5 s, avec voix off féminine, musique, sous-titres et
+annotations sur de vrais écrans de l'app (profils de démonstration).
+
+- Rendu : `node scripts/rendre-pub-explicative.mjs sortie.mp4` (ajouter des
+  instants en secondes pour obtenir des images de contrôle).
+- Minutage de la voix : `src/explicative/minutage.ts`. Changer la voix impose
+  de le remesurer.
+- Son : `son/voix-femme.mp3` (voix de synthèse), `son/musique.py` (musique
+  originale générée par le script, sans droits tiers), `son/mixer.sh` refait
+  `public/explicative/bande-son.m4a`.
+- Portraits : `public/explicative/personnes/`, licence Pexels, mêmes réserves
+  que pour `PubReseaux` : [grace](https://www.pexels.com/photo/2943689/),
+  [nadege](https://www.pexels.com/photo/28673617/),
+  [merveille](https://www.pexels.com/photo/2788815/),
+  [yannick](https://www.pexels.com/photo/936119/).

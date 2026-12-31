@@ -3,6 +3,8 @@ import "./index.css";
 import { ApercuAppStore } from "./ApercuAppStore";
 import { CarteMatch, carteMatchSchema } from "./CarteMatch";
 import { Montage } from "./Montage";
+import { DUREE } from "./explicative/minutage";
+import { PubExplicative } from "./explicative/PubExplicative";
 import { Pub } from "./pub/Pub";
 import { Ecran, ecranSchema } from "./playstore/Ecran";
 import { ECRANS } from "./playstore/ecrans";
@@ -45,6 +47,16 @@ export const RemotionRoot: React.FC = () => {
         width={1080}
         height={1920}
         defaultProps={{ disponible: false, musique: "" }}
+      />
+      {/* La pub explicative : voix off, musique, vrais écrans annotés. */}
+      <Composition
+        id="PubExplicative"
+        component={PubExplicative}
+        durationInFrames={Math.round(DUREE * 30)}
+        fps={30}
+        width={1080}
+        height={1920}
+        defaultProps={{ son: "explicative/bande-son.m4a" }}
       />
       <Folder name="Pub-Scenes">
         <Composition id="Pub-Accroche" component={Accroche} durationInFrames={105} fps={30} width={1080} height={1920} />
