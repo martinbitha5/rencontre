@@ -45,6 +45,7 @@ function Highlight({ name, query }: { name: string; query: string }) {
 
 export function CityAutocomplete({
   cities,
+  otherCities,
   value,
   onChange,
   placeholder = 'Ta ville',
@@ -59,6 +60,9 @@ export function CityAutocomplete({
   maxResults = MAX_SUGGESTIONS,
 }: {
   cities: City[];
+  // Villes de l'autre pays : proposées seulement si aucune de `cities` ne
+  // correspond à ce qui est tapé.
+  otherCities?: City[];
   value: City | null;
   onChange: (c: City | null) => void;
   placeholder?: string;
@@ -85,15 +89,16 @@ export function CityAutocomplete({
   const results = useMemo(() => {
     const q = flat(query.trim());
     if (!q) return [];
-    return cities
-      .filter((c) => flat(c.name).includes(q))
+    const matching = (list: City[]) => list.filter((c) => flat(c.name).includes(q));
+    const own = matching(cities);
+    return (own.length ? own : matching(otherCities ?? []))
       .sort(
         (a, b) =>
           Number(!flat(a.name).startsWith(q)) - Number(!flat(b.name).startsWith(q)) ||
           a.name.localeCompare(b.name, 'fr'),
       )
       .slice(0, maxResults);
-  }, [cities, query, maxResults]);
+  }, [cities, otherCities, query, maxResults]);
 
   const openSearch = () => {
     setQuery('');

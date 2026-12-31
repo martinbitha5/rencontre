@@ -85,9 +85,9 @@ function placeMessage(place: DetectedPlace, chosen: CountryCode | null): string 
     case 'unavailable':
       return 'Active la localisation de ton téléphone pour confirmer ta ville.';
     case 'wrong_country':
-      return `Tu sembles être en ${
-        place.country ? COUNTRIES[place.country].short : 'un autre pays'
-      } et non en ${chosen ? COUNTRIES[chosen].short : 'ce pays'}. Choisis le pays où tu vis.`;
+      return `Tu sembles être ${
+        place.country ? COUNTRIES[place.country].where : 'dans un autre pays'
+      } et non ${chosen ? COUNTRIES[chosen].where : 'dans ce pays'}. Choisis le pays où tu vis.`;
     case 'outside':
       return 'Zola est disponible en RDC et au Congo-Brazzaville. Tu sembles être en dehors de ces deux pays pour le moment.';
   }
@@ -362,6 +362,11 @@ export default function Onboarding() {
     if (!country) return [];
     return dbCities?.country === country ? dbCities.list : CITY_CATALOG[country];
   }, [country, dbCities]);
+  // Une ville de l'autre Congo reste trouvable : la choisir change de pays.
+  const otherCities = useMemo<City[]>(
+    () => COUNTRY_CODES.filter((c) => c !== country).flatMap((c) => CITY_CATALOG[c]),
+    [country],
+  );
   const [cityId, setCityId] = useState<number | null>(null);
   // Vérification de position, obligatoire pour passer l'étape de la ville.
   // null tant qu'elle n'a pas répondu.
@@ -506,8 +511,7 @@ export default function Onboarding() {
   ]);
 
   // Changer de pays repart de zéro côté ville : nouvelle liste, nouvelle
-  // vérification par la position. Les villes de l'autre pays ne sont jamais
-  // chargées.
+  // vérification par la position.
   const chooseCountry = (code: CountryCode) => {
     if (code === country) return;
     setCityId(null);
@@ -1024,8 +1028,12 @@ export default function Onboarding() {
                       ville où l'on se trouve vraiment est acceptée. */}
                   <CityAutocomplete
                     cities={cities}
+                    otherCities={otherCities}
                     value={chosenCity}
-                    onChange={(c) => setCityId(c ? c.id : null)}
+                    onChange={(c) => {
+                      if (c?.country) chooseCountry(c.country);
+                      setCityId(c ? c.id : null);
+                    }}
                     placeholder="Tape le nom de ta ville"
                     valueTone={positionCity && !cityAllowed ? 'warn' : 'ok'}
                     valueHint={
@@ -1033,9 +1041,7 @@ export default function Onboarding() {
                         ? `Tu sembles être à ${positionCity.name} en ce moment.`
                         : undefined
                     }
-                    notFoundText={`Aucune ville de ce nom en ${
-                      country ? COUNTRIES[country].short : 'ce pays'
-                    }.`}
+                    notFoundText="Cette ville n'est pas encore dans la liste. Choisis la grande ville la plus proche de toi."
                   />
 
                   {/* La position se vérifie en silence. On ne dit quelque chose
@@ -1046,7 +1052,7 @@ export default function Onboarding() {
                       {place.status === 'wrong_country' && place.country ? (
                         <OptionCard
                           emoji={COUNTRIES[place.country].flag}
-                          label={`Passer en ${COUNTRIES[place.country].short}`}
+                          label={`Je suis ${COUNTRIES[place.country].where}`}
                           hint="Tes villes seront celles de ce pays."
                           onPress={() => place.country && chooseCountry(place.country)}
                         />
