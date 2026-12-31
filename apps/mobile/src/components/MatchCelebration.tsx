@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -16,6 +15,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from '@/hooks/useRouter';
 import { getMyPhotos, photoUrl } from '@/services/api';
 import { useAuth } from '@/providers/auth';
 import { brandRose, noPhotoBg } from '@/theme';
@@ -57,6 +57,7 @@ const BURST_RADIUS = 110;
 
 export function MatchCelebrationHost() {
   const { profile } = useAuth();
+  const router = useRouter();
   const [match, setMatch] = useState<MatchInfo | null>(null);
   const [myPhoto, setMyPhoto] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -101,16 +102,18 @@ export function MatchCelebrationHost() {
   const openChat = () => {
     if (!match) return;
     const m = match;
-    setMatch(null);
-    router.push({
-      pathname: '/chat/[matchId]',
-      params: {
-        matchId: m.matchId,
-        name: m.name,
-        otherUserId: m.otherUserId,
-        photoPath: m.photoPath ?? '',
+    router.openFromModal(
+      {
+        pathname: '/chat/[matchId]',
+        params: {
+          matchId: m.matchId,
+          name: m.name,
+          otherUserId: m.otherUserId,
+          photoPath: m.photoPath ?? '',
+        },
       },
-    });
+      close,
+    );
   };
 
   return (

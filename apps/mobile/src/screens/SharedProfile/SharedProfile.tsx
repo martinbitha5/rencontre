@@ -75,8 +75,7 @@ export default function SharedProfile() {
   }, [id, myId, ready, attempt]);
 
   // dismissTo et non back : la fiche ouvre parfois l'app, il n'y a alors rien
-  // derrière. Et un retour fermerait la fenêtre de navigation, ce qui
-  // empêcherait « Ouvrir la conversation » (voir hooks/useRouter).
+  // derrière.
   const leave = useCallback(() => router.dismissTo('/(tabs)'), [router]);
 
   const like = async (profile: SharedView) => {
@@ -147,6 +146,7 @@ export default function SharedProfile() {
           profile={profile}
           onClose={leave}
           isSelf={isSelf}
+          asScreen
           onLike={canLike ? () => like(profile) : undefined}
         />
       </View>

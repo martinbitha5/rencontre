@@ -71,6 +71,8 @@ interface Props {
   // Fiche ouverte depuis la conversation elle-même : le bouton du bandeau
   // ferme simplement la fiche, on est déjà dans le chat.
   inConversation?: boolean;
+  /** Fiche affichée par un écran de navigation (lien partagé). */
+  asScreen?: boolean;
   // Match déjà connu de l'écran appelant (onglet Discussions) : le bandeau
   // s'affiche tout de suite, sans requête.
   knownMatchId?: string;
@@ -175,6 +177,7 @@ export function ProfileDetailModal({
   onToggleFavorite,
   isSelf,
   inConversation,
+  asScreen = false,
   knownMatchId,
   knownHasMessages,
 }: Props) {
@@ -307,9 +310,11 @@ export function ProfileDetailModal({
 
   const openConversation = () => {
     if (!matchId) return;
-    onClose();
-    if (inConversation) return;
-    router.push({
+    if (inConversation) {
+      onClose();
+      return;
+    }
+    const chat = {
       pathname: '/chat/[matchId]',
       params: {
         matchId,
@@ -317,7 +322,11 @@ export function ProfileDetailModal({
         otherUserId: profile.user_id,
         photoPath: photos[0]?.path ?? '',
       },
-    });
+    };
+    // Fiche ouverte par un lien : elle est elle-même un écran, la
+    // conversation prend sa place.
+    if (asScreen) router.replace(chat);
+    else router.openFromModal(chat, onClose);
   };
   const age = ageFromBirthDate(profile.birth_date);
 

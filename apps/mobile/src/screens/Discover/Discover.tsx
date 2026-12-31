@@ -1102,8 +1102,7 @@ export default function Discover() {
               <Button
                 title="Faire vérifier mon profil"
                 onPress={() => {
-                  setLimitReached(null);
-                  router.push('/verify-profile');
+                  router.openFromModal({ pathname: '/verify-profile' }, () => setLimitReached(null));
                 }}
               />
             )}

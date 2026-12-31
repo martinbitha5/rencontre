@@ -421,7 +421,7 @@ export default function VerifyProfile() {
             <Text style={styles.warningText}>
               Ajoute d’abord une photo à ton profil, sinon il n’y a rien à comparer.
             </Text>
-            <Pressable onPress={() => router.push('/(tabs)/profile/edit')} hitSlop={8}>
+            <Pressable onPress={() => router.push('/edit-profile')} hitSlop={8}>
               <Text style={styles.warningLink}>Ajouter</Text>
             </Pressable>
           </Reveal>

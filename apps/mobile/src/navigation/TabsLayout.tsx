@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import { Redirect, Tabs, usePathname } from 'expo-router';
+import { Tabs, usePathname } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -90,10 +90,9 @@ function profileTabIcon(photoPath: string | null) {
 // notifications, chez un visiteur qui n'avait pas encore de compte.
 export default function TabsLayout() {
   const { session, profile } = useAuth();
-  if (!session) return <Redirect href="/(auth)/welcome" />;
-  // Profil pas encore lu, ou compte à terminer : la navigation principale
-  // (RootLayout) envoie vers l'onboarding, rien à monter ici en attendant.
-  if (!profile?.is_onboarded) return null;
+  // Personne de connecté, profil pas encore lu, ou compte à terminer : la navigation principale
+  // (RootLayout) envoie vers l'accueil ou l'onboarding, rien à monter ici en attendant.
+  if (!session || !profile?.is_onboarded) return null;
   return <SignedInTabs />;
 }
 

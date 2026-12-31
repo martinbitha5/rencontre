@@ -4,11 +4,12 @@ import {
   Stack,
   ThemeProvider,
   useNavigationContainerRef,
+  usePathname,
   useRouter,
   useSegments,
   type Href,
 } from 'expo-router';
-import { lockNavigation } from '@/hooks/useRouter';
+import { lockNavigation, openHref, setCurrentSegments } from '@/hooks/useRouter';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
@@ -19,7 +20,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from '@/components/keyboard';
 import { AppLockProvider, useAppLock } from '@/providers/applock';
 import { AuthProvider, useAuth } from '@/providers/auth';
-import { wireNotificationNavigation, wireNotificationPrefetch } from '@/services/notifications';
+import {
+  takeLaunchNotificationUrl,
+  wireNotificationNavigation,
+  wireNotificationPrefetch,
+} from '@/services/notifications';
 import { restAudioSession } from '@/utils/audioSession';
 import { protectScreen } from '@/utils/screenProtection';
 import { bootThemePreference, watchSystemTheme } from '@/utils/themePreference';
@@ -39,6 +44,7 @@ import { cacheGet, cacheSet } from '@/utils/cache';
 import { colors, isDark, isIOS } from '@/theme';
 import { IS_EXPO_GO } from '@/utils/expoGo';
 import { markIntroDone } from '@/utils/introState';
+import { isLaunchReady, markLaunchReady } from '@/utils/launchGate';
 import { takeSharedProfile } from '@/utils/profileLink';
 import { preloadWelcomeVideo } from '@/utils/welcomeVideo';
 
@@ -92,6 +98,14 @@ function Gate({ children }: { children: React.ReactNode }) {
   const segments = useSegments();
   const router = useRouter();
   const firstRoute = useRef(true);
+  const pathname = usePathname();
+  const pathRef = useRef(pathname);
+  useEffect(() => {
+    pathRef.current = pathname;
+  }, [pathname]);
+  useEffect(() => {
+    setCurrentSegments(segments);
+  }, [segments]);
 
   useEffect(() => {
     // `syncing` : session connue mais profil pas encore chargé. Naviguer ici
@@ -125,6 +139,13 @@ function Gate({ children }: { children: React.ReactNode }) {
       router.replace('/onboarding');
     } else if (session && profile?.is_onboarded && (inAuthGroup || inOnboarding || inAway)) {
       router.replace('/(tabs)');
+    } else if (!isLaunchReady()) {
+      // Bon écran atteint au démarrage. App lancée par une notification :
+      // l'écran visé s'ouvre d'abord, sous l'intro, puis elle s'efface.
+      const url = session && profile?.is_onboarded && !away ? takeLaunchNotificationUrl() : null;
+      if (url) openHref(router, url as Href);
+      const t = setTimeout(markLaunchReady, url ? 250 : 32);
+      return () => clearTimeout(t);
     }
   }, [session, profile, loading, syncing, segments, router]);
 
@@ -143,7 +164,11 @@ function Gate({ children }: { children: React.ReactNode }) {
     !!profile?.is_onboarded && (profile.account_status ?? 'active') === 'active';
   useEffect(() => {
     if (loading || syncing || !session || !onboarded) return;
-    return wireNotificationNavigation((url) => router.push(url as Href));
+    return wireNotificationNavigation((url) => {
+      // Conversation (ou écran) déjà ouverte : rien à rouvrir par-dessus.
+      if (url.split('?')[0] === pathRef.current) return;
+      openHref(router, url as Href);
+    });
   }, [loading, syncing, session, onboarded, router]);
 
   // Profil partagé ouvert avant d'être connecté : on y revient une fois dans
@@ -295,14 +320,28 @@ export default function RootLayout() {
                     mode sombre pendant les transitions. Même raison pour le
                     fond du header de la conversation. */}
                 <Stack
-                  screenOptions={{
+                  screenOptions={({ route }) => ({
                     headerShown: false,
                     contentStyle: { backgroundColor: colors.background },
                     // Chaque plateforme garde sa grammaire de transition :
                     // glissement latéral natif avec retour au geste sur iOS,
-                    // fondu montant Material sur Android.
-                    animation: isIOS ? 'default' : 'fade_from_bottom',
-                  }}
+                    // fondu montant Material sur Android. Aucune pendant
+                    // l'intro, ni sous une fenêtre qui se ferme (openFromModal
+                    // dans hooks/useRouter).
+                    animation:
+                      !isLaunchReady() || (route.params as { instant?: string } | undefined)?.instant
+                        ? 'none'
+                        : isIOS
+                          ? 'default'
+                          : 'fade_from_bottom',
+                  })}
+                  screenListeners={({ navigation, route }) => ({
+                    focus: () => {
+                      if (!(route.params as { instant?: string } | undefined)?.instant) return;
+                      // Écran posé : le retour retrouve son animation.
+                      setTimeout(() => navigation.setParams({ instant: undefined }), 400);
+                    },
+                  })}
                 >
                   <Stack.Screen name="(auth)" />
                   <Stack.Screen name="onboarding" />
@@ -318,6 +357,7 @@ export default function RootLayout() {
                     }}
                   />
                   <Stack.Screen name="history" />
+                  <Stack.Screen name="edit-profile" />
                   <Stack.Screen name="archives" />
                   <Stack.Screen name="rewards" />
                   <Stack.Screen name="referral" />

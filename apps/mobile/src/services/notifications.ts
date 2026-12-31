@@ -175,14 +175,35 @@ export async function getPushPermission(): Promise<
   }
 }
 
-// Le tap de démarrage à froid ne doit être rejoué qu'une fois par lancement,
-// même si l'effet qui branche la navigation se remonte (changement de session).
-let coldStartHandled = false;
+function urlOf(response: NotificationResponse | null): string | null {
+  const data = response?.notification.request.content.data as { url?: unknown } | undefined;
+  return typeof data?.url === 'string' && data.url.startsWith('/') ? data.url : null;
+}
+
+// App fermée, lancée en touchant une notification : l'écran visé, lu une seule
+// fois par lancement. Lu tout de suite (sans attente), pour que l'intro
+// s'efface directement sur lui (voir utils/launchGate).
+let launchRead = false;
+let launchId: string | null = null;
+export function takeLaunchNotificationUrl(): string | null {
+  if (launchRead) return null;
+  launchRead = true;
+  try {
+    const Notifications = getNotifications();
+    if (!Notifications || !Device.isDevice) return null;
+    const response = Notifications.getLastNotificationResponse();
+    launchId = response?.notification.request.identifier ?? null;
+    return urlOf(response);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Branche l'ouverture de l'app au toucher d'une notification : navigue vers
- * `data.url` (posée par la edge function send-push), que l'app soit en
- * arrière-plan ou complètement fermée. Renvoie la fonction de nettoyage.
+ * `data.url` (posée par la edge function send-push), app ouverte ou en
+ * arrière-plan. App fermée : voir takeLaunchNotificationUrl. Renvoie la
+ * fonction de nettoyage.
  */
 // Derniers messages d'une conversation mis en cache d'avance, pour qu'elle
 // s'ouvre déjà remplie quand on touche la notification (02/12/2026). Avant,
@@ -234,21 +255,13 @@ export function wireNotificationNavigation(navigate: (url: string) => void): () 
   const Notifications = getNotifications();
   if (!Notifications || !Device.isDevice) return () => {};
 
-  const open = (response: NotificationResponse | null) => {
-    const data = response?.notification.request.content.data as { url?: unknown } | undefined;
-    prefetchConversation(data);
-    if (typeof data?.url === 'string' && data.url.startsWith('/')) navigate(data.url);
+  const open = (response: NotificationResponse) => {
+    // Celle qui a lancé l'app est déjà ouverte.
+    if (response.notification.request.identifier === launchId) return;
+    prefetchConversation(response.notification.request.content.data);
+    const url = urlOf(response);
+    if (url) navigate(url);
   };
-
-  // App fermée : la réponse qui a lancé l'app est disponible ici.
-  if (!coldStartHandled) {
-    coldStartHandled = true;
-    Notifications.getLastNotificationResponseAsync()
-      .then(open)
-      .catch(() => {});
-  }
-
-  // App ouverte ou en arrière-plan : tap sur la notification.
   const sub = Notifications.addNotificationResponseReceivedListener(open);
   return () => sub.remove();
 }

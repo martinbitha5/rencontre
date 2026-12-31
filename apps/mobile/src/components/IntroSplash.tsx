@@ -16,6 +16,7 @@ import { useAppLock } from '@/providers/applock';
 import { useAuth } from '@/providers/auth';
 import { FingerprintDraw } from '@/components/ZolaLogo';
 import { brandFlame as flame } from '@/theme';
+import { useLaunchReady } from '@/utils/launchGate';
 
 // Intro de démarrage, dans le prolongement EXACT de l'écran de démarrage
 // natif (app.json : logo empreinte blanc, 76 pt, centré, sur #fd267a).
@@ -51,9 +52,19 @@ export function IntroSplash({ onFinish }: { onFinish: () => void }) {
   // tenue, ET l'app derrière est prête (session chargée, verrou évalué). La
   // navigation de Gate s'est faite pendant l'intro : le fondu débouche
   // directement sur le bon écran.
-  const { loading, syncing } = useAuth();
-  const { ready: lockReady } = useAppLock();
-  const appReady = lockReady && !loading && !syncing;
+  const { loading, syncing, session } = useAuth();
+  const { ready: lockReady, locked } = useAppLock();
+  // Verrou par code : l'écran du code est l'arrivée, Gate n'est pas monté.
+  const arrived = useLaunchReady() || (locked && !!session);
+  const [waited, setWaited] = useState(false);
+  const booted = lockReady && !loading && !syncing;
+  const appReady = booted && (arrived || waited);
+  // Sécurité : l'intro ne reste jamais bloquée.
+  useEffect(() => {
+    if (!booted) return;
+    const t = setTimeout(() => setWaited(true), 2500);
+    return () => clearTimeout(t);
+  }, [booted]);
 
   const reduceMotion = useReducedMotion();
   const [animDone, setAnimDone] = useState(false);

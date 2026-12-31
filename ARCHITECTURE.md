@@ -213,6 +213,8 @@ Supabase expose automatiquement l'API REST (PostgREST) filtrée par la RLS. Les 
 
 **Retour de Google / Apple dans l'app (31/12/2026).** La page Google s'ouvre dans un onglet du navigateur et revient par `zola://auth-callback`. Ce lien n'est pas un écran : `app/+native-intent.tsx` empêche la navigation de bouger et `providers/auth` (`finishOAuth`) ouvre la session sous un voile. Il est accepté quel que soit le moment où il arrive (avant ou après le retour au premier plan, ou dans une app qu'Android a relancée), mais seulement si ce téléphone l'a demandé depuis moins de 15 minutes (`utils/oauthReturn.ts`). Un profil illisible à cause du réseau ne mène plus à l'inscription.
 
+**Un appui mène droit à l'écran (31/12/2026).** Aucun écran de passage ne doit se voir. Quatre règles : (1) l'intro ne s'efface qu'une fois l'app sur son écran d'arrivée, y compris celui d'une notification touchée app fermée (`utils/launchGate.ts`, signal donné par `Gate`) ; (2) depuis une fenêtre plein écran (match, fiche, rappel), utiliser `openFromModal` de `hooks/useRouter` : l'écran se pose dessous, puis la fenêtre se ferme ; (3) `push` et `navigate` vers un onglet reviennent aux onglets déjà ouverts au lieu d'en empiler une copie (`openHref`) ; (4) Modifier le profil est à la racine (`/edit-profile`), l'ancienne adresse `/(tabs)/profile/edit` des notifications y est redirigée.
+
 ### Appels audio et vidéo : retirés le 21/12/2026
 
 Les appels Agora (migrations 110, 111 et 114, 16 au 17/12/2026) ont été

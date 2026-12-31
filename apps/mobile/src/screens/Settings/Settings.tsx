@@ -191,7 +191,7 @@ export default function Settings() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScreenHeader title="Paramètres" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Row label="Modifier mon profil" onPress={() => router.push('/(tabs)/profile/edit')} />
+        <Row label="Modifier mon profil" onPress={() => router.push('/edit-profile')} />
         <Row label="Filtres de recherche" onPress={() => router.push('/preferences')} />
         <Row label="Parrainage" onPress={() => router.push('/referral')} />
 

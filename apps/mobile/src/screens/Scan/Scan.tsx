@@ -235,7 +235,8 @@ export default function Scan() {
   const goToParty = () => {
     closeOutcome();
     // Rencontres passe automatiquement en mode soirée
-    router.replace('/(tabs)');
+    // Retour aux onglets déjà ouverts, sans en monter une seconde copie.
+    router.dismissTo('/(tabs)');
   };
 
   return (

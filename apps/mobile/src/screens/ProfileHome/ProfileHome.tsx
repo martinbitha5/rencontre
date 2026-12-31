@@ -262,7 +262,7 @@ export default function ProfileHome() {
             <TopIcon
               icon="create"
               label="Modifier mon profil"
-              onPress={() => router.push('/(tabs)/profile/edit')}
+              onPress={() => router.push('/edit-profile')}
             />
           </View>
         </View>
@@ -357,7 +357,7 @@ export default function ProfileHome() {
               style={({ pressed }) => [styles.prompt, pressed && { opacity: 0.85 }]}
               onPress={() => {
                 haptic.tap();
-                if (completion < 100) router.push('/(tabs)/profile/edit');
+                if (completion < 100) router.push('/edit-profile');
                 else setPreviewing(true);
               }}
             >

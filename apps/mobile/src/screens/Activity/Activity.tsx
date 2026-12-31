@@ -768,6 +768,11 @@ export default function Activity() {
   const { width } = useWindowDimensions();
   const pagerRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const didInitScroll = useRef(false);
+  const { section: wanted } = useLocalSearchParams<{ section?: string }>();
+  // Page à montrer à la première mise en page, et pager caché tant qu'il n'y
+  // est pas (ouverture directe sur Likes).
+  const startSection = useRef<Section | null>(null);
+  const [pagerPlaced, setPagerPlaced] = useState(!wanted);
 
   const syncSection = useCallback((index: number) => {
     const next = SECTIONS[Math.max(0, Math.min(SECTIONS.length - 1, index))];
@@ -801,13 +806,15 @@ export default function Activity() {
   // Discussions, ligne de likes des Notifications) : /likes?section=likers.
   // Le paramètre est consommé une fois, puis effacé, pour que revenir sur
   // l'onglet ne ramène pas de force sur cette page.
-  const { section: wanted } = useLocalSearchParams<{ section?: string }>();
   useEffect(() => {
     if (loading || !wanted || !SECTIONS.includes(wanted as Section)) return;
     const key = wanted as Section;
+    // La page se place tout de suite : DMs ne s'affiche pas avant.
+    startSection.current = key;
+    pagerRef.current?.scrollTo({ x: SECTIONS.indexOf(key) * width, animated: false });
     requestAnimationFrame(() => {
       setSection(key);
-      pagerRef.current?.scrollTo({ x: SECTIONS.indexOf(key) * width, animated: false });
+      setPagerPlaced(true);
     });
     router.setParams({ section: undefined });
   }, [wanted, loading, width, router]);
@@ -871,7 +878,7 @@ export default function Activity() {
         </View>
       </View>
 
-      <View style={styles.pagerWrap}>
+      <View style={[styles.pagerWrap, !pagerPlaced && { opacity: 0 }]}>
         {/* Les quatre pages défilent au balayage horizontal ; toucher un
             onglet amène à la même page. Toutes restent montées : les listes
             sont déjà chargées, changer de page est instantané. */}
@@ -889,7 +896,10 @@ export default function Activity() {
           onLayout={() => {
             if (didInitScroll.current) return;
             didInitScroll.current = true;
-            pagerRef.current?.scrollTo({ x: SECTIONS.indexOf(section) * width, animated: false });
+            pagerRef.current?.scrollTo({
+              x: SECTIONS.indexOf(startSection.current ?? section) * width,
+              animated: false,
+            });
           }}
           onMomentumScrollEnd={(e) => syncSection(Math.round(e.nativeEvent.contentOffset.x / width))}
         >

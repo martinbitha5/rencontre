@@ -35,7 +35,7 @@ type Kind = 'photos' | 'verify';
 const INK = '#101113';
 
 // Écrans où un rappel serait hors de propos.
-const QUIET_PATHS = ['/profile/edit', '/verify-profile', '/onboarding', '/app-lock', '/chat'];
+const QUIET_PATHS = ['/edit-profile', '/verify-profile', '/onboarding', '/app-lock', '/chat'];
 
 function keyFor(uid: string, kind: Kind | 'any') {
   return `nudge:${kind}:${uid}`;
@@ -131,8 +131,10 @@ export function ProfileNudge() {
   const later = () => setNudge(null);
   const act = () => {
     const kind = nudge.kind;
-    setNudge(null);
-    router.push(kind === 'photos' ? '/(tabs)/profile/edit' : '/verify-profile');
+    router.openFromModal(
+      { pathname: kind === 'photos' ? '/edit-profile' : '/verify-profile' },
+      later,
+    );
   };
 
   const isPhotos = nudge.kind === 'photos';
