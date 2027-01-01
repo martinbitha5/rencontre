@@ -10,6 +10,12 @@ const OPEN_URL = `${SITE}/ouvrir`;
 const LOGO_URL = 'https://img.mailinblue.com/11818379/images/rnb/original/6aa5dc2c89731999b7229df2.png';
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
+const SOCIAL = [
+  ['tiktok', 'TikTok', 'https://www.tiktok.com/@zola_rdc.com'],
+  ['instagram', 'Instagram', 'https://www.instagram.com/zola_rencontre'],
+  ['facebook', 'Facebook', 'https://www.facebook.com/share/1ERtDEN7dV/'],
+];
+
 type Tip = { image: string; title: string; text: string };
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -30,6 +36,10 @@ function tipsFor(verified: boolean): Tip[] {
 
 const button = (label: string) => `<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;"><tr><td align="center" bgcolor="#e8175d" style="border-radius:999px;background:#e8175d;">
 <a href="${OPEN_URL}" style="display:inline-block;padding:15px 40px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">${label}</a></td></tr></table>`;
+
+const social = `<p style="margin:0 0 14px;font-family:${FONT};font-size:15px;line-height:22px;font-weight:600;color:#101113;">Suis-nous aussi ici</p>
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center"><tr>${SOCIAL.map(([image, label, url]) =>
+  `<td style="padding:0 8px;"><a href="${url}" style="text-decoration:none;color:#4b505c;"><img src="${IMG}/${image}.png" width="44" height="44" alt="${label}" style="display:block;border:0;"></a></td>`).join('')}</tr></table>`;
 
 export function welcomeMessage(m: { name: string | null; verified: boolean }) {
   const name = (m.name ?? '').replace(/\s+/g, ' ').trim();
@@ -55,10 +65,11 @@ export function welcomeMessage(m: { name: string | null; verified: boolean }) {
 <tr><td align="center" style="padding:24px 20px 6px;">${button(nb("C'est parti !"))}</td></tr>
 ${rows}
 <tr><td align="center" style="padding:38px 20px 14px;">${button('Ouvrir Zola')}</td></tr>
+<tr><td align="center" style="padding:26px 20px 0;">${social}</td></tr>
 </table>
 ${mailFooter({ note: "Tu reçois cet e-mail parce que tu viens de créer ton profil sur Zola. Tu peux y répondre directement.", width: 560, font: FONT })}
 </td></tr></table></body></html>`;
 
-  const text = [title, '', intro, '', ...tips.flatMap((t) => [nb(t.title), nb(t.text), '']), `Ouvrir Zola : ${OPEN_URL}`, '', "L'équipe Zola", 'zola-rdc.com'].join('\n');
+  const text = [title, '', intro, '', ...tips.flatMap((t) => [nb(t.title), nb(t.text), '']), `Ouvrir Zola : ${OPEN_URL}`, '', ...SOCIAL.map(([, label, url]) => `${label} : ${url}`), '', "L'équipe Zola", 'zola-rdc.com'].join('\n');
   return { subject: `Bienvenue sur Zola${name ? `, ${name}` : ''} ❤️`, body: text, html, text };
 }
