@@ -7,6 +7,8 @@ import { DUREE } from "./explicative/minutage";
 import { PubExplicative } from "./explicative/PubExplicative";
 import { DUREE_NOUVEL_AN, PubNouvelAn } from "./nouvelan/PubNouvelAn";
 import { Pub } from "./pub/Pub";
+import { EcranIphone, ECRANS_APPLE, TAILLES_APPLE } from "./appstore/EcranIphone";
+import { EnTete, FORMATS_APPLE } from "./appstore/EnTete";
 import { Ecran, ecranSchema } from "./playstore/Ecran";
 import { ECRANS } from "./playstore/ecrans";
 import { Icone } from "./playstore/Icone";
@@ -200,6 +202,33 @@ export const RemotionRoot: React.FC = () => {
             schema={pliableSchema}
             {...TAILLES[p.format]}
             defaultProps={p}
+          />
+        ))}
+      </Folder>
+
+      {/* Fiche App Store : images fixes, rendues par
+          scripts/rendre-app-store.mjs dans le dossier app-store/. */}
+      <Folder name="AppStore">
+        {TAILLES_APPLE.map(({ nom, width, height }) =>
+          ECRANS_APPLE.map((e, i) => (
+            <Still
+              key={`${nom}-${e.capture}`}
+              id={`AppStore-${nom}-${i + 1}`}
+              component={EcranIphone}
+              width={width}
+              height={height}
+              defaultProps={{ ...e, width, height }}
+            />
+          )),
+        )}
+        {FORMATS_APPLE.map(({ id, width, height, echelle }) => (
+          <Still
+            key={id}
+            id={id}
+            component={EnTete}
+            width={width}
+            height={height}
+            defaultProps={{ echelle, width, height }}
           />
         ))}
       </Folder>
