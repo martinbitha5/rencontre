@@ -1,4 +1,5 @@
 // Barre du haut et pied de page communs aux pages d'article.
+import { Copyright } from './Copyright';
 import type { ReactNode } from 'react';
 
 export function ArticleTopbar() {
@@ -19,7 +20,7 @@ export function ArticleFooter() {
   return (
     <footer>
       <nav className="foot-nav"><a href="/blog">Blog</a> <a href="/faq">F.A.Q</a> <a href="/conditions">Conditions générales</a> <a href="/confidentialite">Confidentialité</a> <a href="/conseils">Conseils et sécurité</a> <a href="/securite-enfants">Sécurité des enfants</a> <a href="/mentions-legales">Mentions légales</a> <a href="/contact">Contact</a></nav>
-      <p className="foot-copy">© 2026 GOBLAIRE GROUP SAS. Tous droits réservés.</p>
+      <p className="foot-copy"><Copyright /></p>
     </footer>
   );
 }

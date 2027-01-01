@@ -255,7 +255,7 @@ export default function Settings() {
         <Row label="Supprimer mon compte" danger onPress={() => router.push('/delete-account')} />
 
         <Text style={styles.footer}>
-          © 2026 Zola · version {Constants.expoConfig?.version ?? '1.0.0'}
+          © {new Date().getFullYear()} Zola · version {Constants.expoConfig?.version ?? '1.0.0'}
         </Text>
       </ScrollView>
 

@@ -13,7 +13,8 @@ import { prerenderPages } from './src/lib/prerender-pages.ts';
 export default defineConfig(async () => ({
   server: { port: 4173 },
   // Version des feuilles de style du backoffice (admin.css?v=...).
-  define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
+  // Année du pied de page dans le HTML pré-rendu (components/Copyright.tsx).
+  define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)), __BUILD_YEAR__: new Date().getFullYear() },
   build: { chunkSizeWarningLimit: 800, assetsDir: 'assets' },
   plugins: [
     tanstackStart({

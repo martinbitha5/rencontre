@@ -1,4 +1,5 @@
 // Le bandeau de chiffres affiche un vrai compteur (voir src/lib/counter.js).
+import { Copyright } from '../components/Copyright';
 import { createFileRoute } from '@tanstack/react-router';
 import { fetchCounter } from '../lib/counter.js';
 import { storeNote } from '../lib/stores.js';
@@ -293,7 +294,7 @@ function Page() {
               <p className="about">{storeNote()}</p>
             </div>
           </div>
-          <div className="foot-bottom">© 2026 GOBLAIRE GROUP SAS. Tous droits réservés.</div>
+          <div className="foot-bottom"><Copyright /></div>
         </div>
       </footer>
       <Analytics />

@@ -1,4 +1,5 @@
 
+import { Copyright } from '../components/Copyright';
 import { createFileRoute } from '@tanstack/react-router';
 import { ICON_AND_FONT_LINKS } from '../lib/head';
 import Analytics from '../components/Analytics';
@@ -37,7 +38,7 @@ function Page() {
       </main>
       <footer>
         <nav className="foot-nav"><a href="/blog">Blog</a> <a href="/faq">F.A.Q</a> <a href="/conditions">Conditions générales</a> <a href="/confidentialite">Confidentialité</a> <a href="/contact">Contact</a></nav>
-        <p className="foot-copy">© 2026 GOBLAIRE GROUP SAS. Tous droits réservés.</p>
+        <p className="foot-copy"><Copyright /></p>
       </footer>
       <Analytics />
     </>
