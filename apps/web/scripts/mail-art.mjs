@@ -68,6 +68,14 @@ const ART = {
     <circle cx="300" cy="214" r="54" fill="${C.white}"/><circle cx="300" cy="214" r="45" fill="${C.rose}"/>${heart(300, 219, .6, C.white)}
     ${heart(300, 84, .5, C.rose, -8)}${heart(342, 52, .28, C.blush, 14)}${heart(520, 74, .34, C.rose, 16)}${heart(70, 96, .3, C.blush, -18)}
     ${spark(112, 48, 1.1, C.sun)}${spark(548, 318, 1.1, C.sun)}${spark(60, 316, .9, C.rose)}`],
+  retour: [600, 400, `
+    <path d="M52 214C30 104 150 34 290 44 420 52 566 92 560 214 554 330 430 372 292 366 160 362 70 316 52 214Z" fill="${C.pale}"/>
+    ${phone(300, 200, -4, `<rect x="-110" y="-170" width="220" height="340" fill="${C.sun}"/><g transform="translate(0 4) scale(1.16)">${woman()}</g>
+      <rect x="-82" y="92" width="164" height="42" rx="21" fill="${C.white}"/>${heart(0, 115, .36, C.rose)}`, 204, 316)}
+    <g transform="translate(150 150) rotate(-7)"><path d="M-62-42H62A22 22 0 0 1 84-20V18A22 22 0 0 1 62 40H44L30 64 14 40H-62A22 22 0 0 1-84 18V-20A22 22 0 0 1-62-42Z" fill="${C.rose}"/><rect x="-58" y="-18" width="104" height="12" rx="6" fill="${C.white}"/><rect x="-58" y="6" width="66" height="12" rx="6" fill="${C.white}" opacity=".65"/></g>
+    <g transform="translate(446 130) rotate(10)"><circle r="46" fill="${C.white}"/><path d="M0-27C15-27 20-15 20-3 20 8 24 12 28 17H-28C-24 12-20 8-20-3-20-15-15-27 0-27Z" fill="${C.ink}"/><path d="M-8 22A8 8 0 0 0 8 22Z" fill="${C.ink}"/><circle cx="20" cy="-21" r="12" fill="${C.rose}"/></g>
+    ${heart(466, 262, .5, C.rose, 12)}${heart(512, 222, .28, C.blush, -10)}${heart(118, 286, .36, C.blush, -14)}
+    ${spark(78, 92, 1.1, C.sun)}${spark(528, 78, 1, C.sun)}${spark(170, 330, .9, C.rose)}${spark(452, 330, .9, C.sun)}`],
   profil: [360, 240, `
     <ellipse cx="180" cy="128" rx="160" ry="100" fill="${C.pale}"/>
     <rect x="76" y="40" width="188" height="172" rx="24" fill="${C.ink}" opacity=".12" transform="translate(5 8)"/><rect x="76" y="40" width="188" height="172" rx="24" fill="${C.white}"/>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
+<title>Ne plus recevoir nos e-mails</title>
+<meta name="theme-color" content="#ffffff" />
+<link rel="icon" href="/favicon.ico" />
+<link rel="stylesheet" href="/theme.css" />
+<style>
+  body { display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 24px; }
+  main { text-align: center; max-width: 380px; width: 100%; }
+  .brand { display: inline-block; margin-bottom: 28px; }
+  h1 { font-size: 1.7rem; font-weight: 900; line-height: 1.2; margin-bottom: 12px; }
+  p { color: var(--muted); margin-bottom: 24px; }
+  .btn { display: block; width: 100%; margin: 0 0 12px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="/">ZOLA</a>
+  <h1 id="title">Ne plus recevoir nos&nbsp;mails&nbsp;?</h1>
+  <p id="text">Vous ne recevrez plus les nouvelles et les rappels de Zola. Les e-mails liés à votre compte, comme le code de connexion, continueront d'arriver.</p>
+  <button class="btn" id="stop" type="button">Me désabonner</button>
+</main>
+<script>
+  // Lien « Ne plus recevoir ces e-mails » des e-mails groupés (migration 126).
+  // Un bouton, et non un effet à l'ouverture : les antivirus de messagerie
+  // ouvrent les liens tout seuls.
+  var token = new URLSearchParams(location.search).get('t') || '';
+  var stop = document.getElementById('stop');
+  function say(title, text) {
+    document.getElementById('title').textContent = title;
+    document.getElementById('text').textContent = text;
+  }
+  function invalid() {
+    say('Ce lien ne marche pas', 'Écrivez-nous à support@zola-rdc.com et nous vous désabonnerons.');
+    stop.style.display = 'none';
+  }
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token)) invalid();
+  stop.addEventListener('click', function () {
+    stop.disabled = true;
+    fetch('https://sbsxgwdpdjxsrxcccwno.supabase.co/rest/v1/rpc/unsubscribe_mailing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_m7L5upRFZXPIaBltmLIkAQ_P77Ij01u' },
+      body: JSON.stringify({ p_token: token }),
+    }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (ok) {
+      if (!ok) { invalid(); return; }
+      stop.style.display = 'none';
+      say("C'est fait", 'Vous ne recevrez plus ces e-mails.');
+    }).catch(function () {
+      stop.disabled = false;
+      say('Ça n’a pas marché', 'Vérifiez votre connexion, puis réessayez.');
+    });
+  });
+</script>
+</body>
+</html>

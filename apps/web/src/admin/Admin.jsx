@@ -13,6 +13,7 @@ import {
 import { pageEvents } from './events.jsx';
 import { pageBlog } from './blog.jsx';
 import { pageTeamMessages } from './messages.jsx';
+import { pageMailing } from './mailing.jsx';
 import { pageMail } from './mail.jsx';
 import { SEARCH, applyLocalSearch, setupSearch } from './search.jsx';
 import { paintCounts, paintVerifCount, paintMailCount, paintPartnerCount } from './counts.jsx';
@@ -41,6 +42,7 @@ const BUILDERS = {
   testers: pageTesters,
   messages: pageTeamMessages,
   mail: pageMail,
+  mailing: pageMailing,
   guide: pageGuide,
 };
 const PAGES = Object.fromEntries(Object.entries(BUILDERS).map(([k, fn]) => [k, [PAGE_LABELS[k], fn]]));

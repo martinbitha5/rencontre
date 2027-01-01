@@ -20,6 +20,7 @@ export const PAGE_LABELS = {
   partners: 'Partenaires',
   blog: 'Blog',
   mail: 'Courrier',
+  mailing: 'Mails groupés',
   waitlist: "Liste d'attente",
   team: 'Administrateurs',
   audit: 'Journal des actions',
@@ -51,7 +52,7 @@ export const SECTIONS = [
   { id: 'members', label: 'Membres', icon: I.members, pages: ['users', 'departures', 'conversation', 'testers', 'messages'] },
   { id: 'events', label: 'Soirées', icon: I.events, pages: ['events', 'partners'] },
   { id: 'content', label: 'Contenu', icon: I.content, pages: ['blog'] },
-  { id: 'mail', label: 'Courrier', icon: I.mail, pages: ['mail', 'waitlist'] },
+  { id: 'mail', label: 'Courrier', icon: I.mail, pages: ['mail', 'mailing', 'waitlist'] },
   { id: 'settings', label: 'Paramètres', icon: I.settings, pages: ['team', 'audit', 'economy', 'nudges', 'guide'], bottom: true },
 ];
 

@@ -395,6 +395,22 @@ Hostinger n'envoie qu'environ 200 caractères du texte. Le texte entier est derr
 range dans `inbound_mail.body`. Le format de ce fichier n'est pas documenté ; s'il n'est
 pas reconnu, l'extrait reste et les noms de ses champs sont écrits dans les journaux.
 
+### E-mails groupés (migration 126, 01/01/2027)
+
+Backoffice, Courrier > Mails groupés (administrateurs). On choisit les membres
+inactifs depuis 3, 7, 14 ou 30 jours, ou tous les inscrits ; texte de relance
+prérempli, aperçu, test à soi-même, puis envoi. `admin_create_mailing()` fige la
+liste dans `mailing_recipients` ; la fonction Edge `admin-mailing` envoie par
+lots de 20 pris avec `claim_mailing_batch()`, le backoffice la rappelle
+jusqu'au bout (« Reprendre » si la page a été fermée). Une personne revenue
+entre-temps est passée, et une relance aux inactifs laisse 7 jours de repos.
+Plafond de 200 e-mails groupés sur 24 heures : Brevo en permet 300 par jour,
+codes de connexion compris.
+
+Désinscription : `/desabonnement?t=<jeton>` (`unsubscribe_mailing()`,
+`mailing_optouts`), sans effet sur les e-mails du compte. La mise en page vit
+dans `supabase/functions/_shared/mailing.ts`, que l'aperçu importe aussi.
+
 ## 7. Backoffice (apps/web/src/routes/admin.tsx)
 
 Page statique servie par Hostinger (`admin.html`), protégée par `noindex`. Depuis le

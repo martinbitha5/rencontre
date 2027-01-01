@@ -18,6 +18,9 @@ const PREVIEW = {
     series,
   },
   admin_list_verifications: { pending: 2, items: [] },
+  admin_mailing_counts: { 0: 88, 3: 60, 7: 37, 14: 12, 30: 1 },
+  admin_create_mailing: { id: 2 },
+  admin_list_mailings: [],
   admin_inbound_mail_counts: { new: 4, securite_new: 0 },
   admin_list_waitlist: { total: 121, week: 9, items: [] },
 };
