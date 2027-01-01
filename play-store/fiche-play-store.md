@@ -107,8 +107,8 @@ pas les remplir à ta place.
 - Accès à l'application, Google demande un compte de test pour examiner une
   application avec connexion. L'app se connecte d'habitude par un code reçu
   par e-mail, que Google ne peut pas recevoir. Crée donc un compte dédié avec
-  un mot de passe, l'examinateur passe par le lien « Connexion avec mot de
-  passe » de l'écran de connexion.
+  un mot de passe, l'examinateur passe par le bouton « Connexion avec mot de
+  passe » de l'écran « Connexion » (à partir de la version 27).
 - Normes de sécurité des enfants, la page
   https://zola-rdc.com/securite-enfants peut servir de lien.
 

@@ -129,6 +129,25 @@ export default function AuthMethods() {
             />
             <Text style={styles.btnLimeText}>{`${verb} avec un e-mail`}</Text>
           </Pressable>
+          {/* Comptes qui ont un mot de passe (dont celui donné à Google pour
+              l'examen de l'app) : sans ce bouton, ils partaient sur le code
+              reçu par e-mail et restaient bloqués. */}
+          {!isSignup && (
+            <Pressable
+              style={[styles.btn, styles.btnOutline]}
+              onPress={() => router.push('/(auth)/password')}
+              disabled={busy !== null}
+              accessibilityRole="button"
+            >
+              <Ionicons
+                name="lock-closed-outline"
+                size={20}
+                color="#ffffff"
+                style={styles.btnIcon}
+              />
+              <Text style={styles.btnLimeText}>Connexion avec mot de passe</Text>
+            </Pressable>
+          )}
         </View>
       </SafeAreaView>
     </View>

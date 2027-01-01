@@ -38,5 +38,11 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.28)',
   },
+  // Bouton mot de passe : contour seul, en retrait de Google et de l'e-mail.
+  btnOutline: {
+    backgroundColor: 'rgba(16, 17, 19, 0.45)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
+  },
   btnLimeText: { fontSize: 16, fontWeight: '700', color: '#ffffff' },
 });
