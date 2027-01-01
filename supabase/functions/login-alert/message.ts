@@ -6,6 +6,13 @@ export type Geo = {
 
 const GOOGLE_ASN = '15169';
 
+// Réponse d'ipwho.is ramenée à la forme de GeoJS.
+export function fromIpwhois(d: unknown): Geo | null {
+  const r = d as { success?: boolean; city?: string; country?: string; country_code?: string; connection?: { asn?: number; org?: string } };
+  if (!r?.success) return null;
+  return { city: r.city, country: r.country, country_code: r.country_code, asn: r.connection?.asn, organization_name: r.connection?.org };
+}
+
 // Lieu en clair. Les serveurs de Google (équipe de validation de Google Play,
 // VPN Google) sont nommés : leur ville ne voudrait rien dire.
 export function placeOf(geo: Geo | null): string {

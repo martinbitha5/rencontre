@@ -365,10 +365,17 @@ Un envoi raté repart le lendemain.
 Supabase écrit une ligne dans `auth.sessions` à chaque vraie connexion ; rouvrir l'app ne
 fait que rafraîchir la session. Le trigger `on_session_login_alert` note la connexion dans
 `login_alerts` (30 jours) et appelle par pg_net la fonction Edge `login-alert`, déployée avec
-`--no-verify-jwt` et protégée par `x-push-secret`. Elle demande le lieu de l'IP à GeoJS
-(seule l'IP sort) et envoie « Content de te retrouver ». Pas d'e-mail à l'inscription, un
+`--no-verify-jwt` et protégée par `x-push-secret`. Elle demande le lieu de l'IP à
+ipwho.is, sinon à GeoJS (seule l'IP sort), et envoie « Content de te retrouver ». Pas d'e-mail à l'inscription, un
 seul par adresse IP toutes les 10 minutes, dix par jour au plus. Une panne ne bloque jamais
 la connexion.
+
+### E-mail de bienvenue (migration 125, 01/01/2027)
+
+Quand `profiles.is_onboarded` passe à vrai, le trigger `on_profile_welcome_mail` appelle la
+fonction Edge `welcome-mail` (`--no-verify-jwt`, `x-push-secret`), quel que soit le mode
+d'inscription. `welcome_mails` garde une ligne par personne : un seul envoi, jamais aux
+membres inscrits avant la migration.
 
 ### Courrier : écrire, répondre, suivre (migration 121, 30/12/2026)
 

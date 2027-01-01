@@ -143,7 +143,7 @@ function Page() {
             <li><strong>Interswitch</strong>, via son service de paiement MultiPay : traitement des paiements effectués depuis l'application en République démocratique du Congo. Nous lui transmettons le montant, votre numéro de téléphone et votre adresse e-mail. Il nous renvoie l'état de la transaction, jamais vos coordonnées bancaires.</li>
             <li><strong>Apple et Google</strong> : traitement des achats et gestion des abonnements effectués via l'App Store et Google Play. Ils nous transmettent l'état de votre abonnement, jamais vos coordonnées bancaires.</li>
           </ul>
-          <p>Pour indiquer le lieu approximatif dans l'e-mail envoyé à chaque nouvelle connexion, nous interrogeons le service public <strong>GeoJS</strong>. Il ne reçoit que l'adresse IP de la connexion, sans votre nom, votre e-mail ni aucun identifiant de compte.</p>
+          <p>Pour indiquer le lieu approximatif dans les e-mails de connexion (code et nouvelle connexion), nous interrogeons le service <strong>ipwhois.io</strong>, ou <strong>GeoJS</strong> s'il ne répond pas. Ils ne reçoivent que l'adresse IP de la connexion, sans votre nom, votre e-mail ni aucun identifiant de compte.</p>
           <p>Nous pouvons également transmettre des données lorsque la loi l'exige (réquisition judiciaire, obligation de signalement), pour établir ou défendre un droit en justice, ou pour protéger l'intégrité physique d'une personne. En cas de cession de l'activité, les données suivraient le service, sous les mêmes garanties, et vous en seriez informé.</p>
         </section>
         <section id="hebergement">

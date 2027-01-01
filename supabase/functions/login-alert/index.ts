@@ -4,12 +4,13 @@
 // partagé x-push-secret, le même que send-push. Pas de JWT : verify_jwt est
 // désactivé, c'est ce secret qui protège la fonction.
 //
-// Le lieu vient de GeoJS (get.geojs.io) : seule l'adresse IP lui est envoyée,
-// jamais le nom ni l'e-mail. S'il ne répond pas, l'e-mail part sans le lieu.
+// Le lieu vient d'ipwho.is, comme pour le code de connexion, sinon de GeoJS :
+// seule l'adresse IP leur est envoyée, jamais le nom ni l'e-mail. Si aucun ne
+// répond, l'e-mail part sans le lieu.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { brevoKey, sendMail } from '../_shared/mail.ts';
-import { loginMessage, type Geo } from './message.ts';
+import { fromIpwhois, loginMessage, type Geo } from './message.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
@@ -24,17 +25,21 @@ function sameSecret(a: string, b: string): boolean {
 
 async function locate(ip: string | null): Promise<Geo | null> {
   if (!ip) return null;
-  try {
-    const res = await fetch(`https://get.geojs.io/v1/ip/geo/${encodeURIComponent(ip)}.json`, {
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) throw new Error(String(res.status));
-    const data = await res.json();
-    return (Array.isArray(data) ? data[0] : data) ?? null;
-  } catch (e) {
-    console.error('lieu introuvable', (e as Error).message);
-    return null;
+  const sources: [string, (d: unknown) => Geo | null][] = [
+    [`https://ipwho.is/${encodeURIComponent(ip)}?lang=fr`, fromIpwhois],
+    [`https://get.geojs.io/v1/ip/geo/${encodeURIComponent(ip)}.json`, (d) => d as Geo],
+  ];
+  for (const [url, read] of sources) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+      const geo = res.ok ? read(await res.json()) : null;
+      if (geo?.country_code) return geo;
+      console.warn('lieu non trouvé', new URL(url).host, res.status);
+    } catch (e) {
+      console.warn('service de lieu injoignable', new URL(url).host, (e as Error).name);
+    }
   }
+  return null;
 }
 
 Deno.serve(async (req: Request) => {
