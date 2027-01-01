@@ -5,6 +5,7 @@ import { CarteMatch, carteMatchSchema } from "./CarteMatch";
 import { Montage } from "./Montage";
 import { DUREE } from "./explicative/minutage";
 import { PubExplicative } from "./explicative/PubExplicative";
+import { DUREE_NOUVEL_AN, PubNouvelAn } from "./nouvelan/PubNouvelAn";
 import { Pub } from "./pub/Pub";
 import { Ecran, ecranSchema } from "./playstore/Ecran";
 import { ECRANS } from "./playstore/ecrans";
@@ -57,6 +58,16 @@ export const RemotionRoot: React.FC = () => {
         width={1080}
         height={1920}
         defaultProps={{ son: "explicative/bande-son.m4a" }}
+      />
+      {/* Vœux 2027 : compte à rebours, feux d'artifice, vrais écrans. */}
+      <Composition
+        id="PubNouvelAn"
+        component={PubNouvelAn}
+        durationInFrames={Math.round(DUREE_NOUVEL_AN * 30)}
+        fps={30}
+        width={1080}
+        height={1920}
+        defaultProps={{ son: "nouvelan/bande-son.m4a" }}
       />
       <Folder name="Pub-Scenes">
         <Composition id="Pub-Accroche" component={Accroche} durationInFrames={105} fps={30} width={1080} height={1920} />

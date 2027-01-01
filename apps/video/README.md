@@ -226,3 +226,12 @@ annotations sur de vrais écrans de l'app (profils de démonstration).
   [nadege](https://www.pexels.com/photo/28673617/),
   [merveille](https://www.pexels.com/photo/2788815/),
   [yannick](https://www.pexels.com/photo/936119/).
+
+## Vœux 2027 (`PubNouvelAn`)
+
+Pub de 31 s : compte à rebours, feux d'artifice, vrais écrans, vœux, appel.
+Scènes dans `src/nouvelan/`, calées sur les mesures de la musique (104 bpm).
+
+- Son : `sh son/mixer-nouvel-an.sh` (musique, feux d'artifice calculés par
+  `son/feux.py`, phrases reprises de `son/voix-femme.mp3`).
+- Rendu : `PUB=PubNouvelAn node scripts/rendre-pub-explicative.mjs sortie.mp4`

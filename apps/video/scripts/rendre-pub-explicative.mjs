@@ -1,4 +1,4 @@
-// Rend la pub explicative.
+// Rend une pub : PubExplicative, ou celle que nomme PUB (PUB=PubNouvelAn).
 //   node scripts/rendre-pub-explicative.mjs sortie.mp4
 //   node scripts/rendre-pub-explicative.mjs dossier/ 1.5 9.8 ...   (images de contrôle, en secondes)
 // NAVIGATEUR : chemin d'un Chromium déjà installé (facultatif).
@@ -13,7 +13,7 @@ const nav = process.env.NAVIGATEUR
   ? { browserExecutable: process.env.NAVIGATEUR, chromeMode: "chrome-for-testing" }
   : {};
 const serveUrl = await bundle({ entryPoint: path.join(racine, "src/index.ts") });
-const composition = await selectComposition({ serveUrl, id: "PubExplicative", ...nav });
+const composition = await selectComposition({ serveUrl, id: process.env.PUB ?? "PubExplicative", ...nav });
 
 if (instants.length) {
   await Promise.all(
