@@ -28,7 +28,7 @@
   <h1>Ouvrir Zola</h1>
   <p>Vos rencontres vous attendent dans l'application.</p>
   <a class="btn" id="open" href="/">Ouvrir l'application</a>
-  <a class="btn ghost" id="store" href="https://play.google.com/store/apps/details?id=com.zolardc.app">Installer Zola sur Android</a>
+  <a class="btn ghost" id="store" data-ios="" href="https://play.google.com/store/apps/details?id=com.zolardc.app">Installer Zola sur Android</a>
 </main>
 <script>
   // Bouton des e-mails (bienvenue) : ouvre l'application installée, sinon la
@@ -44,7 +44,11 @@
     });
   } else if (/iphone|ipad/i.test(ua)) {
     open.href = 'zola:///';
-    store.style.display = 'none';
+    // data-ios : lien App Store, rempli à la construction une fois l'app sortie.
+    if (store.dataset.ios) {
+      store.href = store.dataset.ios;
+      store.textContent = 'Installer Zola sur iPhone';
+    } else store.style.display = 'none';
   } else {
     open.style.display = 'none';
   }

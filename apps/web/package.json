@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/prepare-blog.mjs && vite dev --port 4173",
-    "build": "node scripts/prepare-blog.mjs && vite build",
+    "build": "node scripts/prepare-blog.mjs && vite build && node scripts/liens-stores.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

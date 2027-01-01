@@ -3,12 +3,16 @@
 // l'app prévue fin novembre : tant qu'un lien est vide, son badge s'affiche
 // sans être cliquable et la mention SOON_NOTE annonce la date.
 //
-// LE JOUR DE LA SORTIE : coller ici les deux liens publics, puis reconstruire
-// le site et redéposer l'archive.
-//   ios      https://apps.apple.com/app/zola/id<numéro donné par App Store Connect>
-//   android  https://play.google.com/store/apps/details?id=com.zolardc.app
+// LE JOUR DE LA SORTIE SUR L'APP STORE : passer IOS_LIVE à true, reconstruire
+// le site et redéposer l'archive. Tout suit : badges, textes, bannière Safari,
+// pages /telecharger, /ouvrir et /p (scripts/liens-stores.mjs).
+// Ne pas le faire avant : tant qu'Apple n'a pas publié l'app, le lien tombe
+// sur une page d'erreur.
+export const IOS_LIVE = false;
+export const IOS_APP_ID = '6855177337';
+
 export const STORES = {
-  ios: null,
+  ios: IOS_LIVE ? `https://apps.apple.com/app/id${IOS_APP_ID}` : null,
   android: 'https://play.google.com/store/apps/details?id=com.zolardc.app',
 };
 

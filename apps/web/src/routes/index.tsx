@@ -2,7 +2,7 @@
 import { Copyright } from '../components/Copyright';
 import { createFileRoute } from '@tanstack/react-router';
 import { fetchCounter } from '../lib/counter.js';
-import { storeNote } from '../lib/stores.js';
+import { IOS_APP_ID, IOS_LIVE, storeNote } from '../lib/stores.js';
 import StoreBadges from '../components/StoreBadges';
 import Counter from '../components/Counter';
 import { ICON_AND_FONT_LINKS } from '../lib/head';
@@ -29,6 +29,8 @@ export const Route = createFileRoute('/')({
       { name: "twitter:description", content: "Zola, l'app de rencontre de la RDC et du Congo-Brazzaville. Profils vérifiés, intentions claires, des gens près de chez toi à Kinshasa, Brazzaville, Lubumbashi ou Pointe-Noire. Gratuit." },
       { name: "twitter:image", content: "https://zola-rdc.com/og-image.jpg" },
       { name: "theme-color", content: "#ffffff" },
+      // Bannière de Safari sur iPhone : « Obtenir » ou « Ouvrir » Zola.
+      ...(IOS_LIVE ? [{ name: "apple-itunes-app", content: `app-id=${IOS_APP_ID}` }] : []),
     ],
     links: [
       { rel: "canonical", href: "https://zola-rdc.com/" },
@@ -73,7 +75,7 @@ function Page() {
               <h1>Des rencontres qui comptent.</h1>
               <p className="lead" style={{ marginTop: "18px" }}>Des profils vérifiés, près de chez toi, qui cherchent la même chose que toi.</p>
               <div className="actions"><a className="btn lg" href="#telecharger">Télécharger Zola</a> <a className="btn line lg" href="#comment">Comment ça marche</a></div>
-              <p className="fine">Gratuit, sur iPhone et Android. Réservé aux plus de 18 ans.</p>
+              <p className="fine">{storeNote()} Réservé aux plus de 18 ans.</p>
             </div>
             <div className="media hero-art" aria-hidden="true">
               <div className="hero-photo" />

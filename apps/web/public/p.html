@@ -28,16 +28,17 @@
   <h1 id="title">Un profil à découvrir</h1>
   <p id="text">On vous a partagé un profil. Il s'ouvre dans l'application Zola, avec votre compte.</p>
   <a class="btn" id="open" href="/">Ouvrir dans Zola</a>
-  <a class="btn ghost" id="store" href="https://play.google.com/store/apps/details?id=com.zolardc.app">Installer Zola sur Android</a>
+  <a class="btn ghost" id="store" data-ios="" href="https://play.google.com/store/apps/details?id=com.zolardc.app">Installer Zola sur Android</a>
 </main>
 <script>
   // Lien de partage d'un profil : /p/<identifiant> (voir .htaccess). Zola
   // installée, le téléphone ouvre l'app sans passer ici (.well-known) : cette
   // page est le secours, app absente ou navigateur intégré. Cette
   // page ne lit et n'affiche rien sur la personne, elle ouvre seulement
-  // l'application. Le jour où l'app iPhone sort, ajouter son lien ici
-  // (src/lib/stores.js porte ceux du reste du site).
-  var STORE = document.getElementById('store').href;
+  // l'application. data-ios : lien App Store, rempli à la construction une
+  // fois l'app sortie (scripts/liens-stores.mjs).
+  var store = document.getElementById('store');
+  var STORE = store.href;
   var m = location.pathname.match(/^\/p\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i);
   var open = document.getElementById('open');
   if (!m) {
@@ -53,7 +54,12 @@
     });
   } else {
     open.href = 'zola://p/' + m[1];
-    if (/iphone|ipad/i.test(navigator.userAgent)) document.getElementById('store').style.display = 'none';
+    if (/iphone|ipad/i.test(navigator.userAgent)) {
+      if (store.dataset.ios) {
+        store.href = store.dataset.ios;
+        store.textContent = 'Installer Zola sur iPhone';
+      } else store.style.display = 'none';
+    }
   }
 </script>
 </body>

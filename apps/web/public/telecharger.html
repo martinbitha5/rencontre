@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="canonical" href="https://zola-rdc.com/telecharger" />
+<meta name="description" content="Télécharge Zola, l'app de rencontre des deux Congo. Gratuite, réservée aux plus de 18 ans." />
+<meta name="referrer" content="no-referrer" />
+<title>Télécharger Zola</title>
+<meta name="theme-color" content="#ffffff" />
+<meta property="og:site_name" content="Zola" />
+<meta property="og:title" content="Télécharger Zola" />
+<meta property="og:description" content="L'app de rencontre des deux Congo. Gratuite, réservée aux plus de 18 ans." />
+<meta property="og:image" content="https://zola-rdc.com/og-image.jpg" />
+<link rel="icon" href="/favicon.ico" />
+<link rel="stylesheet" href="/theme.css" />
+<style>
+  body { display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 24px; }
+  main { text-align: center; max-width: 380px; width: 100%; }
+  .brand { display: inline-block; margin-bottom: 28px; }
+  h1 { font-size: 1.7rem; font-weight: 900; line-height: 1.2; margin-bottom: 12px; }
+  p { color: var(--muted); margin-bottom: 24px; }
+  [hidden] { display: none !important; }
+  .btn { display: block; margin: 0 0 12px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="/">ZOLA</a>
+  <h1>Télécharger Zola</h1>
+  <p id="text">L'app de rencontre des deux Congo. Gratuite, réservée aux plus de 18 ans.</p>
+  <a class="btn" id="ios" data-ios="" hidden>Installer sur iPhone</a>
+  <a class="btn" id="android" href="https://play.google.com/store/apps/details?id=com.zolardc.app">Installer sur Android</a>
+</main>
+<script>
+  // Un seul lien à partager partout (bio TikTok, Instagram, affiches) : chaque
+  // téléphone part vers son store. data-ios : lien App Store, rempli à la
+  // construction une fois l'app sortie (scripts/liens-stores.mjs).
+  var ios = document.getElementById('ios');
+  var android = document.getElementById('android');
+  var ua = navigator.userAgent;
+  if (ios.dataset.ios) { ios.href = ios.dataset.ios; ios.hidden = false; }
+  if (/android/i.test(ua)) {
+    ios.hidden = true;
+    location.replace(android.href);
+  } else if (/iphone|ipad/i.test(ua)) {
+    android.hidden = true;
+    if (ios.dataset.ios) location.replace(ios.href);
+    else document.getElementById('text').textContent = "Zola arrive bientôt sur iPhone. L'app est déjà disponible sur Android.";
+  }
+</script>
+</body>
+</html>
