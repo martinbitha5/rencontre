@@ -13,7 +13,7 @@ while read -r a b t; do
   E="$E[0]atrim=$a:$b,asetpts=PTS-STARTPTS,afade=t=in:d=0.02,areverse,afade=t=in:d=0.04,areverse,adelay=$t:all=1[v$n];"; F="$F[v$n]"; n=$((n + 1))
 done <<FIN
 7.72 9.98 10685
-10.20 12.30 12985
+10.20 11.85 12985
 19.90 21.05 15100
 30.38 37.15 23280
 FIN
