@@ -41,7 +41,7 @@ function Page() {
         <div className="hero-inner">
           <span className="kicker">Vie privée</span>
           <h1>Politique de confidentialité</h1>
-          <p className="updated">Version du 9 décembre 2026. Elle remplace toute version antérieure.</p>
+          <p className="updated">Version du 1er janvier 2027. Elle remplace toute version antérieure.</p>
         </div>
       </div>
       <main>
@@ -82,7 +82,7 @@ function Page() {
             <li><strong>Préférences de recherche</strong> : genre recherché, tranche d'âge, ville, recherche dans tout le pays, et les filtres avancés que vous activez (intentions, religion, enfants, tabac, profils en ligne, réception des messages directs).</li>
             <li><strong>Contenus échangés</strong> : messages écrits, notes vocales, photos et vidéos envoyées en conversation, réactions.</li>
             <li><strong>Vérification de profil</strong>, si vous en faites la demande : le selfie que vous envoyez et le geste tiré au sort qui vous a été attribué. Cette photo est déposée dans un espace de stockage privé, séparé de vos photos de profil, et n'est jamais visible des autres membres.</li>
-            <li><strong>Paiement</strong>, si vous achetez depuis l'application : le numéro de téléphone que vous saisissez, l'opérateur Mobile Money sélectionné, le montant et votre adresse e-mail, transmis à notre prestataire de paiement pour ouvrir la transaction et vous adresser votre reçu. Le code PIN de votre compte Mobile Money et, le cas échéant, votre numéro de carte se saisissent uniquement dans la fenêtre sécurisée du prestataire : ils ne transitent pas par nos serveurs.</li>
+            <li><strong>Paiement</strong>, si vous réglez par Mobile Money, par exemple l'entrée d'une soirée : nous enregistrons l'achat, le montant, la référence de la transaction et votre adresse e-mail. Votre opérateur et votre numéro de téléphone servent à ouvrir la transaction chez notre prestataire de paiement : vous les saisissez sur sa page sécurisée ou, pour certains achats, dans l'application, et nous les gardons alors avec la commande. Le code PIN de votre compte Mobile Money se saisit uniquement sur votre téléphone, auprès de votre opérateur : il ne transite pas par nos serveurs.</li>
             <li><strong>Nouvelles de Zola par e-mail</strong> : nous pouvons vous écrire à l'adresse de votre compte pour vous donner des nouvelles ou vous proposer de revenir après quelques jours d'absence. Chaque message contient un lien pour ne plus en recevoir.</li>
             <li><strong>Parrainage</strong> : le code de parrainage que vous saisissez, qui nous permet de rattacher votre compte à celui du membre qui vous a invité.</li>
             <li><strong>Signalements</strong> : le motif et le contexte que vous nous transmettez quand vous signalez un membre.</li>
@@ -103,7 +103,7 @@ function Page() {
           <h3>Ce que nous ne collectons pas</h3>
           <ul>
             <li><strong>Aucune position GPS conservée.</strong> Le matching se fait sur votre ville. À l'inscription, l'application vous demande l'accès à votre position pour vérifier que la ville choisie est bien celle où vous vous trouvez : c'est ce qui limite les faux profils venus d'ailleurs. Cette vérification est faite sur votre téléphone : la position n'est ni envoyée à nos serveurs ni enregistrée, seule la ville l'est. Une fois votre ville confirmée, l'application ne lit plus votre position.</li>
-            <li><strong>Aucune donnée bancaire.</strong> Nous ne collectons, ne voyons ni ne stockons aucun numéro de carte, aucun code PIN et aucun identifiant de compte, quel que soit le moyen de paiement. Ces informations sont saisies dans la fenêtre sécurisée de notre prestataire de paiement, ou traitées par Apple et Google pour les achats effectués sur les stores.</li>
+            <li><strong>Aucune donnée bancaire.</strong> Nous ne collectons, ne voyons ni ne stockons aucun numéro de carte, aucun code PIN et aucun identifiant de compte, quel que soit le moyen de paiement. Ces informations sont traitées par votre opérateur Mobile Money et notre prestataire de paiement, ou par Apple et Google pour les achats effectués sur les stores.</li>
             <li><strong>Aucun code secret d'application.</strong> Si vous verrouillez Zola par un code à quatre chiffres, ce code est rangé dans le coffre-fort sécurisé de votre téléphone et n'est jamais transmis à nos serveurs. Nous ne pouvons donc ni le lire, ni le réinitialiser.</li>
             <li><strong>Aucun carnet d'adresses</strong>, aucune lecture de vos SMS, aucun suivi publicitaire entre applications.</li>
           </ul>
@@ -142,7 +142,7 @@ function Page() {
             <li><strong>Hostinger</strong> : hébergement du site web zola-rdc.com.</li>
             <li><strong>PostHog</strong> : mesure d'audience de l'application et du site, et rapports de plantage, hébergés dans l'Union européenne. Les adresses IP n'y sont pas conservées. PostHog ne reçoit ni vos messages, ni vos photos, ni votre nom, ni votre e-mail.</li>
             <li><strong>Expo, Apple et Google</strong> : acheminement des notifications vers votre appareil. Seuls l'identifiant de notification et le contenu de l'alerte transitent.</li>
-            <li><strong>Interswitch</strong>, via son service de paiement MultiPay : traitement des paiements effectués depuis l'application en République démocratique du Congo. Nous lui transmettons le montant, votre numéro de téléphone et votre adresse e-mail. Il nous renvoie l'état de la transaction, jamais vos coordonnées bancaires.</li>
+            <li><strong>pawaPay</strong> : traitement des paiements Mobile Money effectués depuis l'application, en République démocratique du Congo et au Congo-Brazzaville. Il reçoit le montant, l'objet de l'achat, votre opérateur et votre numéro de téléphone. Il nous renvoie l'état de la transaction, jamais votre code PIN.</li>
             <li><strong>Apple et Google</strong> : traitement des achats et gestion des abonnements effectués via l'App Store et Google Play. Ils nous transmettent l'état de votre abonnement, jamais vos coordonnées bancaires.</li>
           </ul>
           <p>Pour indiquer le lieu approximatif dans les e-mails de connexion (code et nouvelle connexion), nous interrogeons le service <strong>ipwhois.io</strong>, ou <strong>GeoJS</strong> s'il ne répond pas. Ils ne reçoivent que l'adresse IP de la connexion, sans votre nom, votre e-mail ni aucun identifiant de compte.</p>
