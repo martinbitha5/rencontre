@@ -11,8 +11,8 @@ import { styles } from './SignIn.styles';
 import { safeBack } from '@/utils/safeBack';
 import { type InputHandle, useFocusWhenShown } from '@/utils/useFocusWhenShown';
 
-// Connexion par e-mail : un seul champ. L'app envoie un code de vérification ;
-// si aucun compte n'existe avec cet e-mail, on propose d'en créer un.
+// Connexion par e-mail : un seul champ. Si le compte a un mot de passe, on le
+// demande tout de suite ; sinon l'app envoie un code de vérification. Si aucun compte n'existe avec cet e-mail, on propose d'en créer un.
 export default function SignIn() {
   const router = useRouter();
   const { sendEmailCode } = useAuth();
@@ -35,8 +35,12 @@ export default function SignIn() {
     if (!valid || loading) return;
     setLoading(true);
     setError(null);
-    const res = await sendEmailCode(email.trim(), false);
+    const res = await sendEmailCode(email.trim(), false, true);
     setLoading(false);
+    if (res === 'password') {
+      router.push({ pathname: '/(auth)/password', params: { email: email.trim() } });
+      return;
+    }
     if (res === 'sent') {
       goVerify(false);
       return;
@@ -71,7 +75,7 @@ export default function SignIn() {
         <StepIntro
           icon="mail-outline"
           title="Entre ton e-mail"
-          subtitle="Tu recevras un e-mail avec un code pour vérification. Si tu ne le vois pas, vérifie tes spams."
+          subtitle="Si ton compte a un mot de passe, tu le saisis juste après. Sinon, on t’envoie un code par e-mail."
         />
         <View style={styles.form}>
           <Input

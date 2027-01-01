@@ -233,6 +233,15 @@ discussions, en carte d'historique sans bouton pour rappeler. Pour couper les
 anciennes versions de l'app (build 21 et avant), mettre
 `call_settings.calls_enabled` à `false`.
 
+### Connexion par e-mail : mot de passe d'abord (migration 123, 01/01/2027)
+
+Quand l'e-mail saisi appartient à un compte qui a un mot de passe,
+`auth-email-code` répond `password` sans envoyer de code et l'app ouvre
+l'écran du mot de passe (`password: true` dans la demande, depuis la version
+28). Les autres reçoivent un code. « Recevoir un code » reste possible sur
+l'écran du mot de passe. Ces réponses sans envoi (`auth_login_step`) ne
+comptent que dans la limite par adresse IP, pas dans celle de l'e-mail.
+
 ### Adresses e-mail jetables refusées (migrations 117 à 119, 21/12/2026)
 
 À la création d'un compte, `auth-email-code` refuse les boîtes temporaires

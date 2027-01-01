@@ -59,7 +59,13 @@ interface AuthState {
   ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   // Envoie un code de vérification par e-mail. 'not_found' = aucun compte
   // avec cet e-mail (uniquement quand createUser est false).
-  sendEmailCode: (email: string, createUser: boolean) => Promise<'sent' | 'not_found' | string>;
+  // `passwordFirst` : si le compte a un mot de passe, répond 'password' et
+  // n'envoie aucun code.
+  sendEmailCode: (
+    email: string,
+    createUser: boolean,
+    passwordFirst?: boolean,
+  ) => Promise<'sent' | 'not_found' | 'password' | string>;
   verifyEmailCode: (email: string, code: string) => Promise<string | null>;
   signInWithOAuth: (provider: 'google' | 'apple') => Promise<string | null>;
   signOut: () => Promise<void>;
@@ -429,12 +435,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // plus directement par Supabase Auth : l'e-mail reçu indique l'adresse IP,
   // le lieu, l'appareil et l'heure de la demande, et les demandes sont
   // limitées par adresse et par IP. Le code se vérifie ensuite comme avant.
-  const sendEmailCode = useCallback(async (email: string, createUser: boolean) => {
+  const sendEmailCode = useCallback(async (email: string, createUser: boolean, passwordFirst = false) => {
     const device = [Device.modelName, Platform.OS === 'ios' ? 'iOS' : 'Android', Platform.Version]
       .filter(Boolean)
       .join(' ');
     const { data, error } = await supabase.functions.invoke('auth-email-code', {
-      body: { email, create: createUser, device },
+      body: { email, create: createUser, password: passwordFirst, device },
     });
     let status = (data as { status?: string } | null)?.status;
     if (error) {
@@ -451,6 +457,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return 'sent' as const;
     }
     if (status === 'not_found') return 'not_found' as const;
+    if (status === 'password') return 'password' as const;
     if (status === 'too_soon') return 'Un code vient de partir. Attends une minute avant d’en demander un autre.';
     if (status === 'too_many') return 'Trop de demandes. Réessaie dans une heure.';
     if (status === 'invalid_email') return 'Cette adresse e-mail n’est pas valide.';

@@ -19,6 +19,10 @@
 //     (invalid_email) ;
 //   - aucune erreur interne renvoyée à l'app.
 //
+// Mot de passe d'abord (migration 123) : si l'app envoie password: true et que
+// le compte a un mot de passe, la réponse est « password » et aucun code ne
+// part. L'app demande alors le mot de passe.
+//
 // Le code est créé par Supabase Auth (admin.generateLink) et se vérifie comme
 // avant dans l'app (verifyOtp, type « email »). Brevo envoie l'e-mail
 // (BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_SENDER_NAME : environnement ou
@@ -155,7 +159,7 @@ async function sendMail(to: string, o: Mail): Promise<boolean> {
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ status: 'error' }, 405);
   if (Number(req.headers.get('content-length') ?? '0') > MAX_BODY) return json({ status: 'error' }, 413);
-  let body: { email?: unknown; create?: unknown; device?: unknown };
+  let body: { email?: unknown; create?: unknown; password?: unknown; device?: unknown };
   try {
     const raw = await req.text();
     if (raw.length > MAX_BODY) return json({ status: 'error' }, 413);
@@ -170,6 +174,13 @@ Deno.serve(async (req: Request) => {
   if (!email || email.length > 254 || !EMAIL_RE.test(email)) return json({ status: 'invalid_email' }, 400);
 
   const ip = clientIp(req);
+  const { data: step, error: stepErr } = await admin.rpc('auth_login_step', { p_email: email, p_ip: ip, p_create: create, p_password: body.password === true });
+  // En cas de panne ici, on continue : un code part, comme avant.
+  if (stepErr) console.error('auth_login_step', stepErr.message);
+  if (step === 'password') return json({ status: 'password' });
+  if (step === 'not_found') return json({ status: 'not_found' });
+  if (step === 'too_many') return json({ status: 'too_many' }, 429);
+
   const place = await locate(ip, req);
   const { data: allow, error: allowErr } = await admin.rpc('auth_code_allow', { p_email: email, p_ip: ip, p_country: place.countryCode ?? null });
   if (allowErr) { console.error('auth_code_allow', allowErr.message); return json({ status: 'error' }, 500); }

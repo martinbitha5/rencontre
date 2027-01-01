@@ -13,6 +13,7 @@ import { type InputHandle, useFocusWhenShown } from '@/utils/useFocusWhenShown';
 
 // Création de compte par e-mail : un seul champ. Un code de vérification est
 // envoyé, sa validation crée le compte (et connecte les comptes existants).
+// Un compte existant qui a un mot de passe passe directement par lui.
 export default function SignUp() {
   const router = useRouter();
   const { sendEmailCode } = useAuth();
@@ -28,8 +29,12 @@ export default function SignUp() {
     if (!valid || loading) return;
     setLoading(true);
     setError(null);
-    const res = await sendEmailCode(email.trim(), true);
+    const res = await sendEmailCode(email.trim(), true, true);
     setLoading(false);
+    if (res === 'password') {
+      router.push({ pathname: '/(auth)/password', params: { email: email.trim() } });
+      return;
+    }
     if (res === 'sent') {
       router.push({
         pathname: '/(auth)/verify',
