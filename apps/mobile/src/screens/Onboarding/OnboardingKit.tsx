@@ -3,82 +3,19 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  Easing,
   interpolateColor,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
 } from 'react-native-reanimated';
 import { PressableScale, useSelectedBackground, useToggleProgress } from '@/components/motion';
 import { haptic } from '@/utils/haptics';
-import { colors, motion, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 
-// Kit de l'onboarding. Une question par écran, sur fond clair : un grand
-// titre, une ligne d'explication, des réponses en lignes pleine largeur, et
-// un seul bouton plein en bas. Les couleurs restent celles de Zola : le prune
-// pour l'action et l'état choisi, le rose pâle pour la ligne sélectionnée.
-
-// ---------------------------------------------------------------------------
-// En-tête : chevron retour et fine barre de progression.
-// ---------------------------------------------------------------------------
-export function OnboardingHeader({
-  step,
-  total,
-  onBack,
-}: {
-  step: number;
-  total: number;
-  onBack: () => void;
-}) {
-  // La barre glisse jusqu'à sa nouvelle longueur au lieu de sauter.
-  const progress = useSharedValue(step / total);
-  useEffect(() => {
-    progress.set(
-      withTiming(step / total, {
-        duration: motion.duration.slow,
-        easing: Easing.bezier(0.16, 1, 0.3, 1),
-      }),
-    );
-  }, [step, total, progress]);
-  const fillStyle = useAnimatedStyle(() => ({
-    width: `${progress.value * 100}%`,
-  }));
-
-  return (
-    <View style={kh.header}>
-      <Pressable
-        onPress={onBack}
-        hitSlop={14}
-        disabled={step === 1}
-        style={({ pressed }) => [
-          kh.back,
-          step === 1 && { opacity: 0 },
-          pressed && { opacity: 0.6 },
-        ]}
-        accessibilityLabel="Retour"
-      >
-        <Ionicons name="chevron-back" size={24} color={colors.text} />
-      </Pressable>
-      <View style={kh.track}>
-        <Animated.View style={[kh.fill, fillStyle]} />
-      </View>
-      <View style={kh.back} />
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Pastille d'étape : icône prune dans un rond rose pâle, au-dessus du titre.
-// ---------------------------------------------------------------------------
-export function StepBadge({ icon }: { icon: keyof typeof Ionicons.glyphMap }) {
-  return (
-    <View style={kb.badge}>
-      <Ionicons name={icon} size={24} color={colors.primary} />
-    </View>
-  );
-}
+// Pièces d'édition du profil, utilisées par « Modifier le profil ».
+// L'inscription a les siennes depuis le 01/01/2027 (OnboardingParts) et ne
+// reprend d'ici que le curseur de taille.
 
 // ---------------------------------------------------------------------------
 // Bouton principal : pilule pleine prune. L'unique bouton plein de l'écran.
@@ -132,19 +69,6 @@ export function GradientButton({
           <Text style={kg.text}>{title}</Text>
         </>
       )}
-    </Pressable>
-  );
-}
-
-// Lien « Ignorer » posé au-dessus du bouton principal.
-export function SkipLink({ onPress, label = 'Ignorer' }: { onPress: () => void; label?: string }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={10}
-      style={({ pressed }) => [kg.skip, pressed && { opacity: 0.6 }]}
-    >
-      <Text style={kg.skipText}>{label}</Text>
     </Pressable>
   );
 }
@@ -230,86 +154,6 @@ export function OptionCard({
 }
 
 // ---------------------------------------------------------------------------
-// Grande carte de choix avec une icône (genre, profils à voir), posée par deux
-// côte à côte. Choisie : fond rose pâle, bord rose, coche dans le coin.
-// ---------------------------------------------------------------------------
-export function PersonTile({
-  icon,
-  label,
-  selected,
-  onPress,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  selected?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <View style={kp.wrap}>
-      <PressableScale
-        onPress={() => {
-          haptic.select();
-          onPress();
-        }}
-        accessibilityRole="radio"
-        accessibilityState={{ checked: !!selected }}
-        accessibilityLabel={label}
-        scaleTo={0.97}
-      >
-        <View style={[kp.card, selected && kp.cardOn]}>
-          <View style={[kp.iconWrap, selected && kp.iconWrapOn]}>
-            <Ionicons name={icon} size={38} color={selected ? colors.textOnPrimary : colors.primary} />
-          </View>
-          <Text style={[kp.label, selected && kp.labelOn]}>{label}</Text>
-          {selected && (
-            <View style={kp.check}>
-              <Ionicons name="checkmark" size={14} color={colors.textOnPrimary} />
-            </View>
-          )}
-        </View>
-      </PressableScale>
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Bouton de choix entouré, centré (genre). Choisi, il se remplit de prune.
-// ---------------------------------------------------------------------------
-export function ChoiceTile({
-  label,
-  selected,
-  onPress,
-}: {
-  icon?: keyof typeof Ionicons.glyphMap;
-  label: string;
-  selected?: boolean;
-  onPress: () => void;
-}) {
-  const p = useToggleProgress(!!selected);
-  const fill = useAnimatedStyle(() => {
-    const t = Math.min(Math.max(p.value, 0), 1);
-    return {
-      backgroundColor: interpolateColor(t, [0, 1], ['transparent', colors.primary]),
-      borderColor: colors.primary,
-    };
-  });
-  return (
-    <PressableScale
-      onPress={() => {
-        haptic.select();
-        onPress();
-      }}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: !!selected }}
-    >
-      <Animated.View style={[kt.pill, fill]}>
-        <Text style={[kt.label, selected && kt.labelOn]}>{label}</Text>
-      </Animated.View>
-    </PressableScale>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Puce de centre d'intérêt : grise avec un « + », rose pâle et cochée une
 // fois choisie.
 // ---------------------------------------------------------------------------
@@ -356,14 +200,6 @@ export function BounceChip({
 }
 
 // ---------------------------------------------------------------------------
-// Trait de saisie sous un champ nu : fin et gris, plus marqué quand la saisie
-// est valide.
-// ---------------------------------------------------------------------------
-export function FocusLine({ active }: { active: boolean }) {
-  return <View style={[kf.line, active && kf.lineOn]} />;
-}
-
-// ---------------------------------------------------------------------------
 // Curseur de taille : rail fin, poignée blanche ronde. On touche n'importe où
 // et elle s'y place. `value` null = pas encore choisi, poignée au centre.
 // ---------------------------------------------------------------------------
@@ -375,11 +211,13 @@ export function HeightSlider({
   max,
   value,
   onChange,
+  tint = colors.text,
 }: {
   min: number;
   max: number;
   value: number | null;
   onChange: (v: number) => void;
+  tint?: string;
 }) {
   const [usable, setUsable] = useState(0);
   const x = useSharedValue(0);
@@ -436,7 +274,7 @@ export function HeightSlider({
         onLayout={(e) => onLayout(e.nativeEvent.layout.width)}
       >
         <View style={kd.track} />
-        <Animated.View style={[kd.fill, fillStyle]} />
+        <Animated.View style={[kd.fill, { backgroundColor: tint }, fillStyle]} />
         <Animated.View style={[kd.thumb, thumbStyle]} />
       </View>
     </GestureDetector>
@@ -444,42 +282,6 @@ export function HeightSlider({
 }
 
 // ---------------------------------------------------------------------------
-
-const kh = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.sm,
-  },
-  back: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  track: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-    overflow: 'hidden',
-  },
-  fill: { height: '100%', borderRadius: 2, backgroundColor: colors.text },
-});
-
-const kb = StyleSheet.create({
-  badge: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-  },
-});
 
 const kg = StyleSheet.create({
   btn: {
@@ -493,8 +295,6 @@ const kg = StyleSheet.create({
   },
   btnOff: { opacity: 0.4 },
   text: { fontSize: 16, fontWeight: '700', color: colors.textOnPrimary },
-  skip: { alignSelf: 'center', paddingVertical: 10, marginBottom: 4 },
-  skipText: { fontSize: 15, fontWeight: '600', color: colors.text },
 });
 
 const km = StyleSheet.create({
@@ -548,59 +348,6 @@ const ko = StyleSheet.create({
   hint: { fontSize: 13, lineHeight: 18, color: colors.textMuted },
 });
 
-const kp = StyleSheet.create({
-  wrap: { flex: 1 },
-  card: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.sm,
-    minHeight: 150,
-    backgroundColor: colors.surface,
-  },
-  cardOn: { borderColor: colors.primary, backgroundColor: colors.background },
-  iconWrap: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background,
-  },
-  iconWrapOn: { backgroundColor: colors.primary },
-  label: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  labelOn: { color: colors.primary },
-  check: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-  },
-});
-
-const kt = StyleSheet.create({
-  pill: {
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 1.5,
-    borderColor: colors.text,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  label: { fontSize: 15, fontWeight: '700', color: colors.text },
-  labelOn: { color: colors.textOnPrimary },
-});
-
 const kc = StyleSheet.create({
   chip: {
     flexDirection: 'row',
@@ -614,11 +361,6 @@ const kc = StyleSheet.create({
   emoji: { fontSize: 15 },
   text: { fontSize: 14, fontWeight: '600', color: colors.text },
   textOn: { color: colors.textOnPrimary, fontWeight: '700' },
-});
-
-const kf = StyleSheet.create({
-  line: { height: 1, backgroundColor: colors.border },
-  lineOn: { height: 1.5, backgroundColor: colors.text },
 });
 
 const kd = StyleSheet.create({

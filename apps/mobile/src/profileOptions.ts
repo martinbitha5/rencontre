@@ -176,6 +176,21 @@ export const INTEREST_OPTIONS: string[] = [
   'Nature',
 ];
 
+// Les mêmes, rangés par thème pour l'inscription. Chaque entrée de
+// INTEREST_OPTIONS doit figurer ici une fois, sinon elle n'y est plus proposée.
+export const INTEREST_GROUPS: { title: string; items: string[] }[] = [
+  {
+    title: 'Musique et sorties',
+    items: ['Musique', 'Gospel', 'Rumba', 'Danse', 'Karaoké', 'Brunch'],
+  },
+  { title: 'Sport et nature', items: ['Football', 'Basket', 'Fitness', 'Voyage', 'Nature'] },
+  { title: 'Culture', items: ['Cinéma', 'Séries', 'Lecture', 'Photographie', 'Art', 'Jeux vidéo'] },
+  {
+    title: 'Style de vie',
+    items: ['Cuisine', 'Mode', 'Beauté', 'Famille', 'Église', 'Tech', 'Entrepreneuriat'],
+  },
+];
+
 // Pictogramme de chaque centre d'intérêt (jeu MaterialCommunityIcons) : les
 // puces du deck, de la fiche et de l'édition en portent tous un.
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;

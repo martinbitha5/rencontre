@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -11,6 +11,7 @@ import {
   ScrollView,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { KeyboardAvoidingView } from '@/components/keyboard';
@@ -24,17 +25,16 @@ import {
   updateMyProfile,
   uploadPhoto,
 } from '@/services/api';
+import { HeightSlider } from './OnboardingKit';
 import {
-  BounceChip,
-  PersonTile,
+  ChoiceGrid,
+  ChoiceRow,
+  FlameButton,
   FocusLine,
-  GradientButton,
-  HeightSlider,
+  InterestPill,
   OnboardingHeader,
-  OptionCard,
-  SkipLink,
-  StepBadge,
-} from './OnboardingKit';
+  PersonTile,
+} from './OnboardingParts';
 import { OnboardingWelcome } from './OnboardingWelcome';
 import { useAuth } from '@/providers/auth';
 import { CITY_CATALOG } from '@/utils/cityCatalog';
@@ -52,15 +52,15 @@ import {
   goalHint,
   goalIcon,
   HAS_CHILDREN_OPTIONS,
-  INTEREST_OPTIONS,
+  INTEREST_GROUPS,
   interestIcon,
   languageOptionsFor,
   religionOptionsFor,
   WANTS_CHILDREN_OPTIONS,
 } from '@/profileOptions';
-import { colors, keyboardAppearance, onLight } from '@/theme';
+import { colors, keyboardAppearance, onLight, spacing } from '@/theme';
 import type { City, CountryCode, Gender, MyPhoto } from '@/types';
-import { styles } from './Onboarding.styles';
+import { PHOTO_GAP, styles } from './Onboarding.styles';
 import { onIntroDone } from '@/utils/introState';
 import type { InputHandle } from '@/utils/useFocusWhenShown';
 import { Photo } from '@/components/Photo';
@@ -110,8 +110,8 @@ const STEPS = [
   'height',
   'job',
   'education',
-  'smoking',
-  'drinking',
+  // Tabac et alcool sur un même écran : deux questions courtes.
+  'habits',
   'wantsChildren',
   'hasChildren',
   'religion',
@@ -130,8 +130,7 @@ const OPTIONAL_STEPS: Step[] = [
   'height',
   'job',
   'education',
-  'smoking',
-  'drinking',
+  'habits',
   'wantsChildren',
   'hasChildren',
   'religion',
@@ -147,11 +146,10 @@ const MIN_INTERESTS = 5;
 // l'enregistrement final était refusé au dernier écran.
 const MAX_INTERESTS = 10;
 
-// Chaque étape a son icône, son titre et sa ligne d'explication.
+// Chaque étape a son titre et sa ligne d'explication.
 const STEP_META: Record<
   Step,
   {
-    icon: keyof typeof Ionicons.glyphMap;
     title: string;
     subtitle: string;
     // Petite étiquette au-dessus du titre : dit de qui parle la question
@@ -160,12 +158,10 @@ const STEP_META: Record<
   }
 > = {
   name: {
-    icon: 'person',
     title: "Comment tu t'appelles ?",
     subtitle: "C'est le prénom que les autres verront sur ton profil.",
   },
   birthdate: {
-    icon: 'calendar',
     title: 'Quelle est ta date de naissance ?',
     subtitle: 'On affiche seulement ton âge, jamais la date.',
   },
@@ -173,94 +169,72 @@ const STEP_META: Record<
   // se ressemblaient, « Quel genre… » puis « Quels profils… ». Chacun dit
   // maintenant de qui il parle : TOI, puis TES RENCONTRES, avec un récap.
   gender: {
-    icon: 'person',
     eyebrow: 'À propos de toi',
     title: 'Tu es…',
     subtitle: 'C’est ce qui s’affichera sur ton profil.',
   },
   lookingFor: {
-    icon: 'people',
     eyebrow: 'Tes rencontres',
     title: 'Qui veux-tu rencontrer ?',
     subtitle: 'Ce sont ces personnes qui apparaîtront dans Rencontres.',
   },
   goal: {
-    icon: 'heart',
     title: 'Quel type de relation cherches-tu ?',
     subtitle: 'Sois honnête, ça aide à croiser des personnes du même avis. Tu pourras changer à tout moment.',
   },
   country: {
-    icon: 'flag',
     title: 'Dans quel pays vis-tu ?',
     subtitle: 'Zola est ouvert en RDC et au Congo-Brazzaville. Tu rencontres les personnes de ton pays.',
   },
   city: {
-    icon: 'location',
     title: 'Où vis-tu ?',
     subtitle: 'On te montre les personnes près de chez toi. Ta position exacte reste privée.',
   },
   photos: {
-    icon: 'camera',
     title: 'Choisis tes photos',
-    subtitle: "Ajoute au moins trois photos, jusqu'à six. Les profils avec plusieurs photos reçoivent bien plus de likes.",
+    subtitle: 'Ajoute au moins trois photos. Ce sont elles qu’on regarde en premier.',
   },
   height: {
-    icon: 'resize',
     title: 'Combien mesures-tu ?',
     subtitle: 'Affiché sur ta fiche, sous tes photos.',
   },
   job: {
-    icon: 'briefcase',
     title: 'Que fais-tu dans la vie ?',
     subtitle: 'Ton métier, ou ce qui occupe tes journées.',
   },
   education: {
-    icon: 'school',
     title: "Quel est ton niveau d'études ?",
     subtitle: 'Une info de plus pour faire connaissance.',
   },
-  smoking: {
-    icon: 'leaf',
-    title: 'Est-ce que tu fumes ?',
-    subtitle: 'Une réponse claire évite bien des malentendus.',
-  },
-  drinking: {
-    icon: 'wine',
-    title: 'Est-ce que tu bois ?',
+  habits: {
+    title: 'Tes habitudes',
     subtitle: 'Une réponse claire évite bien des malentendus.',
   },
   wantsChildren: {
-    icon: 'happy',
     title: 'Veux-tu des enfants ?',
     subtitle: 'Un sujet qui compte pour beaucoup de monde.',
   },
   hasChildren: {
-    icon: 'people',
     title: 'As-tu déjà des enfants ?',
     subtitle: 'Affiché sur ta fiche, si tu le souhaites.',
   },
   religion: {
-    icon: 'book',
     title: 'As-tu une religion ?',
     subtitle: 'Pour croiser des personnes qui partagent tes valeurs.',
   },
   languages: {
-    icon: 'chatbubbles',
-    title: 'Quelles langues parles-tu ?',
+    title: 'Quelles langues\nparles-tu ?',
     subtitle: 'Choisis-en autant que tu veux.',
   },
   interests: {
-    icon: 'color-palette',
-    title: "Quels sont tes centres d'intérêt ?",
-    subtitle: `Choisis-en au moins ${MIN_INTERESTS}. Ce sont souvent eux qui lancent la conversation.`,
+    title: 'Qu’est-ce que tu aimes ?',
+    subtitle: `Choisis-en de ${MIN_INTERESTS} à ${MAX_INTERESTS}. Ce sont souvent eux qui lancent la conversation.`,
   },
   bio: {
-    icon: 'create',
     title: 'Ce qui te rend unique',
     subtitle: 'Quelques mots sur toi, qui donnent envie de répondre.',
   },
   referral: {
-    icon: 'gift',
     title: 'Un ami t’a invité ?',
     subtitle:
       'Entre son code de parrainage. Pas de code ? Laisse vide, tu pourras l’ajouter plus tard dans les paramètres.',
@@ -269,16 +243,6 @@ const STEP_META: Record<
 
 
 // Libellés des réponses fermées, à la première personne comme sur la fiche.
-const SMOKING_LABELS: Record<string, string> = {
-  jamais: 'Non, jamais',
-  parfois: "À l'occasion",
-  souvent: 'Oui, souvent',
-};
-const DRINKING_LABELS: Record<string, string> = {
-  jamais: 'Jamais',
-  parfois: "À l'occasion",
-  souvent: 'Souvent',
-};
 const WANTS_CHILDREN_LABELS: Record<string, string> = {
   oui: "J'aimerais en avoir un jour",
   non: "Je ne veux pas d'enfants",
@@ -287,6 +251,26 @@ const WANTS_CHILDREN_LABELS: Record<string, string> = {
 const HAS_CHILDREN_LABELS: Record<string, string> = {
   oui: "Oui, j'ai des enfants",
   non: "Non, je n'en ai pas",
+};
+
+// Une icône par réponse : on les distingue avant de les lire.
+type IconName = keyof typeof Ionicons.glyphMap;
+const EDUCATION_ICONS: Record<string, IconName> = {
+  secondaire: 'book-outline',
+  universitaire: 'library-outline',
+  licence: 'school-outline',
+  master: 'ribbon-outline',
+  doctorat: 'trophy-outline',
+  autre: 'ellipsis-horizontal',
+};
+const WANTS_CHILDREN_ICONS: Record<string, IconName> = {
+  oui: 'heart-outline',
+  non: 'close-circle-outline',
+  peut_etre: 'help-circle-outline',
+};
+const HAS_CHILDREN_ICONS: Record<string, IconName> = {
+  oui: 'people-outline',
+  non: 'person-outline',
 };
 
 const BIO_MAX = 500;
@@ -460,7 +444,9 @@ export default function Onboarding() {
           ['photos', (mine?.length ?? 0) >= MIN_PHOTOS],
         ];
         const missing = required.find(([, ok]) => !ok)?.[0];
-        const saved = STEPS.indexOf(draft.step as Step);
+        // Brouillon d'avant le 01/01/2027 : tabac et alcool avaient chacun leur étape.
+        const savedStep = ['smoking', 'drinking'].includes(draft.step) ? 'habits' : draft.step;
+        const saved = STEPS.indexOf(savedStep as Step);
         const limit = missing ? STEPS.indexOf(missing) : STEPS.length - 1;
         const resume = Math.max(0, Math.min(saved < 0 ? 0 : saved, limit));
         if (resume > 0) {
@@ -667,6 +653,24 @@ export default function Onboarding() {
     }
   };
 
+  // Étape facultative encore vide : « Continuer » reste gris, et c'est
+  // « Ignorer » qui passe. La dernière étape fait exception, elle se termine
+  // avec ou sans code.
+  const isLast = stepIndex === STEPS.length - 1;
+  const answered: Partial<Record<Step, boolean>> = {
+    height: height !== '',
+    job: job.trim().length > 0,
+    education: !!education,
+    habits: !!smoking || !!drinking,
+    wantsChildren: !!wantsChildren,
+    hasChildren: !!hasChildren,
+    religion: !!religion,
+    languages: languages.length > 0,
+    bio: bio.trim().length > 0,
+  };
+  const canSkip = OPTIONAL_STEPS.includes(step) && !isLast;
+  const unanswered = canSkip && !answered[step];
+
   const goTo = (index: number) => {
     // Le sens du glissement suit le sens de la marche : on avance, la
     // question suivante arrive de la droite ; on revient, de la gauche.
@@ -696,7 +700,9 @@ export default function Onboarding() {
       return;
     }
 
-    const err = validateStep();
+    const err =
+      validateStep() ??
+      (unanswered ? 'Réponds, ou touche « Ignorer » en haut.' : null);
     if (err) {
       setError(err);
       return;
@@ -831,13 +837,124 @@ export default function Onboarding() {
     ]);
   };
 
-  const isLast = stepIndex === STEPS.length - 1;
+  const toggleInterest = (o: string) => {
+    if (interests.includes(o)) {
+      setError(null);
+      setInterests((prev) => prev.filter((x) => x !== o));
+      return;
+    }
+    // Déjà 10 : on n'en ajoute pas, et on dit pourquoi.
+    if (interests.length >= MAX_INTERESTS) {
+      haptic.warning();
+      setError(`${MAX_INTERESTS} au maximum. Retires-en un pour changer.`);
+      return;
+    }
+    setInterests((prev) => [...prev, o]);
+  };
+
+  // Ce qui reste à faire se lit sur le bouton lui-même.
+  const interestsLeft = MIN_INTERESTS - interests.length;
+  const photosLeft = MIN_PHOTOS - photos.length;
+  const nextTitle = isLast
+    ? 'Terminer'
+    : step === 'interests' && interestsLeft > 0
+      ? `Encore ${interestsLeft} à choisir`
+      : 'Continuer';
+
+  // Cases photo mesurées en points, jamais en pourcentage ni en proportion :
+  // sur Android, `width: '31%'` avec `aspectRatio` écrasait les cases et
+  // laissait un grand vide dessous.
+  const { width: screenW } = useWindowDimensions();
+  const cellW = Math.floor((Math.min(screenW, 560) - 2 * spacing.lg - 2 * PHOTO_GAP) / 3);
+  const cellH = Math.round(cellW * 1.22);
+
+  const photoCell = (i: number) => {
+    const size =
+      i === 0
+        ? { width: cellW * 2 + PHOTO_GAP, height: cellH * 2 + PHOTO_GAP }
+        : { width: cellW, height: cellH };
+    const photo = photos[i];
+    if (photo) {
+      return (
+        <View key={photo.id} style={[styles.photoCell, size]}>
+          <Photo
+            path={photo.storage_path}
+            variant={i === 0 ? 'full' : 'thumb'}
+            style={styles.photoImg}
+            contentFit="cover"
+          />
+          {i === 0 && (
+            <View style={styles.mainTag}>
+              <Ionicons name="star" size={11} color={colors.textOnPrimary} />
+              <Text style={styles.mainTagText}>Principale</Text>
+            </View>
+          )}
+          <Pressable
+            style={styles.photoRemove}
+            onPress={() => removePhoto(photo)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Retirer cette photo"
+          >
+            <Ionicons name="close" size={16} color={onLight.ink} />
+          </Pressable>
+        </View>
+      );
+    }
+    // La case à remplir maintenant est en rose. Toutes ouvrent le choix : la
+    // photo se range de toute façon à la première place libre.
+    const isNext = i === photos.length;
+    return (
+      <Pressable
+        key={`empty-${i}`}
+        style={({ pressed }) => [
+          styles.photoCell,
+          styles.photoEmpty,
+          isNext && styles.photoEmptyNext,
+          size,
+          pressed && { opacity: 0.7 },
+        ]}
+        onPress={openPhotoSource}
+        disabled={uploading}
+        accessibilityRole="button"
+        accessibilityLabel={i === 0 ? 'Ajouter ta photo principale' : 'Ajouter une photo'}
+      >
+        {isNext && uploading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : i === 0 ? (
+          <>
+            <View style={[styles.photoPlus, styles.photoPlusMain]}>
+              <Ionicons name="camera" size={26} color={colors.textOnPrimary} />
+            </View>
+            <Text style={styles.photoMainLabel}>Photo principale</Text>
+          </>
+        ) : (
+          <View style={[styles.photoPlus, isNext && styles.photoPlusNext]}>
+            <Ionicons
+              name="add"
+              size={20}
+              color={isNext ? colors.textOnPrimary : colors.textMuted}
+            />
+          </View>
+        )}
+      </Pressable>
+    );
+  };
 
   // ------------------------------------------------------------------
   // Profil enregistré : la page de bienvenue prend tout l'écran.
   // ------------------------------------------------------------------
   if (phase === 'done') {
-    return <OnboardingWelcome name={name.trim()} onEnter={refreshProfile} />;
+    return (
+      <OnboardingWelcome
+        name={name.trim()}
+        age={age}
+        city={chosenCity?.name}
+        goal={GOAL_OPTIONS.find((o) => o.value === goal)?.label}
+        photoPath={photos[0]?.storage_path}
+        onEnter={refreshProfile}
+      />
+    );
   }
 
   return (
@@ -845,7 +962,20 @@ export default function Onboarding() {
       <KeyboardAvoidingView
         style={styles.container}
       >
-        <OnboardingHeader step={stepIndex + 1} total={STEPS.length} onBack={back} />
+        <OnboardingHeader
+          step={stepIndex + 1}
+          total={STEPS.length}
+          onBack={back}
+          onSkip={
+            canSkip
+              ? () => {
+                  setError(null);
+                  Keyboard.dismiss();
+                  goTo(stepIndex + 1);
+                }
+              : undefined
+          }
+        />
 
         <ScrollView
           ref={scrollRef}
@@ -858,10 +988,10 @@ export default function Onboarding() {
             entering={(direction === 1 ? FadeInRight : FadeInLeft).duration(260).easing(Easing.out(Easing.cubic))}
           >
             <View style={styles.titleBlock}>
-              <StepBadge icon={meta.icon} />
               {!!meta.eyebrow && <Text style={styles.eyebrow}>{meta.eyebrow}</Text>}
-              <Text style={[styles.title, !!meta.eyebrow && styles.titleAfterEyebrow]}>
-                {meta.title}
+              <Text style={styles.title}>
+                {/* Espace insécable : jamais un « ? » seul à la ligne. */}
+                {meta.title.replace(/ \?$/, '\u00a0?')}
               </Text>
               <Text style={styles.subtitle}>{meta.subtitle}</Text>
             </View>
@@ -961,7 +1091,7 @@ export default function Onboarding() {
               {step === 'goal' && (
                 <View style={styles.cardStack}>
                   {GOAL_OPTIONS.map((o) => (
-                    <OptionCard
+                    <ChoiceRow
                       key={o.value}
                       icon={goalIcon(o.value)}
                       label={o.label}
@@ -978,7 +1108,7 @@ export default function Onboarding() {
                   {/* Sélecteur : fermé, il montre le pays choisi ; ouvert, la
                       liste des pays servis apparaît juste dessous. */}
                   <Pressable
-                    style={({ pressed }) => [styles.searchField, pressed && { opacity: 0.8 }]}
+                    style={({ pressed }) => [styles.countryField, pressed && { opacity: 0.8 }]}
                     onPress={() => setCountryOpen((o) => !o)}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: countryOpen }}
@@ -993,7 +1123,7 @@ export default function Onboarding() {
                     )}
                     <Text
                       style={[styles.countryValue, !country && { color: colors.textMuted, fontWeight: '400' }]}
-                      numberOfLines={1}
+                      numberOfLines={2}
                     >
                       {country ? COUNTRIES[country].name : 'Choisis ton pays'}
                     </Text>
@@ -1007,7 +1137,7 @@ export default function Onboarding() {
                   {countryOpen && (
                     <View style={styles.cardStack}>
                       {COUNTRY_CODES.map((code) => (
-                        <OptionCard
+                        <ChoiceRow
                           key={code}
                           emoji={COUNTRIES[code].flag}
                           label={COUNTRIES[code].name}
@@ -1052,21 +1182,21 @@ export default function Onboarding() {
                     <>
                       <Text style={styles.note}>{placeMessage(place, country)}</Text>
                       {place.status === 'wrong_country' && place.country ? (
-                        <OptionCard
+                        <ChoiceRow
                           emoji={COUNTRIES[place.country].flag}
                           label={`Je suis ${COUNTRIES[place.country].where}`}
                           hint="Tes villes seront celles de ce pays."
                           onPress={() => place.country && chooseCountry(place.country)}
                         />
                       ) : place.status === 'blocked' ? (
-                        <OptionCard
+                        <ChoiceRow
                           icon="settings"
                           label="Ouvrir les réglages"
                           hint="Active la localisation pour Zola, puis reviens ici."
                           onPress={() => Linking.openSettings().catch(() => {})}
                         />
                       ) : place.status === 'denied' ? (
-                        <OptionCard
+                        <ChoiceRow
                           icon="navigate"
                           label="Autoriser la localisation"
                           onPress={() => void locate()}
@@ -1085,81 +1215,25 @@ export default function Onboarding() {
               {step === 'photos' && (
                 <>
                   <View style={styles.photoGrid}>
-                    {Array.from({ length: MAX_PHOTOS }).map(
-                      (_, i) => {
-                        const photo = photos[i];
-                        if (photo) {
-                          return (
-                            <View key={photo.id} style={styles.photoCell}>
-                              <Photo
-                                path={photo.storage_path}
-                                style={styles.photoImg}
-                                contentFit="cover"
-                              />
-                              {i === 0 && (
-                                <View style={styles.mainTag}>
-                                  <Ionicons name="star" size={11} color={colors.textOnPrimary} />
-                                  <Text style={styles.mainTagText}>Principale</Text>
-                                </View>
-                              )}
-                              <Pressable
-                                style={styles.photoRemove}
-                                onPress={() => removePhoto(photo)}
-                                hitSlop={12}
-                                accessibilityLabel="Retirer cette photo"
-                              >
-                                <Ionicons name="close" size={16} color={onLight.ink} />
-                              </Pressable>
-                            </View>
-                          );
-                        }
-                        const isNext = i === photos.length;
-                        return (
-                          <Pressable
-                            key={`empty-${i}`}
-                            style={({ pressed }) => [
-                              styles.photoCell,
-                              styles.photoEmpty,
-                              !isNext && styles.photoEmptyIdle,
-                              pressed && { transform: [{ scale: 0.98 }] },
-                            ]}
-                            onPress={openPhotoSource}
-                            disabled={!isNext || uploading}
-                            accessibilityLabel="Ajouter une photo"
-                          >
-                            {isNext && uploading ? (
-                              <ActivityIndicator color={colors.text} />
-                            ) : (
-                              <>
-                                <Ionicons name="camera" size={30} color={colors.textMuted} />
-                                <View style={[styles.photoPlus, isNext && styles.photoPlusNext]}>
-                                  <Ionicons
-                                    name="add"
-                                    size={20}
-                                    color={isNext ? colors.textOnPrimary : onLight.ink}
-                                  />
-                                </View>
-                              </>
-                            )}
-                          </Pressable>
-                        );
-                      },
-                    )}
+                    <View style={styles.photoRow}>
+                      {photoCell(0)}
+                      <View style={styles.photoCol}>{[1, 2].map(photoCell)}</View>
+                    </View>
+                    <View style={styles.photoRow}>{[3, 4, 5].map(photoCell)}</View>
                   </View>
-                  <Text style={styles.note}>
-                    {uploading
-                      ? 'Envoi en cours…'
-                      : photos.length < MIN_PHOTOS
-                        ? `${photos.length} photo${photos.length > 1 ? 's' : ''} sur ${MIN_PHOTOS} minimum. La première est ta photo principale.`
-                        : `${photos.length} photos sur ${MAX_PHOTOS}. La première est ta photo principale.`}
-                  </Text>
+                  <View style={styles.photoTip}>
+                    <Ionicons name="sunny-outline" size={20} color={colors.primary} />
+                    <Text style={styles.photoTipText}>
+                      Visage bien visible, lumière du jour, sans lunettes noires.
+                    </Text>
+                  </View>
                 </>
               )}
 
               {step === 'height' && (
                 <View style={styles.heightBlock}>
                   <View style={styles.heightReadout}>
-                    <Text style={styles.heightValue}>{height === '' ? '-' : `${height} cm`}</Text>
+                    <Text style={height === '' ? styles.heightEmpty : styles.heightValue}>{height === '' ? 'Fais glisser le curseur' : `${height} cm`}</Text>
                     {height !== '' && (
                       <Pressable hitSlop={10} onPress={() => setHeight('')}>
                         <Text style={styles.heightClearText}>Effacer</Text>
@@ -1167,6 +1241,7 @@ export default function Onboarding() {
                     )}
                   </View>
                   <HeightSlider
+                    tint={colors.primary}
                     min={HEIGHT_MIN}
                     max={HEIGHT_MAX}
                     value={height === '' ? null : Number(height)}
@@ -1196,8 +1271,9 @@ export default function Onboarding() {
               {step === 'education' && (
                 <View style={styles.cardStack}>
                   {EDUCATION_OPTIONS.map((o) => (
-                    <OptionCard
+                    <ChoiceRow
                       key={o.value}
+                      icon={EDUCATION_ICONS[o.value]}
                       label={o.label}
                       selected={education === o.value}
                       onPress={() => setEducation(education === o.value ? null : o.value)}
@@ -1206,37 +1282,41 @@ export default function Onboarding() {
                 </View>
               )}
 
-              {step === 'smoking' && (
-                <View style={styles.cardStack}>
-                  {FREQUENCY_OPTIONS.map((o) => (
-                    <OptionCard
-                      key={o.value}
-                      label={SMOKING_LABELS[o.value] ?? o.label}
-                      selected={smoking === o.value}
-                      onPress={() => setSmoking(smoking === o.value ? null : o.value)}
+              {step === 'habits' && (
+                <View style={styles.questionStack}>
+                  <View style={styles.question}>
+                    <View style={styles.questionHead}>
+                      <MaterialCommunityIcons name="smoking" size={22} color={colors.text} />
+                      <Text style={styles.questionTitle}>Est-ce que tu fumes ?</Text>
+                    </View>
+                    <ChoiceGrid
+                      columns={3}
+                      options={FREQUENCY_OPTIONS}
+                      isOn={(v) => smoking === v}
+                      onPress={(v) => setSmoking(smoking === v ? null : v)}
                     />
-                  ))}
-                </View>
-              )}
-
-              {step === 'drinking' && (
-                <View style={styles.cardStack}>
-                  {FREQUENCY_OPTIONS.map((o) => (
-                    <OptionCard
-                      key={o.value}
-                      label={DRINKING_LABELS[o.value] ?? o.label}
-                      selected={drinking === o.value}
-                      onPress={() => setDrinking(drinking === o.value ? null : o.value)}
+                  </View>
+                  <View style={styles.question}>
+                    <View style={styles.questionHead}>
+                      <Ionicons name="wine-outline" size={22} color={colors.text} />
+                      <Text style={styles.questionTitle}>Est-ce que tu bois ?</Text>
+                    </View>
+                    <ChoiceGrid
+                      columns={3}
+                      options={FREQUENCY_OPTIONS}
+                      isOn={(v) => drinking === v}
+                      onPress={(v) => setDrinking(drinking === v ? null : v)}
                     />
-                  ))}
+                  </View>
                 </View>
               )}
 
               {step === 'wantsChildren' && (
                 <View style={styles.cardStack}>
                   {WANTS_CHILDREN_OPTIONS.map((o) => (
-                    <OptionCard
+                    <ChoiceRow
                       key={o.value}
+                      icon={WANTS_CHILDREN_ICONS[o.value]}
                       label={WANTS_CHILDREN_LABELS[o.value] ?? o.label}
                       selected={wantsChildren === o.value}
                       onPress={() => setWantsChildren(wantsChildren === o.value ? null : o.value)}
@@ -1248,8 +1328,9 @@ export default function Onboarding() {
               {step === 'hasChildren' && (
                 <View style={styles.cardStack}>
                   {HAS_CHILDREN_OPTIONS.map((o) => (
-                    <OptionCard
+                    <ChoiceRow
                       key={o.value}
+                      icon={HAS_CHILDREN_ICONS[o.value]}
                       label={HAS_CHILDREN_LABELS[o.value] ?? o.label}
                       selected={hasChildren === o.value}
                       onPress={() => setHasChildren(hasChildren === o.value ? null : o.value)}
@@ -1259,68 +1340,51 @@ export default function Onboarding() {
               )}
 
               {step === 'religion' && (
-                <View style={styles.cardStack}>
-                  {religionOptionsFor(country, [religion]).map((r) => (
-                    <OptionCard
-                      key={r}
-                      label={r}
-                      selected={religion === r}
-                      onPress={() => setReligion(religion === r ? null : r)}
-                    />
-                  ))}
-                </View>
+                <ChoiceGrid
+                  columns={2}
+                  options={religionOptionsFor(country, [religion]).map((r) => ({
+                    value: r,
+                    label: r,
+                  }))}
+                  isOn={(r) => religion === r}
+                  onPress={(r) => setReligion(religion === r ? null : r)}
+                />
               )}
 
               {step === 'languages' && (
-                <View style={styles.cardStack}>
-                  {languageOptionsFor(country, languages).map((l) => (
-                    <OptionCard
-                      key={l}
-                      multi
-                      label={l}
-                      selected={languages.includes(l)}
-                      onPress={() =>
-                        setLanguages((prev) =>
-                          prev.includes(l) ? prev.filter((x) => x !== l) : [...prev, l],
-                        )
-                      }
-                    />
-                  ))}
-                </View>
+                <ChoiceGrid
+                  multi
+                  columns={2}
+                  options={languageOptionsFor(country, languages).map((l) => ({
+                    value: l,
+                    label: l,
+                  }))}
+                  isOn={(l) => languages.includes(l)}
+                  onPress={(l) =>
+                    setLanguages((prev) =>
+                      prev.includes(l) ? prev.filter((x) => x !== l) : [...prev, l],
+                    )
+                  }
+                />
               )}
 
-              {step === 'interests' && (
-                <>
-                  <Text style={styles.interestCount}>
-                    {interests.length >= MAX_INTERESTS
-                      ? `${MAX_INTERESTS} choisis, c'est le maximum.`
-                      : interests.length >= MIN_INTERESTS
-                        ? `${interests.length} choisis, c'est parfait (${MAX_INTERESTS} au maximum).`
-                        : `${interests.length} sur ${MIN_INTERESTS} minimum`}
-                  </Text>
-                  <View style={styles.chipWrap}>
-                    {INTEREST_OPTIONS.map((o) => (
-                      <BounceChip
-                        key={o}
-                        label={o}
-                        icon={interestIcon(o)}
-                        active={interests.includes(o)}
-                        onPress={() =>
-                          setInterests((prev) => {
-                            if (prev.includes(o)) return prev.filter((x) => x !== o);
-                            // Déjà 10 : on n'en ajoute pas, une vibration le dit.
-                            if (prev.length >= MAX_INTERESTS) {
-                              haptic.warning();
-                              return prev;
-                            }
-                            return [...prev, o];
-                          })
-                        }
-                      />
-                    ))}
+              {step === 'interests' &&
+                INTEREST_GROUPS.map((g) => (
+                  <View key={g.title} style={styles.interestGroup}>
+                    <Text style={styles.interestTitle}>{g.title}</Text>
+                    <View style={styles.chipWrap}>
+                      {g.items.map((o) => (
+                        <InterestPill
+                          key={o}
+                          label={o}
+                          icon={interestIcon(o)}
+                          active={interests.includes(o)}
+                          onPress={() => toggleInterest(o)}
+                        />
+                      ))}
+                    </View>
                   </View>
-                </>
-              )}
+                ))}
 
               {step === 'referral' && (
                 <View style={styles.nameBlock}>
@@ -1368,36 +1432,36 @@ export default function Onboarding() {
         <View style={styles.footer}>
           {/* Le message d'une étape incomplète s'efface de lui-même dès que
               l'étape est remplie ; une erreur d'enregistrement (dernière
-              étape) reste affichée. */}
-          {!!error && (isLast || validateStep() !== null) && (
-            <Text style={styles.error}>{error}</Text>
-          )}
-          {OPTIONAL_STEPS.includes(step) && !isLast && (
-            <SkipLink
-              onPress={() => {
-                setError(null);
-                goTo(stepIndex + 1);
-              }}
-            />
-          )}
+              étape) et le maximum d'intérêts restent affichés. */}
+          {!!error &&
+            (isLast ||
+              unanswered ||
+              validateStep() !== null ||
+              (step === 'interests' && interests.length >= MAX_INTERESTS)) && (
+              <Text style={styles.error}>{error}</Text>
+            )}
           {/* Moins de trois photos : le bouton principal en ajoute une, on
               ne peut pas continuer avant. */}
-          {step === 'photos' && photos.length < MIN_PHOTOS ? (
-            <GradientButton
-              title={photos.length === 0 ? 'Ajouter des photos' : 'Ajouter une photo'}
+          {step === 'photos' && photosLeft > 0 ? (
+            <FlameButton
+              title={
+                photos.length === 0
+                  ? 'Ajouter des photos'
+                  : `Encore ${photosLeft} photo${photosLeft > 1 ? 's' : ''} à ajouter`
+              }
               icon="images"
               onPress={openPhotoSource}
               loading={uploading}
             />
           ) : (
-            <GradientButton
-              title={isLast ? 'Terminer' : 'Continuer'}
+            <FlameButton
+              title={nextTitle}
               onPress={next}
               loading={saving || checkingCity}
-              // Grisé tant que l'étape est incomplète, mais jamais bloqué :
-              // le premier appui passe toujours, et s'il manque quelque
-              // chose, next() l'affiche au-dessus du bouton.
-              dimmed={validateStep() !== null}
+              // Gris tant que l'étape est incomplète, mais jamais bloqué : le
+              // premier appui passe toujours, et s'il manque quelque chose,
+              // next() l'affiche au-dessus du bouton.
+              dimmed={unanswered || validateStep() !== null}
             />
           )}
         </View>

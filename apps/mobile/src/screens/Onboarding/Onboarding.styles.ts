@@ -1,9 +1,12 @@
 import { StyleSheet } from 'react-native';
 import { colors, spacing } from '@/theme';
 
+// Espace entre les cases photo, repris dans le calcul de leur taille.
+export const PHOTO_GAP = 9;
+
 // Onboarding : une question par écran sur fond clair. Titre gras aligné à
-// gauche, explication grise dessous, réponses en lignes pleine largeur, et
-// le bouton plein collé en bas.
+// gauche, explication grise dessous, réponses en cartes à liseré fin, et le
+// bouton collé en bas.
 export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   container: { flex: 1 },
@@ -11,34 +14,36 @@ export const styles = StyleSheet.create({
 
   titleBlock: {
     paddingHorizontal: spacing.lg,
-    marginTop: spacing.lg,
-    gap: spacing.sm,
+    marginTop: 12,
+    gap: 6,
   },
   title: {
-    fontSize: 26,
+    fontSize: 27,
     fontWeight: '800',
     color: colors.text,
     lineHeight: 32,
-    letterSpacing: -0.3,
-    marginTop: spacing.md,
+    letterSpacing: -0.4,
   },
   subtitle: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
   // Étiquette « À PROPOS DE TOI » / « TES RENCONTRES » au-dessus du titre.
   eyebrow: {
-    marginTop: spacing.md,
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.textMuted,
   },
-  titleAfterEyebrow: { marginTop: 0 },
 
   // Genre et profils à voir : deux grandes cartes côte à côte.
   tileRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
   body: { paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.sm },
-  cardStack: { gap: spacing.sm },
-  pillStack: { gap: spacing.md, marginTop: spacing.md },
+  cardStack: { gap: 9 },
+
+  // Deux petites questions sur un même écran (tabac, alcool).
+  questionStack: { gap: 30, marginTop: spacing.sm },
+  question: { gap: 12 },
+  questionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  questionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
 
   // Champ nu souligné : prénom, métier, présentation.
   nameBlock: { marginTop: spacing.sm, gap: spacing.xs },
@@ -70,7 +75,7 @@ export const styles = StyleSheet.create({
   dateLabel: { fontSize: 13, fontWeight: '700', color: colors.text, marginLeft: 4 },
   dateBox: {
     height: 54,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.cardSolid,
@@ -79,23 +84,21 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.text,
   },
-  dateBoxOn: { borderColor: colors.text },
+  dateBoxOn: { borderColor: colors.primary },
   ageHint: { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: spacing.sm },
 
-  // Ville.
-  searchField: {
+  // Sélecteur de pays : même carte que les réponses, drapeau à gauche.
+  countryField: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.xs,
+    gap: 12,
+    minHeight: 56,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  searchInput: { flex: 1, fontSize: 16, color: colors.text, height: '100%' },
-  // Sélecteur de pays : même pilule que la recherche de ville, texte centré
-  // verticalement (un Text, pas un champ de saisie) et drapeau à gauche.
   countryValue: {
     flex: 1,
     fontSize: 16,
@@ -113,43 +116,39 @@ export const styles = StyleSheet.create({
   },
   note: { fontSize: 13, color: colors.textMuted, lineHeight: 18, marginTop: spacing.xs },
 
-  // Photos : grandes cases deux par ligne.
-  // Grille de trois colonnes, les six emplacements toujours visibles : on
-  // voit d'un coup d'oeil qu'il en faut au moins trois.
-  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: spacing.xs },
-  photoCell: {
-    width: '31%',
-    aspectRatio: 3 / 4,
-    borderRadius: 18,
-    overflow: 'hidden',
-  },
+  // Photos : la principale en grand, deux à sa droite, trois dessous. Les
+  // tailles sont calculées dans l'écran (voir photoCell).
+  photoGrid: { gap: PHOTO_GAP },
+  photoRow: { flexDirection: 'row', gap: PHOTO_GAP },
+  photoCol: { gap: PHOTO_GAP },
+  photoCell: { borderRadius: 18, overflow: 'hidden' },
   photoImg: { width: '100%', height: '100%' },
   photoEmpty: {
     backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 10,
   },
-  // Cases suivantes, pas encore accessibles : plus discrètes.
-  photoEmptyIdle: { opacity: 0.55 },
-  // Pastille « + » blanche en bas à droite, comme un bouton posé sur la case.
+  photoEmptyNext: {
+    borderColor: colors.primary,
+    backgroundColor: 'rgba(253, 38, 122, 0.06)',
+  },
   photoPlus: {
-    position: 'absolute',
-    right: 10,
-    bottom: 10,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#ffffff',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
-  // La case à remplir maintenant : pastille rose, l'oeil va droit dessus.
   photoPlusNext: { backgroundColor: colors.primary },
+  photoPlusMain: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primary },
+  photoMainLabel: { fontSize: 15, fontWeight: '700', color: colors.primaryDark },
+  photoTip: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: spacing.sm },
+  photoTipText: { flex: 1, fontSize: 13.5, lineHeight: 18, color: colors.textMuted },
   mainTag: {
     position: 'absolute',
     left: 10,
@@ -178,11 +177,13 @@ export const styles = StyleSheet.create({
   // Taille.
   heightBlock: { gap: spacing.md, marginTop: spacing.sm },
   heightReadout: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  heightValue: { fontSize: 17, fontWeight: '700', color: colors.text },
+  heightValue: { fontSize: 40, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
+  heightEmpty: { fontSize: 17, lineHeight: 50, fontWeight: '600', color: colors.textMuted },
   heightClearText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
 
   // Centres d'intérêt.
-  interestCount: { fontSize: 13, fontWeight: '700', color: colors.textMuted },
+  interestGroup: { gap: spacing.sm, marginBottom: spacing.sm },
+  interestTitle: { fontSize: 13, fontWeight: '700', color: colors.textMuted },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 
   footer: {

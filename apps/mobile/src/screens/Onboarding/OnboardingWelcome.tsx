@@ -1,124 +1,44 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, {
-  Easing,
-  FadeInDown,
-  FadeInUp,
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
-import { haptic } from '@/utils/haptics';
+import Animated, { FadeInDown, FadeInUp, ReduceMotion } from 'react-native-reanimated';
+import { FullPhoto } from '@/components/Photo';
 import { FingerprintDraw, LOGO_FORMED_MS } from '@/components/ZolaLogo';
-import { brandRamp } from '@/theme';
+import { flame, photoScrim } from '@/theme';
+import { haptic } from '@/utils/haptics';
 
-// Page de bienvenue : la célébration de fin d'inscription. L'empreinte se
-// dessine (la même signature que l'intro de l'app), le prénom apparaît, trois
-// confirmations tombent en cascade, puis le bouton « Découvrir » invite à
-// entrer. Des particules dérivent en arrière-plan : l'écran respire.
+// Page de bienvenue, à la fin de l'inscription : l'empreinte se dessine, puis
+// la personne découvre sa propre carte, comme les autres la verront.
 //
 // La navigation vers l'app ne part QUE du bouton : c'est `onEnter` (le
 // rafraîchissement du profil) qui fait basculer la garde de navigation vers
 // les onglets. Rien ici ne connaît les routes.
-
-const CHECKS = [
-  { icon: 'checkmark-circle', text: 'Profil complété' },
-  { icon: 'images', text: 'Photos en ligne' },
-  { icon: 'heart', text: 'Prêt pour les rencontres' },
-] as const;
-
-// Particules : positions et cadences figées (pas d'aléatoire au rendu, le
-// rythme doit être le même à chaque montage — c'est une chorégraphie).
-const PARTICLES = [
-  { left: '12%', top: '18%', size: 5, delay: 0, duration: 3600 },
-  { left: '82%', top: '14%', size: 4, delay: 600, duration: 4200 },
-  { left: '70%', top: '30%', size: 6, delay: 1200, duration: 3800 },
-  { left: '20%', top: '38%', size: 4, delay: 300, duration: 4600 },
-  { left: '88%', top: '52%', size: 5, delay: 900, duration: 4000 },
-  { left: '8%', top: '62%', size: 6, delay: 1500, duration: 4400 },
-  { left: '78%', top: '74%', size: 4, delay: 200, duration: 3600 },
-  { left: '28%', top: '80%', size: 5, delay: 1100, duration: 4200 },
-] as const;
-
-function Particle({
-  left,
-  top,
-  size,
-  delay,
-  duration,
-}: (typeof PARTICLES)[number]) {
-  const t = useSharedValue(0);
-
-  useEffect(() => {
-    t.set(withDelay(
-      delay,
-      withRepeat(
-        withTiming(1, {
-          duration,
-          easing: Easing.inOut(Easing.quad),
-          reduceMotion: ReduceMotion.System,
-        }),
-        -1,
-        true,
-      ),
-    ));
-  }, [t, delay, duration]);
-
-  const st = useAnimatedStyle(() => ({
-    opacity: 0.15 + t.value * 0.55,
-    transform: [{ translateY: -t.value * 16 }],
-  }));
-
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        pc.dot,
-        { left, top, width: size, height: size, borderRadius: size / 2 },
-        st,
-      ]}
-    />
-  );
-}
-
 export function OnboardingWelcome({
   name,
+  age,
+  city,
+  goal,
+  photoPath,
   onEnter,
 }: {
   name: string;
+  age: number | null;
+  city?: string;
+  goal?: string;
+  photoPath?: string;
   onEnter: () => Promise<void> | void;
 }) {
   const [entering, setEntering] = useState(false);
-  const btnScale = useSharedValue(1);
-  const haloOpacity = useSharedValue(0);
+  // La carte suit la hauteur de l'écran : entière même sur un petit téléphone.
+  const { width, height } = useWindowDimensions();
+  const cardH = Math.min(height * 0.47, 420, (width - 96) * 1.5);
 
   useEffect(() => {
     haptic.success();
-    haloOpacity.set(withDelay(
-      400,
-      withSequence(
-        withTiming(0.2, { duration: 700, easing: Easing.out(Easing.quad) }),
-        withRepeat(
-          withSequence(
-            withTiming(0.1, { duration: 1600, easing: Easing.inOut(Easing.quad) }),
-            withTiming(0.2, { duration: 1600, easing: Easing.inOut(Easing.quad) }),
-          ),
-          -1,
-        ),
-      ),
-    ));
-  }, [haloOpacity]);
-
-  const haloStyle = useAnimatedStyle(() => ({ opacity: haloOpacity.value }));
-  const btnStyle = useAnimatedStyle(() => ({ transform: [{ scale: btnScale.value }] }));
+  }, []);
 
   const enter = async () => {
     if (entering) return;
@@ -134,70 +54,75 @@ export function OnboardingWelcome({
   };
 
   return (
-    <LinearGradient
-      colors={brandRamp}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={pc.fill}
-    >
-      {PARTICLES.map((p) => (
-        <Particle key={`${p.left}-${p.top}`} {...p} />
-      ))}
-      <Animated.View style={[pc.halo, haloStyle]} />
-
+    <LinearGradient colors={flame} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={pc.fill}>
+      <StatusBar style="light" />
       <SafeAreaView style={pc.safe} edges={['top', 'bottom']}>
         <View style={pc.center}>
-          <FingerprintDraw size={130} color="#ffffff" glowColor="#ffffff" strokeWidth={2} pulse />
+          <FingerprintDraw size={56} color="#ffffff" strokeWidth={2} />
 
           <Animated.Text
             entering={FadeInDown.duration(420)
-              .delay(LOGO_FORMED_MS - 200)
+              .delay(LOGO_FORMED_MS - 400)
               .reduceMotion(ReduceMotion.System)}
             style={pc.title}
+            numberOfLines={2}
           >
             Bienvenue, {name}
           </Animated.Text>
           <Animated.Text
             entering={FadeInDown.duration(420)
-              .delay(LOGO_FORMED_MS)
+              .delay(LOGO_FORMED_MS - 250)
               .reduceMotion(ReduceMotion.System)}
             style={pc.subtitle}
           >
-            {"Ton profil est prêt. De belles rencontres t'attendent."}
+            Ton profil est prêt. Voilà ce que les autres verront.
           </Animated.Text>
 
-          <View style={pc.checks}>
-            {CHECKS.map((c, i) => (
-              <Animated.View
-                key={c.text}
-                entering={FadeInDown.duration(360)
-                  .delay(LOGO_FORMED_MS + 250 + i * 140)
-                  .reduceMotion(ReduceMotion.System)}
-                style={pc.checkRow}
-              >
-                <Ionicons name={c.icon} size={17} color="#ffffff" />
-                <Text style={pc.checkText}>{c.text}</Text>
-              </Animated.View>
-            ))}
-          </View>
+          {!!photoPath && (
+            <Animated.View
+              entering={FadeInUp.duration(480)
+                .delay(LOGO_FORMED_MS)
+                .reduceMotion(ReduceMotion.System)}
+            >
+              <View style={[pc.card, { height: cardH, width: cardH / 1.5 }]}>
+                <FullPhoto path={photoPath} style={StyleSheet.absoluteFill} />
+                <LinearGradient colors={photoScrim} style={pc.scrim}>
+                  <Text style={pc.cardName} numberOfLines={1}>
+                    {name}
+                    {age !== null ? `, ${age}` : ''}
+                  </Text>
+                  {!!city && (
+                    <View style={pc.cardRow}>
+                      <Ionicons name="location" size={14} color="#ffffff" />
+                      <Text style={pc.cardText} numberOfLines={1}>
+                        {city}
+                      </Text>
+                    </View>
+                  )}
+                  {!!goal && (
+                    <View style={pc.cardRow}>
+                      <Ionicons name="heart" size={14} color="#ffffff" />
+                      <Text style={pc.cardText} numberOfLines={1}>
+                        {goal}
+                      </Text>
+                    </View>
+                  )}
+                </LinearGradient>
+              </View>
+            </Animated.View>
+          )}
         </View>
 
         <Animated.View
           entering={FadeInUp.duration(420)
-            .delay(LOGO_FORMED_MS + 750)
+            .delay(LOGO_FORMED_MS + 300)
             .reduceMotion(ReduceMotion.System)}
-          style={btnStyle}
         >
           <Pressable
             disabled={entering}
-            onPressIn={() => {
-              btnScale.set(withSpring(0.97, { damping: 16, stiffness: 280 }));
-            }}
-            onPressOut={() => {
-              btnScale.set(withSpring(1, { damping: 16, stiffness: 280 }));
-            }}
             onPress={enter}
-            style={[pc.btn, entering && { opacity: 0.7 }]}
+            accessibilityRole="button"
+            style={({ pressed }) => [pc.btn, (entering || pressed) && { opacity: 0.8 }]}
           >
             <Text style={pc.btnText}>{entering ? 'Un instant…' : 'Découvrir'}</Text>
             {!entering && <Ionicons name="arrow-forward" size={18} color="#101113" />}
@@ -210,54 +135,55 @@ export function OnboardingWelcome({
 
 const pc = StyleSheet.create({
   fill: { flex: 1 },
-  safe: { flex: 1, paddingHorizontal: 24, paddingBottom: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  halo: {
-    position: 'absolute',
-    alignSelf: 'center',
-    top: '22%',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: '#ffffff',
-    shadowColor: '#ffffff',
-    shadowOpacity: 1,
-    shadowRadius: 60,
-  },
-  dot: { position: 'absolute', backgroundColor: '#ffffff' },
+  safe: { flex: 1, paddingHorizontal: 24, paddingBottom: 16 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   title: {
-    marginTop: 26,
+    marginTop: 10,
     color: '#ffffff',
-    fontSize: 30,
-    fontWeight: '900',
+    fontSize: 28,
+    fontWeight: '800',
     letterSpacing: -0.4,
     textAlign: 'center',
   },
   subtitle: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 16,
-    lineHeight: 23,
+    color: '#ffffff',
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '500',
     textAlign: 'center',
-    maxWidth: 300,
+    maxWidth: 290,
     marginTop: 4,
+    marginBottom: 22,
   },
-  checks: { marginTop: 28, gap: 12, alignSelf: 'center' },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  checkText: { color: 'rgba(255,255,255,0.92)', fontSize: 15, fontWeight: '600' },
+  card: {
+    borderRadius: 24,
+    borderWidth: 4,
+    borderColor: '#ffffff',
+    backgroundColor: '#ffffff',
+    overflow: 'hidden',
+    transform: [{ rotate: '-2.5deg' }],
+  },
+  scrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 14,
+    paddingTop: 56,
+    paddingBottom: 14,
+    gap: 4,
+  },
+  cardName: { color: '#ffffff', fontSize: 22, fontWeight: '800' },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  cardText: { color: '#ffffff', fontSize: 14, fontWeight: '500', flexShrink: 1 },
   btn: {
-    height: 56,
-    borderRadius: 18,
-    borderBottomRightRadius: 8,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: '#ffffff',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#000000',
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
   },
-  btnText: { fontSize: 16, fontWeight: '800', color: '#101113' },
+  btnText: { fontSize: 16, fontWeight: '700', color: '#101113' },
 });
