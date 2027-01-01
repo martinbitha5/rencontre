@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
+<title>Ouvrir Zola</title>
+<meta name="theme-color" content="#ffffff" />
+<meta property="og:site_name" content="Zola" />
+<meta property="og:title" content="Ouvrir Zola" />
+<meta property="og:description" content="Retrouvez vos rencontres dans l'application Zola." />
+<meta property="og:image" content="https://zola-rdc.com/og-image.jpg" />
+<link rel="icon" href="/favicon.ico" />
+<link rel="stylesheet" href="/theme.css" />
+<style>
+  body { display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 24px; }
+  main { text-align: center; max-width: 380px; width: 100%; }
+  .brand { display: inline-block; margin-bottom: 28px; }
+  h1 { font-size: 1.7rem; font-weight: 900; line-height: 1.2; margin-bottom: 12px; }
+  p { color: var(--muted); margin-bottom: 24px; }
+  .btn { display: block; margin: 0 0 12px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="/">ZOLA</a>
+  <h1>Ouvrir Zola</h1>
+  <p>Vos rencontres vous attendent dans l'application.</p>
+  <a class="btn" id="open" href="/">Ouvrir l'application</a>
+  <a class="btn ghost" id="store" href="https://play.google.com/store/apps/details?id=com.zolardc.app">Installer Zola sur Android</a>
+</main>
+<script>
+  // Bouton des e-mails (bienvenue) : ouvre l'application installée, sinon la
+  // fiche Google Play. Même principe que p.html, sans profil à afficher.
+  var store = document.getElementById('store');
+  var open = document.getElementById('open');
+  var ua = navigator.userAgent;
+  if (/android/i.test(ua)) {
+    open.href = 'intent:///#Intent;scheme=zola;package=com.zolardc.app;S.browser_fallback_url=' + encodeURIComponent(store.href) + ';end';
+    // Tentative immédiate ; si le navigateur la refuse, le bouton reste.
+    window.addEventListener('load', function () {
+      setTimeout(function () { location.href = open.href; }, 300);
+    });
+  } else if (/iphone|ipad/i.test(ua)) {
+    open.href = 'zola:///';
+    store.style.display = 'none';
+  } else {
+    open.style.display = 'none';
+  }
+</script>
+</body>
+</html>

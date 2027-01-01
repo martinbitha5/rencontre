@@ -377,6 +377,11 @@ fonction Edge `welcome-mail` (`--no-verify-jwt`, `x-push-secret`), quel que soit
 d'inscription. `welcome_mails` garde une ligne par personne : un seul envoi, jamais aux
 membres inscrits avant la migration.
 
+Le mail est illustré : les dessins sont produits par `apps/web/scripts/mail-art.mjs` et servis par
+le site (`/img/mail/*.png`). Son bouton mène à `/ouvrir` (`apps/web/public/ouvrir.html`), qui ouvre
+l'application, ou Google Play si elle n'est pas installée sur Android. Le site doit donc être
+déployé avant la fonction.
+
 ### Courrier : écrire, répondre, suivre (migration 121, 30/12/2026)
 
 `admin-mail-reply` envoie les réponses et les nouveaux messages depuis support@, avec
