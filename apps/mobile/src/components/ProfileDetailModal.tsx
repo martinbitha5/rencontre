@@ -315,7 +315,7 @@ export function ProfileDetailModal({
       return;
     }
     const chat = {
-      pathname: '/chat/[matchId]',
+      pathname: '/chat/[matchId]' as const,
       params: {
         matchId,
         name: profile.display_name,

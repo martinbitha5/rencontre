@@ -8,7 +8,10 @@
     "scheme": "zola",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.zola.app",
+      "bundleIdentifier": "com.zolardc.app",
+      "entitlements": {
+        "com.apple.developer.applesignin": ["Default"]
+      },
       "supportsTablet": false,
       "associatedDomains": ["applinks:zola-rdc.com"],
       "infoPlist": {
