@@ -360,6 +360,16 @@ Cinq jours avant l'effacement, un e-mail prévient la personne (migration 121) :
 `departure-reminder`, déployée avec `--no-verify-jwt` et protégée par `x-push-secret`.
 Un envoi raté repart le lendemain.
 
+### E-mail à chaque reconnexion (migration 124, 01/01/2027)
+
+Supabase écrit une ligne dans `auth.sessions` à chaque vraie connexion ; rouvrir l'app ne
+fait que rafraîchir la session. Le trigger `on_session_login_alert` note la connexion dans
+`login_alerts` (30 jours) et appelle par pg_net la fonction Edge `login-alert`, déployée avec
+`--no-verify-jwt` et protégée par `x-push-secret`. Elle demande le lieu de l'IP à GeoJS
+(seule l'IP sort) et envoie « Content de te retrouver ». Pas d'e-mail à l'inscription, un
+seul par adresse IP toutes les 10 minutes, dix par jour au plus. Une panne ne bloque jamais
+la connexion.
+
 ### Courrier : écrire, répondre, suivre (migration 121, 30/12/2026)
 
 `admin-mail-reply` envoie les réponses et les nouveaux messages depuis support@, avec
