@@ -94,7 +94,7 @@ const SWIPE_GOAL_MIN = 5;
 const SWIPE_GOAL_KEY = 'zola:swipe-goal-day';
 
 // Hauteur de la rangée de boutons (le plus grand rond).
-const ACTIONS_HEIGHT = 72;
+const ACTIONS_HEIGHT = 64;
 
 // Couleurs des boutons, comme les applis de rencontre qu'on connaît : croix
 // blanche, avion bleu pour le message, coeur rouge.
@@ -835,8 +835,8 @@ export default function Discover() {
   // Place des boutons en bas : au-dessus de la pilule d'onglets, que la
   // photo traverse. La carte garde son texte au-dessus des boutons.
   const underBar = tabBarSpace(insets.bottom);
-  const actionsBottom = underBar + spacing.md;
-  const cardBottomInset = actionsBottom + ACTIONS_HEIGHT + spacing.sm;
+  const actionsBottom = underBar + 6;
+  const cardBottomInset = actionsBottom + ACTIONS_HEIGHT;
 
   return (
     <SafeAreaView
@@ -944,7 +944,7 @@ export default function Discover() {
               accessibilityLabel="Envoyer un message direct"
             >
               <Glass target={blurTarget}>
-                <Ionicons name="paper-plane" size={22} color={ACTION_BLUE} />
+                <Ionicons name="paper-plane" size={20} color={ACTION_BLUE} />
                 {/* Pastille de coût : rien à signaler quand écrire est libre. */}
                 {PAYMENTS_ENABLED && (
                   <View style={styles.msgCostBadge}>
@@ -966,7 +966,7 @@ export default function Discover() {
               accessibilityLabel="Liker ce profil"
             >
               <Glass target={blurTarget}>
-                <Ionicons name="heart" size={34} color={ACTION_RED} />
+                <Ionicons name="heart" size={31} color={ACTION_RED} />
               </Glass>
             </PressableScale>
           </Animated.View>

@@ -86,7 +86,7 @@ export const styles = StyleSheet.create({
   },
   // Ronds de verre (20/12/2026) : la photo floutée dessous les teinte, un
   // liseré clair dessine l'arête. Le coeur et la croix sont les plus grands.
-  actionBtn: { width: 64, height: 64, borderRadius: 32 },
+  actionBtn: { width: 58, height: 58, borderRadius: 29 },
   actionInner: {
     width: '100%',
     height: '100%',
@@ -104,7 +104,7 @@ export const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.18)',
   },
   glassTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(28, 29, 33, 0.55)' },
-  msgBtn: { width: 54, height: 54, borderRadius: 27 },
+  msgBtn: { width: 48, height: 48, borderRadius: 24 },
   msgCostBadge: {
     position: 'absolute',
     top: -2,
@@ -116,7 +116,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  likeBtn: { width: 72, height: 72, borderRadius: 36 },
+  likeBtn: { width: 64, height: 64, borderRadius: 32 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
   emptyText: {
     fontSize: 15,

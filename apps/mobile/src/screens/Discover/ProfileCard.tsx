@@ -2,7 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { FullPhoto, Photo } from '@/components/Photo';
 import { VerifiedBadgeButton } from '@/components/ui';
@@ -40,7 +40,8 @@ const MaskedView = RNMaskedView as unknown as React.ComponentType<
 // qui n'est pas renseigné : l'essentiel (prénom, âge, ville, statut), la
 // bio, les passions, les infos (intention, religion, enfants, tabac…),
 // puis taille, métier et études. Le prénom et l'âge restent sur toutes.
-// Les étiquettes se rangent deux par ligne, comme sur Tinder (31/12/2026).
+// Les étiquettes remplissent chaque ligne avant d'en ouvrir une autre : moins
+// de lignes, un prénom plus bas, une photo mieux visible (01/01/2027).
 // Au-delà, les photos suivantes reviennent à l'essentiel.
 
 export function ProfileCard({
@@ -266,7 +267,7 @@ export function ProfileCard({
               {profile.display_name}
             </Text>
             <Text style={styles.age}>{ageFromBirthDate(profile.birth_date)}</Text>
-            {profile.is_verified && <VerifiedBadgeButton size={22} />}
+            {profile.is_verified && <VerifiedBadgeButton size={20} />}
           </View>
           {onOpenDetail && (
             <Pressable
@@ -276,7 +277,7 @@ export function ProfileCard({
               accessibilityRole="button"
               accessibilityLabel={`Voir tout le profil de ${profile.display_name}`}
             >
-              <Ionicons name="arrow-up" size={22} color="#101113" />
+              <Ionicons name="arrow-up" size={19} color="#101113" />
             </Pressable>
           )}
         </View>
@@ -306,7 +307,7 @@ type Facet =
   | { kind: 'bio'; text: string }
   | { kind: 'chips'; title: string; icon: keyof typeof Ionicons.glyphMap; chips: Chip[] };
 
-// Libellés raccourcis sur la carte, pour tenir à deux par ligne. La fiche
+// Libellés raccourcis sur la carte, pour tenir à plusieurs par ligne. La fiche
 // complète garde le libellé entier.
 const SHORT_RELIGION: Record<string, string> = {
   'Évangélique / Église de réveil': 'Évangélique',
@@ -317,19 +318,26 @@ const WANTS_CHILDREN_CHIP: Record<string, string> = {
   peut_etre: 'Enfants : peut-être',
 };
 
-// Range les étiquettes deux par ligne : la plus longue avec la plus courte,
-// pour que chaque paire tienne dans la largeur. Les lignes gardent l'ordre
-// des informations ; une étiquette sans voisine va sur la dernière.
-function pairChips(chips: Chip[]): Chip[][] {
+// Largeur approchée d'une étiquette : texte de 12,5, icône, marges. Une
+// estimation fausse ne casse rien, la ligne passe seulement plus tôt.
+const chipWidth = (c: Chip) => Math.ceil(c.label.length * 7.2 + (c.icon || c.mci ? 18 : 0) + 20);
+
+// Remplit chaque ligne jusqu'au bout avant d'en ouvrir une autre : moins de
+// lignes, donc un prénom plus bas et un visage mieux visible. Les plus longues
+// sont placées d'abord, les courtes comblent les vides.
+function packChips(chips: Chip[], width: number): Chip[] {
   const order = new Map(chips.map((c, i) => [c, i]));
-  const byLength = [...chips].sort((a, b) => b.label.length - a.label.length);
-  const rows: Chip[][] = [];
-  while (byLength.length > 1) {
-    const pair = [byLength.shift()!, byLength.pop()!];
-    rows.push(pair.sort((a, b) => order.get(a)! - order.get(b)!));
+  const rows: { used: number; items: Chip[] }[] = [];
+  for (const c of [...chips].sort((a, b) => chipWidth(b) - chipWidth(a))) {
+    const w = chipWidth(c) + CHIP_GAP;
+    const row = rows.find((x) => x.used + w <= width + CHIP_GAP);
+    if (row) {
+      row.items.push(c);
+      row.used += w;
+    } else rows.push({ used: w, items: [c] });
   }
-  rows.sort((a, b) => order.get(a[0])! - order.get(b[0])!);
-  return byLength.length ? [...rows, byLength] : rows;
+  for (const x of rows) x.items.sort((a, b) => order.get(a)! - order.get(b)!);
+  return rows.sort((a, b) => b.items.length - a.items.length).flatMap((x) => x.items);
 }
 
 function buildFacets(profile: FeedProfile, place: string): Facet[] {
@@ -390,12 +398,14 @@ function buildFacets(profile: FeedProfile, place: string): Facet[] {
 }
 
 function FacetBody({ facet }: { facet: Facet }) {
+  const { width: screenW } = useWindowDimensions();
+  const width = screenW - 2 * INFO_SIDE;
   if (facet.kind === 'main') {
     return (
       <View style={styles.lines}>
         {facet.lines.map((l) => (
           <View key={l.label} style={styles.line}>
-            {l.icon && <Ionicons name={l.icon} size={16} color="#ffffff" />}
+            {l.icon && <Ionicons name={l.icon} size={15} color="#ffffff" />}
             <Text style={styles.lineText} numberOfLines={1}>
               {l.label}
             </Text>
@@ -414,27 +424,17 @@ function FacetBody({ facet }: { facet: Facet }) {
   return (
     <View style={styles.lines}>
       <View style={styles.line}>
-        <Ionicons name={facet.icon} size={16} color="#ffffff" />
+        <Ionicons name={facet.icon} size={14} color="#ffffff" />
         <Text style={styles.facetTitle}>{facet.title}</Text>
       </View>
       <View style={styles.chips}>
-        {pairChips(facet.chips).map((row) => (
-          <View key={row[0].label} style={styles.chipRow}>
-            {row.map((c, i) => {
-              // Si la paire déborde (métier très long), seule la plus longue
-              // est coupée.
-              const other = row[1 - i];
-              const short = !!other && c.label.length < other.label.length;
-              return (
-                <View key={c.label} style={[styles.chip, short && styles.chipShort]}>
-                  {c.icon && <Ionicons name={c.icon} size={14} color="#ffffff" />}
-                  {c.mci && <MaterialCommunityIcons name={c.mci} size={14} color="#ffffff" />}
-                  <Text style={styles.chipText} numberOfLines={1}>
-                    {c.label}
-                  </Text>
-                </View>
-              );
-            })}
+        {packChips(facet.chips, width).map((c) => (
+          <View key={c.label} style={styles.chip}>
+            {c.icon && <Ionicons name={c.icon} size={13} color="#ffffff" />}
+            {c.mci && <MaterialCommunityIcons name={c.mci} size={13} color="#ffffff" />}
+            <Text style={styles.chipText} numberOfLines={1}>
+              {c.label}
+            </Text>
           </View>
         ))}
       </View>
@@ -545,6 +545,9 @@ const SCRIM_ABOVE_TEXT = 70;
 const FROST_BLUR = 8;
 // Débord des copies floutées du fond, coupé par leur boîte.
 const BLUR_PAD = 24;
+// Écart entre les étiquettes, et marge de chaque côté du bloc de texte.
+const CHIP_GAP = 6;
+const INFO_SIDE = 18;
 
 const TOP_SCRIM = ['rgba(0, 0, 0, 0.45)', 'rgba(0, 0, 0, 0)'] as const;
 const BOTTOM_SCRIM = [
@@ -601,8 +604,8 @@ const styles = StyleSheet.create({
   },
   info: {
     position: 'absolute',
-    left: 18,
-    right: 18,
+    left: INFO_SIDE,
+    right: INFO_SIDE,
     gap: 6,
   },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -619,31 +622,29 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4 },
   badgeText: { color: '#101113', fontSize: 12, fontWeight: '800' },
   nameRow: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  name: { color: '#ffffff', fontSize: 32, fontWeight: '800', flexShrink: 1, ...TEXT_SHADOW },
-  age: { color: '#ffffff', fontSize: 28, fontWeight: '400', ...TEXT_SHADOW },
+  name: { color: '#ffffff', fontSize: 27, fontWeight: '700', flexShrink: 1, ...TEXT_SHADOW },
+  age: { color: '#ffffff', fontSize: 25, fontWeight: '400', ...TEXT_SHADOW },
   lines: { gap: 6 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  lineText: { color: '#ffffff', fontSize: 15, fontWeight: '500', flexShrink: 1, ...TEXT_SHADOW },
-  bio: { color: '#ffffff', fontSize: 15, lineHeight: 21, fontWeight: '500', ...TEXT_SHADOW },
-  facetTitle: { color: '#ffffff', fontSize: 15, fontWeight: '700', ...TEXT_SHADOW },
-  chips: { gap: 8 },
-  chipRow: { flexDirection: 'row', gap: 8 },
+  lineText: { color: '#ffffff', fontSize: 14, fontWeight: '500', flexShrink: 1, ...TEXT_SHADOW },
+  bio: { color: '#ffffff', fontSize: 14, lineHeight: 19, fontWeight: '500', ...TEXT_SHADOW },
+  facetTitle: { color: '#ffffff', fontSize: 13, fontWeight: '600', ...TEXT_SHADOW },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     backgroundColor: 'rgba(16,17,19,.72)',
     borderRadius: radius.full,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    flexShrink: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    maxWidth: '100%',
   },
-  chipShort: { flexShrink: 0, maxWidth: '50%' },
-  chipText: { color: '#ffffff', fontSize: 14, fontWeight: '700', flexShrink: 1 },
+  chipText: { color: '#ffffff', fontSize: 12.5, fontWeight: '600', flexShrink: 1 },
   openBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
