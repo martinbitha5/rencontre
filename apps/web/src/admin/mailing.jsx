@@ -6,6 +6,33 @@ import { useState } from 'react';
 import { h, rpc, ask, toast, errText, fmtFull, num, empty, go, state, supabase, isAdminPlus, isPreview } from './core.jsx';
 import { mailingMessage } from '../../../../supabase/functions/_shared/mailing.ts';
 
+// Finitions des Mails groupés, aux couleurs de Zola, posées PAR-DESSUS
+// admin-css/mail.css. Injecté une seule fois, scopé à .zx-mailing. Sur grand
+// écran, l'aperçu reste visible pendant qu'on écrit le message (collé en
+// haut) ; les deux colonnes ne débordent jamais.
+const STYLE_ID = 'zola-mailing-style';
+const CSS = `
+.zx-mailing .ml { align-items: start; }
+.zx-mailing .ml-form, .zx-mailing .ml-preview { min-width: 0; }
+@media (min-width: 1101px) {
+  .zx-mailing .ml-preview {
+    position: sticky; top: calc(var(--topbar-h, 58px) + 14px);
+    max-height: calc(100vh - var(--topbar-h, 58px) - 28px);
+    display: flex; flex-direction: column;
+  }
+  .zx-mailing .ml-preview iframe { flex: 1 1 auto; height: auto; min-height: 520px; }
+}
+`;
+
+function ensureStyle() {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById(STYLE_ID)) return;
+  const el = document.createElement('style');
+  el.id = STYLE_ID;
+  el.textContent = CSS;
+  document.head.append(el);
+}
+
 const AUDIENCES = [
   [3, 'Inactifs depuis 3 jours ou plus'],
   [7, 'Inactifs depuis 7 jours ou plus'],
@@ -125,6 +152,7 @@ function Resume({ m }) {
 
 export async function pageMailing(root) {
   if (!isAdminPlus()) { root.append(h('p', { class: 'hint', text: 'Réservé aux administrateurs.' })); return; }
+  ensureStyle();
   const [counts, items] = await Promise.all([rpc('admin_mailing_counts'), rpc('admin_list_mailings')]);
   const rows = (items || []).map((m) => h('tr', {},
     h('td', { 'data-l': 'Envoyé le', class: 'hint tm-when', text: fmtFull(m.created_at) }),
@@ -133,12 +161,12 @@ export async function pageMailing(root) {
     h('td', { 'data-l': 'Envoyés', text: `${num(m.sent)} sur ${num(m.total)}${m.failed ? `, ${num(m.failed)} en échec` : ''}` }),
     h('td', { 'data-l': 'Revenus dans l’app', text: num(m.returned) }),
     h('td', { class: 'num' }, m.pending ? h(Resume, { m }) : '')));
-  root.append(
+  root.append(h('div', { class: 'zx-mailing' },
     h(Composer, { counts }),
     h('h2', { class: 'ml-h', text: 'Mails déjà envoyés' }),
     rows.length
       ? h('div', { class: 'table-wrap' }, h('table', {},
           h('thead', {}, h('tr', {}, ...['Envoyé le', 'Objet', 'À', 'Envoyés', 'Revenus dans l’app', ''].map((t) => h('th', {}, t)))),
           h('tbody', {}, ...rows)))
-      : h('div', { class: 'card' }, empty('Aucun mail groupé pour le moment.')));
+      : h('div', { class: 'card' }, empty('Aucun mail groupé pour le moment.'))));
 }
