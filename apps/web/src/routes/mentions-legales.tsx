@@ -92,7 +92,7 @@ function Page() {
         <section id="hebergement">
           <h2>Hébergement</h2>
           <ul>
-            <li><strong>Site web</strong> : Vercel Inc., États-Unis. Site : <a href="https://vercel.com" rel="noopener">vercel.com</a>.</li>
+            <li><strong>Site web</strong> : Hostinger. Site : <a href="https://www.hostinger.com" rel="noopener">hostinger.com</a>.</li>
             <li><strong>Application et données des membres</strong> : Supabase, infrastructure située dans l'Union européenne, région Irlande. Site : <a href="https://supabase.com" rel="noopener">supabase.com</a>.</li>
           </ul>
           <p>Le détail des traitements et des transferts figure dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
