@@ -16,6 +16,92 @@ import { kpiStrip, filterBar, listFoot, blockHead } from '../ui.jsx';
 
 const $ = (id) => document.getElementById(id);
 
+// Styles propres à la zone Modération, injectés une seule fois sous la classe
+// racine .modp (comme registry.jsx). On ne touche ni admin.css ni
+// moderation.css : ces règles ne font que PEAUFINER la mise en page existante,
+// aux mêmes variables Zola (accent #fd267a, lignes, rose doux) déjà définies.
+//
+// Le cœur : sur tablette (761–900 px, l'arbre est déjà replié), les tableaux
+// deviennent des fiches empilées — comme sur téléphone (admin.css le fait en
+// dessous de 760) — pour ne JAMAIS couper une colonne (la « Statut » sortait
+// de l'écran). Plus deux retouches fines (nom/âge des photos, file « clos »).
+const STYLE_ID = 'zola-moderation-polish';
+const CSS = `
+.modp { min-width: 0; }
+
+/* La file « Dossiers clos » vide respire un peu moins (pas de grand trou). */
+.modp .card.mod-flush:has(> .empty) { padding-bottom: 14px; }
+
+/* Photos : le nom s'ellipse, l'âge ne se coupe jamais ("31 / ans"), l'heure
+   passe à la ligne au besoin plutôt que d'écraser le nom sur une tuile étroite. */
+.modp .mod-pname { flex-wrap: wrap; row-gap: 2px; }
+.modp .mod-pname b { min-width: 0; flex: 0 1 auto; }
+.modp .mod-pname .hint { white-space: nowrap; }
+.modp .mod-pname .mod-pago { flex: 1 0 auto; text-align: right; }
+
+/* ---------------------------------------------------------------------------
+   Tablette : les tableaux de modération passent en fiches (comme < 760 px).
+   Scopé à .modp : les autres pages (Membres tient déjà) ne sont pas touchées.
+   --------------------------------------------------------------------------- */
+@media (min-width: 761px) and (max-width: 900px) {
+  .modp .card .table-wrap { overflow-x: visible; }
+  .modp .card .table-wrap table,
+  .modp .card .table-wrap tbody,
+  .modp .card .table-wrap td { display: block; width: 100%; }
+  .modp .card .table-wrap thead { display: none; }
+  .modp .card .table-wrap tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px;
+    border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+    box-shadow: none; margin: 0; padding: 14px 0; background: #fff;
+  }
+  .modp .card .table-wrap tbody tr:first-child { padding-top: 2px; }
+  .modp .card .table-wrap tbody tr:last-child { border-bottom: 0; padding-bottom: 2px; }
+  .modp .card .table-wrap td {
+    border: none; padding: 0; font-size: .85rem; height: auto;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    min-width: 0; overflow-wrap: anywhere;
+  }
+  .modp .card .table-wrap td > * { max-width: 100%; min-width: 0; }
+  .modp .card .table-wrap td:empty { display: none; }
+  .modp .card .table-wrap td::before {
+    content: attr(data-l);
+    font-size: .72rem; font-weight: 500; color: var(--muted); line-height: 1.3;
+  }
+  .modp .card .table-wrap td:not([data-l])::before,
+  .modp .card .table-wrap td:has(> .who-cell)::before { display: none; }
+  .modp .card .table-wrap td:not([data-l]),
+  .modp .card .table-wrap td:has(> .who-cell) { grid-column: 1 / -1; }
+  .modp .card .table-wrap td:has(> .who-cell) {
+    order: -1; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft);
+  }
+  .modp .card .table-wrap td:has(> .who-cell) .who-cell { width: 100%; }
+  /* La colonne Délai (file Sécurité) et le Motif en tête de fiche. */
+  .modp .mod-table td[data-l="Délai"],
+  .modp .mod-table td[data-l="Motif"] { grid-column: 1 / -1; }
+  /* Dossier mineur hors délai : toute la fiche en rouge pâle. */
+  .modp .card .table-wrap tr.row-alert {
+    background: var(--danger-soft); border: 1px solid var(--danger-line);
+    border-radius: 8px; padding: 12px; margin-bottom: 8px;
+  }
+  .modp .card .table-wrap tr.row-alert td { background: none; }
+}
+`;
+
+function ensureStyle() {
+  if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
+  const el = document.createElement('style');
+  el.id = STYLE_ID;
+  el.textContent = CSS;
+  document.head.append(el);
+}
+
+// Monte le contenu d'une page dans la racine scopée .modp (après injection du
+// style). Les pages continuent d'assembler leurs nœuds comme avant.
+function mount(root, ...children) {
+  ensureStyle();
+  root.append(h('div', { class: 'modp' }, ...children.filter(Boolean)));
+}
+
 // Délai imposé aux dossiers « mineur suspecté » : une heure après réception.
 // Renvoie null pour un dossier clos ou d'un autre motif.
 const MINOR_DELAY = 3600e3;
@@ -120,7 +206,7 @@ export async function pageReports(root) {
   ], { onclear: () => { f.reason = null; f.severity = null; go('reports'); } });
 
   const shown = data.items.length;
-  root.append(
+  mount(root,
     h('div', { class: 'chips' }, ...chips),
     filters,
     h('div', { class: 'card mod-flush' }, reportTable(data.items)),
@@ -138,7 +224,7 @@ export async function pageSafety(root) {
   const done = data.items.filter((r) => r.status !== 'pending' && r.status !== 'in_review');
   const late = open.filter((r) => minorDelay(r)?.late).length;
 
-  root.append(
+  mount(root,
     h('div', { class: 'mod-protocol' },
       h('b', {}, 'Délai 1 heure.'),
       h('span', {}, 'Suspendre au moindre doute · ne rien supprimer (preuves) · transmettre aux autorités et noter la référence · puis supprimer le compte.'),
@@ -382,7 +468,7 @@ export async function pageVerifications(root) {
         v.status === 'pending' ? h('button', { class: 'btn sm', onclick: () => decide(true) }, 'Valider') : null));
   }));
 
-  root.append(
+  mount(root,
     h('div', { class: 'chips' }, ...chips),
     h('div', { class: 'mod-note' },
       'Même visage que sur les photos, et le geste demandé est reproduit ? Validez. Le selfie est supprimé dès la décision.'),
@@ -442,7 +528,7 @@ export async function pagePhotos(root) {
         h('button', { class: 'btn ghost sm', onclick: () => toggleFlag(p) }, p.status === 'flagged' ? 'Valider' : 'Signaler'),
         h('button', { class: 'btn danger sm', onclick: () => actDeletePhoto(p.id, () => go('photos')) }, 'Supprimer')))));
 
-  root.append(
+  mount(root,
     h('div', { class: 'chips' }, ...chips),
     data.items.length
       ? h('div', { class: 'mod-pgrid' }, ...tiles)
