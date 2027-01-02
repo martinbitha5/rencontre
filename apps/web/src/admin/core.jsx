@@ -203,6 +203,7 @@ export const AUDIT_LABELS = {
   nudges_disabled: 'Relances coupées',
   nudges_updated: 'Fréquence des relances modifiée',
   call_quota_updated: 'Quota des appels modifié',
+  setting_changed: 'Réglage modifié (registre)',
   user_unverified: 'Certification retirée',
   user_deleted: 'Compte supprimé',
   account_restored: 'Compte réactivé',
