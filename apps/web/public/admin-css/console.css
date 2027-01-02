@@ -1,0 +1,269 @@
+/* Backoffice Zola : la « Console », refonte du 02/01/2027.
+   ----------------------------------------------------------------------------
+   Une ossature façon registre de Windows : une barre en haut, un arbre de
+   sections dépliable à gauche, un panneau de contenu à droite. Aux couleurs de
+   Zola (flamme #fd267a → #ff6036), police Montserrat.
+
+   Cette feuille est chargée EN DERNIER (voir routes/admin.tsx) : elle recolore
+   la palette d'admin.css par-dessus (boutons, cartes, pastilles suivent) et
+   réaménage le cadre. Elle ne touche pas theme.css (site public). */
+
+:root {
+  /* Palette Zola : une seule couleur d'action, le rose de la marque. */
+  --accent: #fd267a;
+  --accent-hover: #e6175f;
+  --accent-soft: #ffe1ea;
+  --accent-line: #ffc2d6;
+  --accent-ring: rgba(253, 38, 122, .20);
+  --brand-pink: #fd267a;
+  --flame: linear-gradient(45deg, #fd267a, #ff6036);
+
+  --bg: #f6f4f7;
+  --subtle: #faf8fb;
+  --hover: #f1ecf4;
+  --dark: #24262a;
+  --card: #ffffff;
+  --card-solid: #ffffff;
+  --glass-border: #e0dae6;
+  --line: #ece7ee;
+  --line-soft: #f2eef5;
+
+  --text: #24262a;
+  --heading: #24262a;
+  --muted: #6b6676;
+  --faint: #9b95a6;
+
+  --info: #fd267a;
+  --info-soft: #ffe1ea;
+  --info-line: #ffc2d6;
+
+  --side: #ffffff;
+  --side-line: #e8e3ed;
+  --side-text: #3a3640;
+  --side-faint: #6b6676;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-btn: 999px;
+
+  --topbar-h: 58px;
+  --tree-w: 256px;
+
+  /* Montserrat devient la police de l'interface (var --sans demandée). */
+  --sans: 'Montserrat', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ui: var(--sans);
+  --brand: var(--sans);
+}
+
+body { background: var(--bg); }
+
+/* Connexion et accès refusé : marque à la flamme. */
+.gate { background: var(--bg); }
+.gate-brand::before { background: var(--flame); }
+
+/* ===========================================================================
+   Ossature : barre du haut, puis corps en deux colonnes (arbre + panneau).
+   =========================================================================== */
+
+.shell { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ---------- Barre du haut ---------- */
+.c-top {
+  display: flex; align-items: center; gap: 12px;
+  height: var(--topbar-h); flex: 0 0 var(--topbar-h);
+  padding: 0 18px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 40;
+}
+.c-top .spacer { flex: 1; }
+
+.c-brand { display: flex; align-items: center; gap: 11px; padding-right: 6px; }
+.c-mark {
+  width: 32px; height: 32px; flex: 0 0 32px; border-radius: 9px;
+  background: var(--flame); color: #fff; font-weight: 800; font-size: 16px;
+  display: grid; place-items: center; box-shadow: 0 2px 8px rgba(253, 38, 122, .28);
+}
+.c-name { display: flex; flex-direction: column; line-height: 1.15; }
+.c-name b { font-size: .95rem; font-weight: 700; color: var(--heading); letter-spacing: -.01em; }
+.c-name small { font-size: .72rem; color: var(--muted); letter-spacing: .02em; }
+
+/* Champ de recherche global, arrondi (pilule). */
+.c-top .tb-search {
+  width: min(460px, 38vw);
+  background: var(--subtle); border: 1px solid var(--line); border-radius: 999px;
+  height: 38px; padding: 0 12px 0 14px;
+}
+.c-top .tb-search:focus-within { background: #fff; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+
+/* Variante quand la page n'a pas de recherche : bouton qui ouvre la palette. */
+.c-jump {
+  display: flex; align-items: center; gap: 9px;
+  width: min(460px, 38vw); height: 38px; padding: 0 10px 0 14px;
+  background: var(--subtle); border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); font-size: .84rem; cursor: pointer; text-align: left;
+}
+.c-jump:hover { background: #fff; border-color: var(--accent-line); color: var(--text); }
+.c-jump svg { width: 15px; height: 15px; flex: 0 0 15px; }
+.c-jump span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-jump kbd {
+  font-family: var(--ui); font-size: .68rem; font-weight: 600; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; background: #fff;
+}
+
+/* Compte connecté : déplacé dans la barre du haut, le menu s'ouvre vers le bas. */
+.c-top .account { position: relative; margin: 0; padding: 0; border: 0; }
+.c-top .account-btn {
+  display: flex; align-items: center; gap: 9px;
+  background: #fff; border: 1px solid var(--line); border-radius: 999px;
+  padding: 4px 10px 4px 4px; cursor: pointer;
+}
+.c-top .account-btn:hover { background: var(--subtle); border-color: var(--accent-line); }
+.c-top .initials {
+  width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%;
+  background: var(--flame); color: #fff; font-weight: 700; font-size: .8rem;
+  display: flex; align-items: center; justify-content: center;
+}
+.c-top .who { max-width: 180px; }
+.c-top .who b { font-size: .8rem; }
+.c-top .who span { font-size: .71rem; }
+.c-top .account-btn .chev { width: 14px; height: 14px; color: var(--faint); flex: 0 0 14px; }
+.c-top .account-menu {
+  top: calc(100% + 8px); bottom: auto; left: auto; right: 0; width: 240px;
+}
+
+/* ---------- Corps : arbre à gauche, panneau à droite ---------- */
+.c-body { display: flex; flex: 1; min-width: 0; }
+
+.c-tree {
+  width: var(--tree-w); flex: 0 0 var(--tree-w);
+  background: var(--side);
+  border-right: 1px solid var(--side-line);
+  position: sticky; top: var(--topbar-h);
+  height: calc(100vh - var(--topbar-h));
+  overflow-y: auto; padding: 14px 12px 20px;
+  scrollbar-width: thin;
+}
+.c-tree-title {
+  font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--faint); padding: 2px 8px 10px;
+}
+.c-tree-nav { display: flex; flex-direction: column; gap: 2px; }
+
+/* Ligne de section (branche). */
+.tree-sec {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  height: 38px; padding: 0 10px 0 6px; border: 0; background: none;
+  border-radius: var(--radius-sm); cursor: pointer; text-align: left;
+  color: var(--side-text); font-size: .9rem; font-weight: 600;
+  transition: background .1s ease, color .1s ease;
+}
+.tree-sec:hover { background: var(--hover); color: var(--heading); }
+.tree-branch.current > .tree-sec { color: var(--heading); }
+
+.tree-caret {
+  width: 16px; height: 16px; flex: 0 0 16px; color: var(--faint);
+  transition: transform .16s ease;
+}
+.tree-caret.open { transform: rotate(90deg); }
+.tree-caret-gap { width: 16px; flex: 0 0 16px; }
+.tree-ico { width: 18px; height: 18px; flex: 0 0 18px; color: var(--accent); stroke-width: 1.8; }
+.tree-sec.solo { font-weight: 600; }
+.tree-sec.solo.on { background: var(--accent-soft); color: var(--accent); }
+.tree-sec.solo.on .tree-ico { color: var(--accent); }
+
+.tree-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Compteur sur une section ou une feuille. */
+.tree-count {
+  font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: #fff; background: var(--accent); border-radius: 999px;
+  min-width: 20px; padding: 1px 7px; text-align: center; line-height: 1.5;
+}
+.tree-count.alert { background: var(--danger-strong, #d92d20); }
+
+/* Feuilles (pages) sous une section ouverte. */
+.tree-leaves {
+  display: flex; flex-direction: column; gap: 1px;
+  margin: 2px 0 4px; padding-left: 15px;
+  /* trait de branche, façon arborescence */
+  border-left: 1px solid var(--line); margin-left: 15px;
+}
+.tree-leaf {
+  display: flex; align-items: center; gap: 9px; width: 100%;
+  height: 33px; padding: 0 10px; border: 0; background: none;
+  border-radius: var(--radius-sm); cursor: pointer; text-align: left;
+  color: var(--side-faint); font-size: .85rem; font-weight: 500;
+  transition: background .1s ease, color .1s ease;
+}
+.tree-leaf:hover { background: var(--hover); color: var(--heading); }
+.tree-dot {
+  width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%;
+  background: #c9c2d2; transition: background .1s ease;
+}
+.tree-leaf:hover .tree-dot { background: var(--accent); }
+/* Feuille active : surlignée en rose doux, texte accent. */
+.tree-leaf.on {
+  background: var(--accent-soft); color: var(--accent); font-weight: 600;
+}
+.tree-leaf.on .tree-dot { background: var(--accent); }
+
+/* ---------- Panneau de contenu ---------- */
+.c-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.c-crumb {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  max-width: 1440px; width: 100%; margin: 0 auto;
+  padding: 16px 32px 0; font-size: .8rem; color: var(--muted);
+}
+.c-crumb-sep { color: var(--faint); }
+.c-crumb-cur { color: var(--heading); font-weight: 600; }
+
+/* En-tête de page : plus d'onglets (l'arbre porte la sous-navigation). */
+.c-panel .page-head { padding: 8px 32px 0; }
+.c-panel .page-head h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -.02em; }
+
+/* ===========================================================================
+   Recoloration d'éléments repris d'admin.css aux teintes Zola.
+   =========================================================================== */
+
+.btn { box-shadow: 0 1px 2px rgba(253, 38, 122, .12); }
+.btn.lime { background: var(--accent); border-color: var(--accent); }
+.btn.lime:hover { background: var(--accent-hover); }
+
+.stat.alert, .card.alert { border-color: var(--danger-line, #f5c2c0); }
+.pill.lime { background: var(--accent-soft); color: var(--accent-hover); }
+.pill.blue { background: var(--accent-soft); color: var(--accent-hover); }
+
+tr.selected td { background: var(--accent-soft); }
+
+/* La barre de chargement prend la flamme. */
+.page-loading { background: var(--flame); background-size: 40% 100%; background-repeat: no-repeat; }
+
+/* ===========================================================================
+   Téléphone et tablette : l'arbre sort de l'écran, revient par le bouton.
+   =========================================================================== */
+@media (max-width: 900px) {
+  .c-brand .c-name { display: none; }
+  .c-top { padding: 0 12px; gap: 8px; }
+  .c-top .tb-search, .c-jump { width: auto; flex: 1; min-width: 0; }
+  .c-top .who { display: none; }
+  .c-top .account-btn { padding: 4px; }
+
+  .c-tree {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 55;
+    width: 82vw; max-width: 300px; height: 100%;
+    transform: translateX(-100%); transition: transform .22s ease;
+    padding-top: 16px;
+  }
+  body.nav-open .c-tree { transform: none; box-shadow: 12px 0 40px rgba(0, 0, 0, .18); }
+  body.nav-open { overflow: hidden; }
+  .icon-btn.burger { display: inline-flex; }
+
+  .c-crumb { padding: 12px 14px 0; }
+  .c-panel .page-head { padding: 6px 14px 0; }
+}
+
+@media (min-width: 901px) {
+  .icon-btn.burger { display: none; }
+}
