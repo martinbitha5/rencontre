@@ -301,3 +301,36 @@ PREVIEW.admin_engagement = {
   ],
   days: [{ day: '2026-12-17', count: 14 }, { day: '2026-12-15', count: 27 }],
 };
+
+// Registre des réglages (migration 130). Rôle fictif : propriétaire, donc tout
+// est modifiable dans l'aperçu. admin_set_setting est une fonction fictive :
+// elle renvoie simplement un succès sans rien écrire.
+PREVIEW.admin_settings_registry = {
+  my_role: 'owner',
+  categories: [
+    { category: 'Monétisation', items: [
+      { key: 'free_mode', label: 'Mode gratuit (paiement en pause)', type: 'bascule', unit: '', min: 0, max: 1, min_role: 'owner', description: 'Application 100 % gratuite quand actif.', value: 1, editable: true },
+      { key: 'welcome_coins', label: "Bonus de bienvenue à l'inscription", type: 'nombre', unit: 'pièces', min: 0, max: 1000000, min_role: 'owner', description: 'Pièces créditées au nouveau compte.', value: 2000, editable: true },
+      { key: 'free_dm_quota', label: 'Messages directs offerts (au total)', type: 'nombre', unit: 'messages', min: 0, max: 1000000, min_role: 'owner', description: 'Messages gratuits avant paiement.', value: 100000, editable: true },
+      { key: 'pack_diamond_days', label: 'Validité des pièces du pack Prestige', type: 'duree', unit: 'jours', min: 0, max: 3650, min_role: 'owner', description: 'Expiration des pièces Prestige.', value: 30, editable: true },
+    ] },
+    { category: 'Coûts en pièces', items: [
+      { key: 'like_back_cost', label: 'Liker en retour depuis Activité', type: 'nombre', unit: 'pièces', min: 0, max: 1000000, min_role: 'owner', description: 'Coût du like en retour.', value: 0, editable: true },
+      { key: 'dm_cost', label: 'Message direct après le quota gratuit', type: 'nombre', unit: 'pièces', min: 0, max: 1000000, min_role: 'owner', description: 'Coût du message direct.', value: 0, editable: true },
+      { key: 'rewind_cost', label: 'Liker un profil recalé (rewind)', type: 'nombre', unit: 'pièces', min: 0, max: 1000000, min_role: 'owner', description: 'Coût du rewind.', value: 0, editable: true },
+    ] },
+    { category: 'Limites de likes', items: [
+      { key: 'free_daily_likes', label: 'Likes par jour — compte non vérifié', type: 'nombre', unit: 'likes', min: 0, max: 100000, min_role: 'admin', description: '0 = illimité.', value: 25, editable: true },
+      { key: 'verified_daily_likes', label: 'Likes par jour — compte vérifié', type: 'nombre', unit: 'likes', min: 0, max: 100000, min_role: 'admin', description: '0 = illimité.', value: 200, editable: true },
+    ] },
+    { category: 'Relances (nudges)', items: [
+      { key: 'nudges_enabled', label: 'Relances activées', type: 'bascule', unit: '', min: 0, max: 1, min_role: 'admin', description: 'Notifications de relance.', value: 1, editable: true },
+      { key: 'max_per_week', label: 'Relances par semaine (maximum)', type: 'nombre', unit: 'par semaine', min: 0, max: 7, min_role: 'admin', description: 'Jamais deux jours de suite.', value: 2, editable: true },
+    ] },
+    { category: 'Appels', items: [
+      { key: 'calls_enabled', label: 'Appels activés', type: 'bascule', unit: '', min: 0, max: 1, min_role: 'admin', description: 'Appels audio/vidéo ouverts.', value: 1, editable: true },
+      { key: 'monthly_units', label: "Quota mensuel d'unités d'appel", type: 'nombre', unit: 'unités', min: 0, max: 100000000, min_role: 'admin', description: 'Enveloppe Agora mensuelle.', value: 10000, editable: true },
+    ] },
+  ],
+};
+PREVIEW.admin_set_setting = (args) => ({ ok: true, key: args?.p_key, value: args?.p_value, old: 0 });
