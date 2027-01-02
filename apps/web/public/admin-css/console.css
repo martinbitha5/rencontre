@@ -247,6 +247,8 @@ tr.selected td { background: var(--accent-soft); }
   .c-brand .c-name { display: none; }
   .c-top { padding: 0 12px; gap: 8px; }
   .c-top .tb-search, .c-jump { width: auto; flex: 1; min-width: 0; }
+  .c-top .tb-search input { min-width: 0; }
+  .c-top .tb-urgent { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
   .c-top .who { display: none; }
   .c-top .account-btn { padding: 4px; }
 
