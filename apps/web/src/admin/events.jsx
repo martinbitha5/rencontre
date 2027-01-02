@@ -8,6 +8,55 @@ import { kpiStrip } from './ui.jsx';
 import { openUser } from './actions.jsx';
 import { drawEventPoster, drawQrOnly, posterFileName } from '../lib/event-poster.js';
 
+// Styles scopés à la zone Soirées, injectés une seule fois (comme registry.jsx),
+// aux couleurs de Zola. Ils ne font que PEAUFINER la mise en page : bande KPI
+// de la liste et surtout le passage des tableaux en cartes dès que l'arbre de
+// navigation se replie (≤ 900 px), pour qu'aucune colonne ne soit coupée sur
+// tablette. La logique et les styles de base (admin-css/events.css) restent
+// intacts. Chargés après les feuilles liées, ces styles priment où il le faut.
+const EV_STYLE_ID = 'zola-events-style';
+const EV_CSS = `
+.evx { min-width: 0; }
+.evx .kpis { margin-bottom: 14px; }
+.evx .chips { margin-bottom: 4px; }
+
+/* Tablette et en dessous : l'arbre est replié, le panneau prend toute la
+   largeur mais un tableau de 7 colonnes n'y tient pas. On le transforme en
+   cartes (libellé au-dessus de la valeur), comme au téléphone. */
+@media (max-width: 900px) {
+  .evx .table-wrap { overflow-x: visible; background: none; border: 0; box-shadow: none; }
+  .evx table, .evx tbody, .evx tr, .evx td { display: block; width: 100%; }
+  .evx thead { display: none; }
+  .evx tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 10px; background: #fff; height: auto;
+  }
+  .evx tbody tr.clickable:hover td { background: transparent; }
+  .evx tbody td {
+    border: 0; padding: 0; height: auto; font-size: .85rem; white-space: normal;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    min-width: 0; overflow-wrap: anywhere;
+  }
+  .evx tbody td > * { max-width: 100%; min-width: 0; }
+  .evx tbody td:empty { display: none; }
+  .evx tbody td::before {
+    content: attr(data-l);
+    font-size: .72rem; font-weight: 500; color: var(--muted); line-height: 1.3;
+  }
+  .evx tbody td:not([data-l])::before { display: none; }
+  .evx tbody td.ev-name, .evx tbody td:not([data-l]) { grid-column: 1 / -1; }
+  .evx tbody td.ev-name { order: -1; }
+}
+`;
+function ensureEventsStyle() {
+  if (typeof document === 'undefined' || document.getElementById(EV_STYLE_ID)) return;
+  const el = document.createElement('style');
+  el.id = EV_STYLE_ID;
+  el.textContent = EV_CSS;
+  document.head.append(el);
+}
+
 // L'accès est ouvert si la soirée est active ET que la fin n'est pas passée.
 // Ce sont exactement les deux conditions vérifiées par scan_event().
 export const accessOpen = (ev) => ev.is_active && (!ev.ends_at || new Date(ev.ends_at) > new Date());
@@ -129,6 +178,18 @@ function EventsList({ events, counts }) {
   const shown = tab === 'all' ? events : events.filter((ev) => eventStatus(ev).key === tab);
   const pick = (v) => { state.eventFilter = v; setTab(v); };
 
+  // Bande d'indicateurs, comme sur Accueil, Membres et Partenaires. Chiffres
+  // déduits des données déjà chargées (aucun nouvel appel) : total, soirées
+  // ouvertes, participants cumulés, soirées terminées.
+  const participants = events.reduce((t, ev) => t + (counts[ev.id] ?? 0), 0);
+  const payantes = events.filter((ev) => ev.price_cdf > 0).length;
+  const strip = kpiStrip([
+    { label: 'Soirées', value: num(by.all), sub: payantes ? `${num(payantes)} à entrée payante` : 'toutes à entrée libre' },
+    { label: 'Ouvertes', value: num(by.open), sub: 'code QR actif', onclick: by.open ? () => pick('open') : undefined },
+    { label: 'Participants', value: num(participants), sub: 'entrées cumulées' },
+    { label: 'Terminées', value: num(by.ended), sub: 'accès clos', onclick: by.ended ? () => pick('ended') : undefined },
+  ]);
+
   const rows = shown.map((ev) => h('tr', { key: ev.id, class: 'clickable', onclick: () => openEventDetail(ev, counts[ev.id] ?? 0) },
     h('td', { 'data-l': 'Soirée', class: 'ev-name' }, h('b', { text: ev.name })),
     h('td', { 'data-l': 'Pays', text: countryOf(ev).short }),
@@ -138,7 +199,8 @@ function EventsList({ events, counts }) {
     h('td', { 'data-l': 'Participants', class: 'num', text: num(counts[ev.id] ?? 0) }),
     h('td', { 'data-l': 'Statut' }, statusPill(ev))));
 
-  return h('div', {},
+  return h('div', { class: 'evx' },
+    strip,
     h('div', { class: 'chips' },
       ...EVENT_TABS.filter(([v]) => v !== 'closed' || by.closed || tab === 'closed').map(([v, label]) => h('button', {
         key: v, class: `chip${tab === v ? ' on' : ''}`, onclick: () => pick(v),
@@ -153,6 +215,7 @@ function EventsList({ events, counts }) {
 }
 
 export async function pageEvents(root) {
+  ensureEventsStyle();
   pageActions(h('button', { key: 'new', class: 'btn', onclick: openCreateEvent }, 'Nouvelle soirée'));
 
   const { data: events, error } = isPreview()

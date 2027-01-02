@@ -16,6 +16,51 @@ import { openPhotoViewer, photoButton } from '../photo-viewer.jsx';
 
 const $ = (id) => document.getElementById(id);
 
+// Styles scopés à la page Partenaires, injectés une seule fois (comme
+// registry.jsx), aux couleurs de Zola. Ils ne font que peaufiner la mise en
+// page : les tableaux (demandes de soirée et partenaires) passent en cartes dès
+// que l'arbre de navigation se replie (≤ 900 px), pour qu'aucune colonne ni
+// aucun bouton ne soit coupé sur tablette. La logique et les styles de base
+// (admin-css/events.css) restent intacts.
+const PT_STYLE_ID = 'zola-partners-style';
+const PT_CSS = `
+.ptx { min-width: 0; }
+@media (max-width: 900px) {
+  .ptx .table-wrap { overflow-x: visible; background: none; border: 0; box-shadow: none; }
+  .ptx table, .ptx tbody, .ptx tr, .ptx td { display: block; width: 100%; }
+  .ptx thead { display: none; }
+  .ptx tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 10px; background: #fff; height: auto;
+  }
+  .ptx tbody tr.clickable:hover td { background: transparent; }
+  .ptx tbody td {
+    border: 0; padding: 0; height: auto; font-size: .85rem; white-space: normal;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    min-width: 0; overflow-wrap: anywhere;
+  }
+  .ptx tbody td > * { max-width: 100%; min-width: 0; }
+  .ptx tbody td:empty { display: none; }
+  .ptx tbody td::before {
+    content: attr(data-l);
+    font-size: .72rem; font-weight: 500; color: var(--muted); line-height: 1.3;
+  }
+  .ptx tbody td:not([data-l])::before { display: none; }
+  .ptx tbody td.pt-name, .ptx tbody td:not([data-l]), .ptx tbody td:has(.btn-row) { grid-column: 1 / -1; }
+  .ptx tbody td.pt-name { order: -1; }
+  .ptx .pt-row-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .ptx .btn-row .btn { flex: 1 1 auto; justify-content: center; }
+}
+`;
+function ensurePartnersStyle() {
+  if (typeof document === 'undefined' || document.getElementById(PT_STYLE_ID)) return;
+  const el = document.createElement('style');
+  el.id = PT_STYLE_ID;
+  el.textContent = PT_CSS;
+  document.head.append(el);
+}
+
 const PARTNER_STATUS = {
   pending: ['En attente', 'orange'],
   approved: ['Validé', 'green'],
@@ -85,6 +130,7 @@ function requestRow(r, after) {
 }
 
 export async function pagePartners(root) {
+  ensurePartnersStyle();
   state.partnerFilter = state.partnerFilter ?? 'pending';
   const [d, requests] = await Promise.all([
     rpc('admin_list_partners', { p_status: state.partnerFilter === 'all' ? null : state.partnerFilter }),
@@ -112,7 +158,7 @@ export async function pagePartners(root) {
     h('td', { 'data-l': 'Dossier', class: 'ev-date', text: fmtFull(p.created_at) }),
     h('td', { 'data-l': 'Statut' }, pill(...(PARTNER_STATUS[p.status] || [p.status, 'grey'])))));
 
-  root.append(
+  root.append(h('div', { class: 'ptx' },
     h('div', { class: 'pt-kpis' }, kpiStrip([
       { label: 'Dossiers en attente', value: num(c.pending), sub: 'à valider ou refuser', alert: !!c.pending, onclick: () => setFilter('pending') },
       { label: 'Demandes de soirée', value: num(c.requests), sub: 'à créer ou refuser', alert: !!c.requests },
@@ -135,7 +181,7 @@ export async function pagePartners(root) {
             h('thead', {}, h('tr', {}, h('th', {}, 'Partenaire'), h('th', {}, 'Ville'), h('th', {}, 'Contact'),
               h('th', { class: 'num' }, 'Soirées'), h('th', {}, 'Dossier'), h('th', {}, 'Statut'))),
             h('tbody', {}, ...rows)))
-        : h('p', { class: 'pt-none', text: 'Aucun dossier dans cette liste.' })));
+        : h('p', { class: 'pt-none', text: 'Aucun dossier dans cette liste.' }))));
   paintPartnerCount();
 }
 
