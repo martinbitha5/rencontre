@@ -278,6 +278,7 @@ const ERRORS = {
   partner_not_approved: "Ce partenaire n'est pas validé.",
   invalid_action: 'Action inconnue.',
   forbidden_admin_only: 'Réservé aux administrateurs.',
+  forbidden_no_report: "Cette conversation n'a pas été signalée : seul le propriétaire peut l'ouvrir.",
 };
 
 export function errText(error) {

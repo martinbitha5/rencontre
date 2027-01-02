@@ -258,6 +258,7 @@ PREVIEW.admin_user_detail = ({ p_user_id } = {}) => {
 };
 PREVIEW.admin_get_conversation = ({ p_match_id } = {}) => ({
   match: { id: p_match_id, created_at: ago(120) },
+  limited: false,
   participants: { a: { user_id: 'u3', display_name: 'Jonathan B.' }, b: { user_id: 'u0', display_name: 'Grace M.' } },
   messages: [
     { sender_id: 'u3', kind: 'text', content: 'Salut, ça va ?', created_at: ago(100) },

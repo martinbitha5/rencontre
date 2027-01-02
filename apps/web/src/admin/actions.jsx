@@ -581,6 +581,10 @@ export async function openConversation(matchId) {
       h('div', { class: 'uh-name' }, `${a.display_name || 'Inconnu'} et ${b.display_name || 'Inconnu'}`),
       h('div', { class: 'uh-meta' }, `${num(c.messages.length)} message(s) · ouverte le ${fmtDate(c.match.created_at)} · lecture enregistrée au journal`)),
   ];
+  if (c.limited) {
+    head.push(h('div', { class: 'notice warn' },
+      'Vue limitée : seuls les 5 derniers messages de cette conversation signalée sont affichés. La conversation entière reste visible par le propriétaire.'));
+  }
 
   const bubbles = c.messages.map((m) => {
     const mine = m.sender_id === a.user_id;
