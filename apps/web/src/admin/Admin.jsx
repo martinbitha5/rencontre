@@ -65,7 +65,9 @@ async function go(page) {
   if (!PAGES[page]) page = 'dashboard';
   const samePage = state.page === page;
   state.page = page;
-  set({ page });
+  // La section de la page ouverte se déplie dans l'arbre (les autres sections
+  // dépliées le restent : plusieurs branches peuvent rester ouvertes).
+  set({ page, expanded: { ...ui.expanded, [sectionOf(page).id]: true } });
   setupSearch(page, samePage);
   location.hash = `#/${page}`;
   closeNav();
@@ -181,6 +183,9 @@ function Gate() {
   );
 }
 
+// Chevron de branche : pointe vers la droite, pivote vers le bas à l'ouverture.
+const CARET = '<path d="M9 6l6 6-6 6"/>';
+
 function Shell() {
   const u = ui;
   const me = u.me;
@@ -191,7 +196,7 @@ function Shell() {
 
   const countOf = (key) => u.counts[key]?.n || 0;
   const alertOf = (key) => (u.counts[key] ? u.counts[key].alert : ALERT_BY_DEFAULT.has(key));
-  // Compteur d'une section du menu : la somme de ses pages ; rouge si l'une
+  // Compteur d'une section de l'arbre : la somme de ses pages ; rouge si l'une
   // d'elles est en alerte (dossier mineur).
   const sectionCount = (s) => {
     let n = 0;
@@ -202,21 +207,19 @@ function Shell() {
       n += countOf(k);
       if (countOf(k) && alertOf(k)) alert = true;
     }
-    return n ? <span className={`count${alert ? ' alert' : ''}`}>{String(n)}</span> : null;
+    return n ? <span className={`tree-count${alert ? ' alert' : ''}`}>{String(n)}</span> : null;
   };
-  const tabCount = (p) => {
+  // Pastille d'une feuille (page) de l'arbre.
+  const leafCount = (p) => {
     const k = PAGE_COUNT[p];
     const n = k ? countOf(k) : 0;
-    return n ? <span className={`tab-count${alertOf(k) ? ' alert' : ''}`}>{String(n)}</span> : null;
+    return n ? <span className={`tree-count${alertOf(k) ? ' alert' : ''}`}>{String(n)}</span> : null;
   };
-  // Un clic dans le menu ouvre la première page de la section ; pour la
-  // modération, la file la plus urgente qui a du travail.
-  const openSection = (s) => {
-    if (s.id === 'moderation') {
-      const first = s.pages.find((p) => PAGE_COUNT[p] && countOf(PAGE_COUNT[p]));
-      go(first || s.pages[0]);
-    } else go(s.pages[0]);
-  };
+
+  // Une branche est dépliée si l'état le dit. La page ouverte déplie la sienne
+  // (géré dans go) ; l'utilisateur peut en ouvrir ou fermer plusieurs.
+  const isOpen = (s) => !!u.expanded[s.id];
+  const toggle = (s) => set({ expanded: { ...u.expanded, [s.id]: !u.expanded[s.id] } });
 
   const refresh = async () => {
     set({ spinning: true });
@@ -227,87 +230,130 @@ function Shell() {
   // Après chaque nouvelle page : la recherche locale s'applique au contenu.
   useLayoutEffect(() => { if (u.content) applyLocalSearch(); }, [u.contentKey]);
 
-  const navButton = (s) => (
-    <button key={s.id} type="button" className={`nav-item${u.view === 'app' && section.id === s.id ? ' active' : ''}`}
-      aria-current={section.id === s.id ? 'page' : undefined} onClick={() => openSection(s)}>
-      <Icon d={s.icon} />
-      <span className="nav-label">{s.label}</span>
-      {sectionCount(s)}
+  // Une feuille cliquable : point + libellé + compteur éventuel.
+  const leaf = (p) => (
+    <button key={p} type="button"
+      className={`tree-leaf${u.page === p ? ' on' : ''}`}
+      aria-current={u.page === p ? 'page' : undefined}
+      onClick={() => go(p)}>
+      <span className="tree-dot" aria-hidden="true"></span>
+      <span className="tree-label">{PAGE_LABELS[p]}</span>
+      {leafCount(p)}
     </button>
   );
 
+  // Une branche de l'arbre. Une section à page unique (Accueil, Contenu) est
+  // une feuille de premier niveau : le clic ouvre directement sa page.
+  const branch = (s) => {
+    if (s.pages.length === 1) {
+      const p = s.pages[0];
+      return (
+        <button key={s.id} type="button"
+          className={`tree-sec solo${u.page === p ? ' on' : ''}`}
+          aria-current={u.page === p ? 'page' : undefined}
+          onClick={() => go(p)}>
+          <span className="tree-caret-gap" aria-hidden="true"></span>
+          <Icon className="tree-ico" d={s.icon} />
+          <span className="tree-label">{s.label}</span>
+          {sectionCount(s)}
+        </button>
+      );
+    }
+    const open = isOpen(s);
+    return (
+      <div key={s.id} className={`tree-branch${open ? ' open' : ''}${section.id === s.id ? ' current' : ''}`}>
+        <button type="button" className="tree-sec"
+          aria-expanded={String(open)} onClick={() => toggle(s)}>
+          <Icon className={`tree-caret${open ? ' open' : ''}`} d={CARET} />
+          <Icon className="tree-ico" d={s.icon} />
+          <span className="tree-label">{s.label}</span>
+          {sectionCount(s)}
+        </button>
+        {open ? <div className="tree-leaves">{s.pages.map(leaf)}</div> : null}
+      </div>
+    );
+  };
+
+  // Fil d'Ariane : « Section › Page ». Quand la page porte le nom de sa section
+  // (Accueil, Membres), on ne répète pas.
+  const pageLabel = PAGES[u.page][0];
+  const crumb = section.label === pageLabel
+    ? [section.label]
+    : [section.label, pageLabel];
+
   return (
     <div className={`shell${u.view === 'app' ? '' : ' hidden'}`} id="view-app">
-      <aside className="sidebar">
-        <div className="sidebar-brand">
-          <span className="mark" aria-hidden="true">Z</span>
-          <span className="name"><b>Zola</b><small>Backoffice</small></span>
-        </div>
-        <button type="button" className="nav-search" onClick={openPalette}>
-          <Icon d='<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' />
-          <span>Aller à…</span>
-          <kbd>⌘K</kbd>
+      <header className="c-top">
+        <button className="icon-btn burger" id="btn-burger" aria-label="Ouvrir le menu" onClick={() => document.body.classList.toggle('nav-open')}>
+          <Icon d='<path d="M4 7h16M4 12h16M4 17h16"/>' />
         </button>
-        <nav className="nav-group" aria-label="Menu principal">
-          {SECTIONS.filter((s) => !s.bottom).map(navButton)}
-        </nav>
-        <div className="sidebar-foot">
-          {SECTIONS.filter((s) => s.bottom).map(navButton)}
-          <div className="account">
-            <button className="account-btn" id="account-btn" type="button" aria-haspopup="menu" aria-expanded={String(u.menuOpen)} onClick={(e) => { e.stopPropagation(); set({ menuOpen: !u.menuOpen }); }}>
-              <span className="initials" id="who-initials">{me ? (email.trim()[0] || '·').toUpperCase() : '·'}</span>
-              <span className="who"><b id="who-email">{email}</b><span id="who-role">{roleLabel}</span></span>
-              <Icon className="chev" d='<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>' />
-            </button>
-            <div className={`account-menu${u.menuOpen ? '' : ' hidden'}`} id="account-menu" role="menu">
-              <div className="am-head"><b id="menu-email">{email}</b><span id="menu-role">{roleLabel}</span></div>
-              <button className="am-item" type="button" role="menuitem" onClick={() => go('guide')}>Guide de modération</button>
-              <button className="am-item" type="button" role="menuitem" onClick={() => go('audit')}>Journal des actions</button>
-              <button className="am-item danger" type="button" id="btn-logout" role="menuitem" onClick={() => { closeAccountMenu(); logout(); }}>Déconnexion</button>
-            </div>
-          </div>
+        <div className="c-brand">
+          <span className="c-mark" aria-hidden="true">Z</span>
+          <span className="c-name"><b>Zola</b><small>Console</small></span>
         </div>
-      </aside>
-
-      <div className="nav-backdrop" id="nav-backdrop" onClick={closeNav}></div>
-
-      <div className="main">
-        <header className="topbar">
-          <button className="icon-btn burger" id="btn-burger" aria-label="Ouvrir le menu" onClick={() => document.body.classList.toggle('nav-open')}>
-            <Icon d='<path d="M4 7h16M4 12h16M4 17h16"/>' />
-          </button>
-          <form className={`tb-search${u.view === 'app' && !search ? ' hidden' : ''}`} id="tb-search" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(true); }}>
+        {search ? (
+          <form className="tb-search" id="tb-search" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(true); }}>
             <Icon d='<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' />
             <input type="search" id="tb-search-input" placeholder={search?.placeholder || 'Chercher'} aria-label={search?.placeholder || 'Chercher'} onInput={() => runSearch(false)} />
             <kbd aria-hidden="true">/</kbd>
           </form>
-          <div className="spacer"></div>
-          <button className={`tb-urgent${u.urgent ? '' : ' hidden'}`} id="tb-urgent" type="button" onClick={() => go('safety')}>{u.urgent ? (u.urgent > 1 ? `${u.urgent} dossiers mineurs à traiter` : '1 dossier mineur à traiter') : ''}</button>
-          {u.stamp ? <span className="tb-stamp">Mis à jour à {u.stamp}</span> : null}
-          <button className={`icon-btn${u.spinning ? ' spin' : ''}`} id="btn-refresh" type="button" aria-label="Actualiser" title={u.refreshTitle} onClick={refresh}>
-            <Icon d='<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>' />
+        ) : (
+          <button type="button" className="c-jump" onClick={openPalette}>
+            <Icon d='<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' />
+            <span>Aller à une page, chercher un membre…</span>
+            <kbd>⌘K</kbd>
           </button>
-        </header>
-
-        <div className="page-head">
-          <div className="ph-row">
-            <div className="ph-titles">
-              <h1 id="page-title">{section.pages.length > 1 ? section.label : PAGES[u.page][0]}</h1>
-              {u.page === 'dashboard' ? <p className="ph-sub">{TODAY()}</p> : null}
-            </div>
-            {u.actions && u.actions.length ? <div className="ph-actions">{u.actions.map((n, i) => <Fragment key={i}>{n}</Fragment>)}</div> : null}
+        )}
+        <div className="spacer"></div>
+        <button className={`tb-urgent${u.urgent ? '' : ' hidden'}`} id="tb-urgent" type="button" onClick={() => go('safety')}>{u.urgent ? (u.urgent > 1 ? `${u.urgent} dossiers mineurs à traiter` : '1 dossier mineur à traiter') : ''}</button>
+        {u.stamp ? <span className="tb-stamp">Mis à jour à {u.stamp}</span> : null}
+        <button className={`icon-btn${u.spinning ? ' spin' : ''}`} id="btn-refresh" type="button" aria-label="Actualiser" title={u.refreshTitle} onClick={refresh}>
+          <Icon d='<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>' />
+        </button>
+        <div className="account">
+          <button className="account-btn" id="account-btn" type="button" aria-haspopup="menu" aria-expanded={String(u.menuOpen)} onClick={(e) => { e.stopPropagation(); set({ menuOpen: !u.menuOpen }); }}>
+            <span className="initials" id="who-initials">{me ? (email.trim()[0] || '·').toUpperCase() : '·'}</span>
+            <span className="who"><b id="who-email">{email}</b><span id="who-role">{roleLabel}</span></span>
+            <Icon className="chev" d='<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>' />
+          </button>
+          <div className={`account-menu${u.menuOpen ? '' : ' hidden'}`} id="account-menu" role="menu">
+            <div className="am-head"><b id="menu-email">{email}</b><span id="menu-role">{roleLabel}</span></div>
+            <button className="am-item" type="button" role="menuitem" onClick={() => go('guide')}>Guide de modération</button>
+            <button className="am-item" type="button" role="menuitem" onClick={() => go('audit')}>Journal des actions</button>
+            <button className="am-item danger" type="button" id="btn-logout" role="menuitem" onClick={() => { closeAccountMenu(); logout(); }}>Déconnexion</button>
           </div>
-          {section.pages.length > 1 ? (
-            <nav className="ph-tabs" aria-label={section.label}>
-              {section.pages.map((p) => (
-                <button key={p} type="button" className={`ph-tab${u.page === p ? ' on' : ''}`} aria-current={u.page === p ? 'page' : undefined} onClick={() => go(p)}>
-                  {PAGE_LABELS[p]}{tabCount(p)}
-                </button>
-              ))}
-            </nav>
-          ) : null}
         </div>
-        <main className="page" id="page-root" key={u.contentKey}>{Array.isArray(u.content) ? u.content.map((n, i) => <Fragment key={i}>{n}</Fragment>) : u.content}</main>
+      </header>
+
+      <div className="c-body">
+        <div className="nav-backdrop" id="nav-backdrop" onClick={closeNav}></div>
+        <aside className="c-tree">
+          <div className="c-tree-title">Sections</div>
+          <nav className="c-tree-nav" aria-label="Sections du backoffice">
+            {SECTIONS.map(branch)}
+          </nav>
+        </aside>
+
+        <section className="c-panel">
+          <nav className="c-crumb" aria-label="Fil d'Ariane">
+            {crumb.map((label, i) => (
+              <Fragment key={i}>
+                {i ? <span className="c-crumb-sep" aria-hidden="true">›</span> : null}
+                <span className={i === crumb.length - 1 ? 'c-crumb-cur' : undefined}>{label}</span>
+              </Fragment>
+            ))}
+          </nav>
+          <div className="page-head">
+            <div className="ph-row">
+              <div className="ph-titles">
+                <h1 id="page-title">{pageLabel}</h1>
+                {u.page === 'dashboard' ? <p className="ph-sub">{TODAY()}</p> : null}
+              </div>
+              {u.actions && u.actions.length ? <div className="ph-actions">{u.actions.map((n, i) => <Fragment key={i}>{n}</Fragment>)}</div> : null}
+            </div>
+          </div>
+          <main className="page" id="page-root" key={u.contentKey}>{Array.isArray(u.content) ? u.content.map((n, i) => <Fragment key={i}>{n}</Fragment>) : u.content}</main>
+        </section>
       </div>
     </div>
   );

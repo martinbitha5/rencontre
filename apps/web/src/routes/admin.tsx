@@ -25,6 +25,10 @@ export const Route = createFileRoute('/admin')({
       ...['dashboard', 'moderation', 'members', 'events', 'mail', 'settings'].map((zone) => (
         { rel: 'stylesheet', href: `/admin-css/${zone}.css?v=${__BUILD_ID__}` }
       )),
+      // Console « registre » aux couleurs de Zola : chargée en DERNIER pour
+      // recolorer et réaménager le cadre par-dessus admin.css (refonte du
+      // 02/01/2027, arbre + panneau).
+      { rel: 'stylesheet', href: `/admin-css/console.css?v=${__BUILD_ID__}` },
     ],
   }),
   component: Admin,

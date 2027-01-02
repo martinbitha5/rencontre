@@ -50,6 +50,7 @@ export const ui = {
   counts: {},            // { safety: {n, alert}, ... }
   urgent: 0,
   menuOpen: false,
+  expanded: {},          // sections dépliées de l'arbre { moderation: true, ... }
   refreshTitle: 'Actualiser',
   stamp: '',
   spinning: false,
