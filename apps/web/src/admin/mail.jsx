@@ -15,6 +15,33 @@ import {
 import { paintMailCount } from './counts.jsx';
 import { applyLocalSearch } from './search.jsx';
 
+// Finitions de la zone Courrier, aux couleurs de Zola, posées PAR-DESSUS
+// admin-css/mail.css (qui tient la mise en page trois colonnes et le
+// responsive). Injecté une seule fois, scopé à .zx-mail : la sélection d'un
+// dossier et d'un message reprend le rose doux de l'arbre, les pastilles
+// d'initiales sont teintées marque. Aucune règle de structure n'est refaite.
+const STYLE_ID = 'zola-mail-style';
+const CSS = `
+.zx-mail .mx-avatar { background: var(--accent-soft); color: var(--accent-hover); }
+.zx-mail .mx-avatar.alert { background: var(--danger-soft); color: var(--danger); }
+.zx-mail .mx-folder.on { background: var(--accent-soft); color: var(--accent-hover); }
+.zx-mail .mx-folder.on .mx-folder-count { color: var(--accent-hover); }
+.zx-mail .mx-item.on:not(.urgent) { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.zx-mail .mx-list-head h2 { letter-spacing: -.01em; }
+/* Garde-fous responsive : rien ne déborde, le contenu peut se réduire. */
+.zx-mail .mx-item-main, .zx-mail .mx-meta-text, .zx-mail .mx-reader { min-width: 0; }
+.zx-mail .mx-toolbar-actions { min-width: 0; }
+`;
+
+function ensureStyle() {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById(STYLE_ID)) return;
+  const el = document.createElement('style');
+  el.id = STYLE_ID;
+  el.textContent = CSS;
+  document.head.append(el);
+}
+
 const MAIL_CATEGORY = {
   securite: ['Sécurité des enfants', 'red'],
   partenaires: ['Partenariat', 'orange'],
@@ -510,7 +537,7 @@ function Mail({ initial, initialSent }) {
         h('span', { text: 'Il s’affiche ici, avec ses réponses et de quoi y répondre.' })));
   }
 
-  return h('div', { class: `mx${reading ? ' reading' : ''}` }, folders, listPane, readerEl);
+  return h('div', { class: `mx zx-mail${reading ? ' reading' : ''}` }, folders, listPane, readerEl);
 }
 
 async function loadMail() {
@@ -522,6 +549,7 @@ async function loadMail() {
 }
 
 export async function pageMail(root) {
+  ensureStyle();
   const [initial, initialSent] = await loadMail();
   root.append(h(Mail, { initial, initialSent }));
 }
