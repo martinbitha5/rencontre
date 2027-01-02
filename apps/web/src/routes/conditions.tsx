@@ -41,12 +41,12 @@ function Page() {
         <div className="hero-inner">
           <span className="kicker">Les règles du jeu</span>
           <h1>Conditions générales d'utilisation</h1>
-          <p className="updated">Version du 9 décembre 2026. Elles remplacent toute version antérieure.</p>
+          <p className="updated">Version du 2 janvier 2027. Elles remplacent toute version antérieure.</p>
         </div>
       </div>
       <main>
         <section>
-          <p>Zola est une application de rencontre destinée aux personnes majeures vivant en République démocratique du Congo. Les conditions ci-dessous forment le contrat entre vous et GOBLAIRE GROUP SAS. En créant un compte, vous les acceptez dans leur intégralité. Si un point ne vous convient pas, n'ouvrez pas de compte.</p>
+          <p>Zola est une application de rencontre destinée aux personnes majeures vivant en République démocratique du Congo ou au Congo-Brazzaville. Les conditions ci-dessous forment le contrat entre vous et GOBLAIRE GROUP SAS. En créant un compte, vous les acceptez dans leur intégralité. Si un point ne vous convient pas, n'ouvrez pas de compte.</p>
           <p>Nous avons écrit ce texte pour qu'il soit lisible. Là où le vocabulaire juridique est nécessaire, nous l'avons gardé, mais rien n'y est caché.</p>
         </section>
         <nav className="toc">
@@ -95,7 +95,7 @@ function Page() {
             <li>Vous n'avez pas été banni de Zola par le passé.</li>
             <li>Vous respectez les lois applicables là où vous vous trouvez.</li>
           </ul>
-          <p>Le service est conçu pour la République démocratique du Congo. L'accès depuis d'autres pays peut être restreint, et nous pouvons faire évoluer cette couverture géographique.</p>
+          <p>Le service est conçu pour la République démocratique du Congo et le Congo-Brazzaville. L'accès depuis d'autres pays peut être restreint, et nous pouvons faire évoluer cette couverture géographique.</p>
         </section>
         <section id="compte">
           <h2>4. Votre compte</h2>
@@ -157,7 +157,7 @@ function Page() {
             <li>Nous pouvons faire évoluer les coûts et les avantages associés. Les changements s'appliquent aux actions futures, jamais rétroactivement aux pièces déjà dépensées.</li>
           </ul>
           <h3>8.2 Les soirées partenaires</h3>
-          <p>Certains lieux et organisateurs partenaires proposent un accès à une soirée par lecture d'un QR code dans l'application. <strong>Cette entrée ne se paie pas en pièces</strong> : elle se règle en francs congolais, directement, par carte bancaire ou par Mobile Money, dans la fenêtre sécurisée de notre prestataire de paiement. Le montant est fixé par l'organisateur et affiché avant tout paiement.</p>
+          <p>Certains lieux et organisateurs partenaires proposent un accès à une soirée par lecture d'un QR code dans l'application. <strong>Cette entrée ne se paie pas en pièces</strong> : elle se règle directement par Mobile Money, sur la page sécurisée de notre prestataire de paiement, dans la monnaie du pays de la soirée : francs congolais en République démocratique du Congo, francs CFA au Congo-Brazzaville. Le montant est fixé par l'organisateur et affiché avant tout paiement.</p>
           <p>L'entrée se paie une seule fois : vous pouvez ensuite sortir et revenir sans repayer. Un paiement abandonné ou refusé ne donne aucun accès et n'est jamais débité.</p>
           <p>L'accès est valable pour la seule soirée concernée. L'organisation de l'événement, son déroulement, son maintien, son annulation et la sécurité sur place relèvent de l'organisateur, pas de nous. En cas d'annulation de la soirée avant votre entrée, écrivez-nous : le montant est remboursé.</p>
           <h3>8.3 L'abonnement</h3>
@@ -167,10 +167,10 @@ function Page() {
           <h3>8.4 Moyens de paiement et facturation</h3>
           <p>Deux moyens de paiement sont proposés selon votre situation :</p>
           <ul>
-            <li><strong>Paiement dans l'application</strong>, en francs congolais, par Mobile Money via les opérateurs pris en charge (Airtel Money, Orange Money, M-Pesa) ou par carte bancaire. Le paiement est traité par notre prestataire de paiement agréé, désigné sur la page <a href="/mentions-legales">mentions légales</a>. Un écran de résumé affiche le montant exact avant tout débit, puis l'opération se termine dans la fenêtre sécurisée du prestataire.</li>
+            <li><strong>Paiement par Mobile Money</strong>, via les opérateurs pris en charge : Airtel Money, Orange Money et M-Pesa en République démocratique du Congo, en francs congolais ; MTN Mobile Money et Airtel Money au Congo-Brazzaville, en francs CFA. Le paiement est traité par notre prestataire de paiement, désigné sur la page <a href="/mentions-legales">mentions légales</a>. Un écran de résumé affiche le montant exact avant tout débit, puis vous confirmez l'opération sur votre téléphone, auprès de votre opérateur.</li>
             <li><strong>App Store et Google Play</strong>, pour les achats effectués via ces plateformes. Ils sont alors facturés par Apple ou par Google, dans leur devise et selon leurs conditions.</li>
           </ul>
-          <p>Dans les deux cas, nous n'avons accès à aucune coordonnée bancaire : ni numéro de carte, ni code PIN, ni identifiant de compte. Ces éléments sont saisis directement auprès du prestataire de paiement ou de la plateforme. Le prix et le contenu exact de l'achat sont affichés avant validation.</p>
+          <p>Dans les deux cas, nous n'avons accès à aucune coordonnée bancaire : ni numéro de carte, ni code PIN, ni identifiant de compte. Ces éléments sont saisis directement auprès de votre opérateur Mobile Money ou de la plateforme. Le prix et le contenu exact de l'achat sont affichés avant validation.</p>
           <p>Les pièces et les droits achetés sont crédités par notre serveur uniquement après vérification de la transaction auprès du prestataire ou de la plateforme, jamais sur simple déclaration depuis votre téléphone. Un affichage de confirmation sur votre appareil ne vaut donc pas crédit tant que cette vérification n'a pas eu lieu ; elle prend en général quelques secondes.</p>
           <div className="notice">Les paiements se font uniquement depuis les écrans de l'application, sur un numéro que vous saisissez vous-même, ou via l'App Store et Google Play. Nous ne vous demanderons jamais d'envoyer de l'argent sur un numéro personnel, de payer par virement, de nous transmettre un code reçu par SMS ou de communiquer votre mot de passe. Toute demande de ce type, même au nom d'un membre de l'équipe, est une arnaque : signalez-la.</div>
         </section>

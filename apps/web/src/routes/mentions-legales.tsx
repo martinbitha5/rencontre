@@ -41,7 +41,7 @@ function Page() {
         <div className="hero-inner">
           <span className="kicker">Informations légales</span>
           <h1>Mentions légales</h1>
-          <p className="updated">À jour au 9 décembre 2026.</p>
+          <p className="updated">À jour au 2 janvier 2027.</p>
         </div>
       </div>
       <main>
@@ -101,7 +101,7 @@ function Page() {
           <h2>Distribution de l'application</h2>
           <p>L'application est distribuée par l'App Store d'Apple et par Google Play. Les achats effectués via ces plateformes sont facturés par elles, selon leurs conditions et dans leur devise.</p>
           <h2>Paiements</h2>
-          <p>Les paiements effectués depuis l'application en République démocratique du Congo, par Mobile Money ou par carte, sont traités par <strong>Interswitch</strong>, via son service de paiement MultiPay. GOBLAIRE GROUP SAS n'a accès à aucune coordonnée bancaire des utilisateurs.</p>
+          <p>Les paiements Mobile Money effectués depuis l'application, en République démocratique du Congo et au Congo-Brazzaville, sont traités par <strong>pawaPay</strong>. GOBLAIRE GROUP SAS n'a accès à aucune coordonnée bancaire des utilisateurs.</p>
           <p>Les conditions applicables aux achats, les moyens de paiement acceptés et la politique de remboursement figurent à l'article 8 et à l'article 9 des <a href="/conditions">conditions générales</a>.</p>
         </section>
         <section id="propriete">
