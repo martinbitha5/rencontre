@@ -214,7 +214,7 @@ export async function pageConversation(root) {
         onkeydown: (e) => { if (e.key === 'Enter') openTyped(); },
       }),
       h('button', { class: 'btn', onclick: openTyped }, 'Ouvrir'),
-      h('span', { class: 'hint', text: 'Chaque ouverture est enregistrée à votre nom. Le propriétaire lit toute conversation ; un admin ou un modérateur seulement une conversation signalée, et seulement ses 5 derniers messages (conversation entière pour un signalement « mineur »).' })),
+      h('span', { class: 'hint', text: 'Chaque ouverture est enregistrée à votre nom. Une conversation ne peut être ouverte que si elle a été signalée, et seuls ses 5 derniers messages sont affichés (conversation entière pour un signalement « mineur »).' })),
     blockHead(`Signalements avec conversation jointe (${withConv.length})`),
     withConv.length
       ? h('div', { class: 'table-wrap' }, h('table', {},

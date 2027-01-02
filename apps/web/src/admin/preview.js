@@ -281,7 +281,7 @@ PREVIEW.admin_economy = {
   ],
 };
 PREVIEW.admin_list_admins = [
-  { user_id: 'a1', email: 'equipe@zola-rdc.com', full_name: 'Équipe Zola', role: 'owner', is_active: true, last_sign_in_at: ago(1), created_at: ago(2400), actions_30d: 42 },
+  { user_id: 'a1', email: 'equipe@zola-rdc.com', full_name: 'Équipe Zola', role: 'owner', is_active: true, last_sign_in_at: ago(1), created_at: ago(2400), actions_30d: null },
   { user_id: 'a2', email: 'nadege@zola-rdc.com', full_name: 'Nadège K.', role: 'moderator', is_active: true, last_sign_in_at: ago(20), created_at: ago(900), actions_30d: 17, incognito_until: new Date(Date.now() + 60 * 864e5).toISOString(), incognito_on: true },
   { user_id: 'a3', email: 'moderation2@zola-rdc.com', full_name: null, role: 'admin', is_active: false, last_sign_in_at: null, created_at: ago(300), actions_30d: 0 },
 ];

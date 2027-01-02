@@ -321,7 +321,7 @@ export async function pageTeam(root) {
               onclick: () => actGrantIncognito(a.user_id, () => go('team')),
             }, 'Offrir')
           : h('span', { class: 'hint' }, 'Aucun')),
-    h('td', { 'data-l': 'Actions (30 j)', class: 'num', text: num(a.actions_30d) }),
+    h('td', { 'data-l': 'Actions (30 j)', class: 'num', text: a.actions_30d == null ? '—' : num(a.actions_30d) }),
     h('td', { 'data-l': 'Connexion', class: 'hint st-when', text: a.last_sign_in_at ? ago(a.last_sign_in_at) : 'jamais' }),
     h('td', { 'data-l': 'Ajouté le', class: 'hint st-when', text: a.created_at ? fmtDate(a.created_at) : '—' }),
     h('td', { class: 'st-row-act' }, isOwner() && a.user_id !== state.me.user_id

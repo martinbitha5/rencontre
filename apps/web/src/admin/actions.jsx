@@ -583,7 +583,7 @@ export async function openConversation(matchId) {
   ];
   if (c.limited) {
     head.push(h('div', { class: 'notice warn' },
-      'Vue limitée : seuls les 5 derniers messages de cette conversation signalée sont affichés. La conversation entière reste visible par le propriétaire.'));
+      'Vue limitée : seuls les 5 derniers messages de cette conversation signalée sont affichés.'));
   }
 
   const bubbles = c.messages.map((m) => {
