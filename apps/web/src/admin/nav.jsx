@@ -22,6 +22,7 @@ export const PAGE_LABELS = {
   mail: 'Courrier',
   mailing: 'Mails groupés',
   waitlist: "Liste d'attente",
+  registry: 'Registre des réglages',
   team: 'Administrateurs',
   audit: 'Journal des actions',
   economy: 'Économie',
@@ -53,7 +54,7 @@ export const SECTIONS = [
   { id: 'events', label: 'Soirées', icon: I.events, pages: ['events', 'partners'] },
   { id: 'content', label: 'Contenu', icon: I.content, pages: ['blog'] },
   { id: 'mail', label: 'Courrier', icon: I.mail, pages: ['mail', 'mailing', 'waitlist'] },
-  { id: 'settings', label: 'Paramètres', icon: I.settings, pages: ['team', 'audit', 'economy', 'nudges', 'guide'], bottom: true },
+  { id: 'settings', label: 'Paramètres', icon: I.settings, pages: ['registry', 'team', 'audit', 'economy', 'nudges', 'guide'], bottom: true },
 ];
 
 export const sectionOf = (page) => SECTIONS.find((s) => s.pages.includes(page)) || SECTIONS[0];

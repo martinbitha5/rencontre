@@ -8,7 +8,7 @@ import {
 } from './core.jsx';
 import {
   pageDashboard, pageReports, pageVerifications, pageSafety, pageUsers, pageDepartures, pagePhotos, pageConversation,
-  pageEconomy, pageNudges, pageAudit, pageTeam, pageWaitlist, pageTesters, pagePartners, pageGuide, Compare,
+  pageEconomy, pageNudges, pageAudit, pageTeam, pageWaitlist, pageTesters, pagePartners, pageGuide, pageRegistry, Compare,
 } from './pages.jsx';
 import { pageEvents } from './events.jsx';
 import { pageBlog } from './blog.jsx';
@@ -34,6 +34,7 @@ const BUILDERS = {
   events: pageEvents,
   partners: pagePartners,
   blog: pageBlog,
+  registry: pageRegistry,
   economy: pageEconomy,
   nudges: pageNudges,
   audit: pageAudit,

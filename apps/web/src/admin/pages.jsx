@@ -7,3 +7,4 @@ export { pageUsers, pageConversation, pageTesters } from './pages/members.jsx';
 export { pageEconomy, pageNudges, pageAudit, pageTeam, pageGuide } from './pages/settings.jsx';
 export { pageWaitlist } from './pages/contacts.jsx';
 export { pagePartners } from './pages/partners.jsx';
+export { pageRegistry } from './pages/registry.jsx';
